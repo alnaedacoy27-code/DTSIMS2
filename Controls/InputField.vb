@@ -69,7 +69,7 @@ Public Module InputRules
             Case InputKind.Email
                 Return 100
             Case InputKind.Address
-                Return 150
+                Return 200
             Case InputKind.Title
                 Return MaxNameLength
             Case InputKind.Password
@@ -120,8 +120,11 @@ Public Module InputRules
                 Return IsDigit(c) OrElse c = "+"c OrElse c = " "c OrElse c = "-"c OrElse c = "("c OrElse c = ")"c
             Case InputKind.Email
                 Return IsAsciiLetter(c) OrElse IsDigit(c) OrElse "._%+-@".IndexOf(c) >= 0
-            Case InputKind.Address, InputKind.Title
+            Case InputKind.Title
                 Return Char.IsLetterOrDigit(c) OrElse " .,#'/()&-".IndexOf(c) >= 0
+            Case InputKind.Address
+                ' also + : ; for a Google Maps Plus Code (G4J5+WV6) and "Blk 3; Lot 5"
+                Return Char.IsLetterOrDigit(c) OrElse " .,#'/()&-+:;".IndexOf(c) >= 0
             Case InputKind.Money
                 Return IsDigit(c) OrElse c = "."c
             Case InputKind.Measurement
@@ -153,11 +156,28 @@ Public Module InputRules
     ''' <summary>Pasted text: keep only what could have been typed.</summary>
     Public Function Sanitize(kind As InputKind, text As String) As String
         If text Is Nothing Then Return ""
+        text = TidyPasted(kind, text)
         Dim sb As New StringBuilder()
         For Each c As Char In text
             If AllowedChar(kind, c) Then sb.Append(c)
         Next
         Return sb.ToString()
+    End Function
+
+    ''' <summary>
+    ''' Text copied from Google Maps, a chat or a web page, made fit to type: curly quotes and long dashes become
+    ''' plain ones, non-breaking spaces become spaces, and line breaks become ", " in an address (a space elsewhere).
+    ''' The same clean-up runs in the mobile API and the phone app.
+    ''' </summary>
+    Public Function TidyPasted(kind As InputKind, text As String) As String
+        Dim t As String = text.Replace(ChrW(&H2018), "'").Replace(ChrW(&H2019), "'").Replace(ChrW(&H201C), "'").Replace(ChrW(&H201D), "'") _
+                              .Replace(ChrW(&H2013), "-").Replace(ChrW(&H2014), "-").Replace(ChrW(&HA0), " ")
+        t = Regex.Replace(t, "[\r\n\t]+", If(kind = InputKind.Address, ", ", " "))
+        t = Regex.Replace(t, " {2,}", " ")
+        If kind = InputKind.Address Then
+            t = Regex.Replace(t, "\s*,[\s,]*", ", ").Trim().Trim(","c).Trim()
+        End If
+        Return t
     End Function
 
     Private Function ShortName(caption As String) As String

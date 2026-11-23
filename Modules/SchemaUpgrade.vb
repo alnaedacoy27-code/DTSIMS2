@@ -87,6 +87,28 @@ Public Module SchemaUpgrade
         If IndexExists(conn, "suppliers", "uq_suppliers_address") Then
             Exec(conn, "ALTER TABLE `suppliers` DROP INDEX `uq_suppliers_address`")
         End If
+
+        ' Tables nothing uses any more (the stock-loss screen was removed; product pictures and phone
+        ' registration / offline sync were never built). mobile_sync_requests goes before mobile_devices (its key).
+        ' Restoring an older backup brings them back, so they are removed again here, but only while
+        ' EMPTY: a table that still holds rows is left alone, so no old data is ever thrown away.
+        For Each t As String In RetiredTables
+            DropIfEmpty(conn, t)
+        Next
+    End Sub
+
+    Public ReadOnly RetiredTables As String() = {"loss_records", "product_images", "mobile_sync_requests", "mobile_devices"}
+
+    Private Sub DropIfEmpty(conn As MySqlConnection, table As String)
+        Using cmd As New MySqlCommand("SELECT COUNT(*) FROM information_schema.tables " &
+                                      "WHERE table_schema = DATABASE() AND table_name = @t", conn)
+            cmd.Parameters.AddWithValue("@t", table)
+            If Convert.ToInt32(cmd.ExecuteScalar()) = 0 Then Return
+        End Using
+        Using cmd As New MySqlCommand("SELECT EXISTS (SELECT 1 FROM `" & table & "`)", conn)
+            If Convert.ToInt32(cmd.ExecuteScalar()) <> 0 Then Return
+        End Using
+        Exec(conn, "DROP TABLE `" & table & "`")
     End Sub
 
     Private Function IndexExists(conn As MySqlConnection, table As String, index As String) As Boolean

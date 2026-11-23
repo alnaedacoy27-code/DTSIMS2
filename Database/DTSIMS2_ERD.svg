@@ -1,0 +1,314 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3060 2336' width='3060' height='2336' font-family='Segoe UI, Arial, sans-serif'>
+<rect width='100%' height='100%' fill='#FFFFFF'/>
+<text x='20' y='48' font-size='28' fill='#800000' font-weight='700'>Darwin Trading (DTSIMS2) - Entity Relationship Diagram</text>
+<text x='20' y='80' font-size='15' fill='#5A6068'>Database dtsims2_db (MySQL 8, schema version 9): 23 tables, 17 foreign keys. Read from the live database on 23 Nov 2026.</text>
+<polyline points='350,648 350,820' fill='none' stroke='#3A3A3A' stroke-width='1.8'/>
+<polyline points='350,260 350,480' fill='none' stroke='#3A3A3A' stroke-width='1.8'/>
+<polyline points='500,200 600,200 600,560 700,560' fill='none' stroke='#3A3A3A' stroke-width='1.8'/>
+<polyline points='850,480 850,236' fill='none' stroke='#3A3A3A' stroke-width='1.8'/>
+<polyline points='850,820 850,648' fill='none' stroke='#3A3A3A' stroke-width='1.8'/>
+<polyline points='1200,200 1100,200 1100,540 1000,540' fill='none' stroke='#3A3A3A' stroke-width='1.8'/>
+<polyline points='1500,200 1700,200' fill='none' stroke='#3A3A3A' stroke-width='1.8'/>
+<polyline points='2000,180 2200,180' fill='none' stroke='#3A3A3A' stroke-width='1.8'/>
+<polyline points='2700,190 2500,190' fill='none' stroke='#3A3A3A' stroke-width='1.8'/>
+<polyline points='2850,140 2850,90 1850,90 1850,140' fill='none' stroke='#3A3A3A' stroke-width='1.8' stroke-dasharray='9 6'/>
+<polyline points='2000,300 2100,300 2100,528 2200,528' fill='none' stroke='#3A3A3A' stroke-width='1.8'/>
+<polyline points='1965,356 1965,870 2200,870' fill='none' stroke='#3A3A3A' stroke-width='1.8' stroke-dasharray='9 6'/>
+<polyline points='200,600 130,600 130,1180' fill='none' stroke='#3A3A3A' stroke-width='1.8'/>
+<polyline points='200,540 60,540 60,1180' fill='none' stroke='#3A3A3A' stroke-width='1.8'/>
+<polyline points='850,964 850,1180' fill='none' stroke='#3A3A3A' stroke-width='1.8' stroke-dasharray='9 6'/>
+<polyline points='1780,356 1780,1180' fill='none' stroke='#3A3A3A' stroke-width='1.8'/>
+<polyline points='1880,356 1880,1180' fill='none' stroke='#3A3A3A' stroke-width='1.8'/>
+<polyline points='850,1520 850,1276' fill='none' stroke='#3A3A3A' stroke-width='1.8'/>
+<polyline points='1350,1520 1350,1276' fill='none' stroke='#3A3A3A' stroke-width='1.8'/>
+<polyline points='1850,1520 1850,1276' fill='none' stroke='#3A3A3A' stroke-width='1.8'/>
+<polyline points='2350,1520 2350,1276' fill='none' stroke='#3A3A3A' stroke-width='1.8' stroke-dasharray='9 6'/>
+<rect x='200' y='140' width='300' height='120' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='200' y='140' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='212' y='166' font-size='18' fill='#FFFFFF' font-weight='700'>delivery_items</text>
+<text x='212' y='200' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='260' y='200' font-size='12.5' fill='#1B1B1B'>id</text>
+<text x='212' y='224' font-size='12.5' fill='#800000' font-weight='700'>FK</text>
+<text x='260' y='224' font-size='12.5' fill='#1B1B1B'>delivery_id → deliveries</text>
+<text x='212' y='248' font-size='12.5' fill='#800000' font-weight='700'>FK</text>
+<text x='260' y='248' font-size='12.5' fill='#1B1B1B'>product_id → products</text>
+<rect x='200' y='480' width='300' height='168' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='200' y='480' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='212' y='506' font-size='18' fill='#FFFFFF' font-weight='700'>deliveries</text>
+<text x='212' y='540' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='260' y='540' font-size='12.5' fill='#1B1B1B'>id</text>
+<text x='212' y='564' font-size='12.5' fill='#800000' font-weight='700'>UQ</text>
+<text x='260' y='564' font-size='12.5' fill='#1B1B1B'>batch_no</text>
+<text x='212' y='588' font-size='12.5' fill='#800000' font-weight='700'>FK</text>
+<text x='260' y='588' font-size='12.5' fill='#1B1B1B'>supplier_id → suppliers</text>
+<text x='212' y='612' font-size='12.5' fill='#800000' font-weight='700'>FK</text>
+<text x='260' y='612' font-size='12.5' fill='#1B1B1B'>created_by → users</text>
+<text x='212' y='636' font-size='12.5' fill='#800000' font-weight='700'>FK</text>
+<text x='260' y='636' font-size='12.5' fill='#1B1B1B'>sent_by → users</text>
+<rect x='200' y='820' width='300' height='120' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='200' y='820' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='212' y='846' font-size='18' fill='#FFFFFF' font-weight='700'>suppliers</text>
+<text x='212' y='880' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='260' y='880' font-size='12.5' fill='#1B1B1B'>id</text>
+<text x='212' y='904' font-size='12.5' fill='#800000' font-weight='700'>UQ1</text>
+<text x='260' y='904' font-size='12.5' fill='#1B1B1B'>company_name</text>
+<text x='212' y='928' font-size='12.5' fill='#800000' font-weight='700'>UQ1</text>
+<text x='260' y='928' font-size='12.5' fill='#1B1B1B'>company_address</text>
+<rect x='700' y='140' width='300' height='96' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='700' y='140' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='712' y='166' font-size='18' fill='#FFFFFF' font-weight='700'>categories</text>
+<text x='712' y='200' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='760' y='200' font-size='12.5' fill='#1B1B1B'>id</text>
+<text x='712' y='224' font-size='12.5' fill='#800000' font-weight='700'>UQ</text>
+<text x='760' y='224' font-size='12.5' fill='#1B1B1B'>name</text>
+<rect x='700' y='480' width='300' height='168' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='700' y='480' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='712' y='506' font-size='18' fill='#FFFFFF' font-weight='700'>products</text>
+<text x='712' y='540' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='760' y='540' font-size='12.5' fill='#1B1B1B'>id</text>
+<text x='712' y='564' font-size='12.5' fill='#800000' font-weight='700'>FK, UQ1</text>
+<text x='760' y='564' font-size='12.5' fill='#1B1B1B'>category_id → categories</text>
+<text x='712' y='588' font-size='12.5' fill='#800000' font-weight='700'>UQ1</text>
+<text x='760' y='588' font-size='12.5' fill='#1B1B1B'>name</text>
+<text x='712' y='612' font-size='12.5' fill='#800000' font-weight='700'>UQ1</text>
+<text x='760' y='612' font-size='12.5' fill='#1B1B1B'>measurement</text>
+<text x='712' y='636' font-size='12.5' fill='#800000' font-weight='700'>UQ</text>
+<text x='760' y='636' font-size='12.5' fill='#1B1B1B'>barcode</text>
+<rect x='700' y='820' width='300' height='144' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='700' y='820' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='712' y='846' font-size='18' fill='#FFFFFF' font-weight='700'>inventory_movements</text>
+<text x='712' y='880' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='760' y='880' font-size='12.5' fill='#1B1B1B'>id</text>
+<text x='712' y='904' font-size='12.5' fill='#800000' font-weight='700'>FK</text>
+<text x='760' y='904' font-size='12.5' fill='#1B1B1B'>product_id → products</text>
+<text x='712' y='928' font-size='12.5' fill='#800000' font-weight='700'>ref</text>
+<text x='760' y='928' font-size='12.5' fill='#5A6068'>reference_id → delivery or sale</text>
+<text x='712' y='952' font-size='12.5' fill='#800000' font-weight='700'>ref</text>
+<text x='760' y='952' font-size='12.5' fill='#5A6068'>user_id → users</text>
+<rect x='1200' y='140' width='300' height='120' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='1200' y='140' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='1212' y='166' font-size='18' fill='#FFFFFF' font-weight='700'>sale_items</text>
+<text x='1212' y='200' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='1260' y='200' font-size='12.5' fill='#1B1B1B'>id</text>
+<text x='1212' y='224' font-size='12.5' fill='#800000' font-weight='700'>FK</text>
+<text x='1260' y='224' font-size='12.5' fill='#1B1B1B'>sale_id → sales</text>
+<text x='1212' y='248' font-size='12.5' fill='#800000' font-weight='700'>FK</text>
+<text x='1260' y='248' font-size='12.5' fill='#1B1B1B'>product_id → products</text>
+<rect x='1700' y='140' width='300' height='216' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='1700' y='140' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='1712' y='166' font-size='18' fill='#FFFFFF' font-weight='700'>sales</text>
+<text x='1712' y='200' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='1760' y='200' font-size='12.5' fill='#1B1B1B'>id</text>
+<text x='1712' y='224' font-size='12.5' fill='#800000' font-weight='700'>UQ</text>
+<text x='1760' y='224' font-size='12.5' fill='#1B1B1B'>receipt_no</text>
+<text x='1712' y='248' font-size='12.5' fill='#800000' font-weight='700'>FK</text>
+<text x='1760' y='248' font-size='12.5' fill='#1B1B1B'>customer_id → customers</text>
+<text x='1712' y='272' font-size='12.5' fill='#800000' font-weight='700'>FK</text>
+<text x='1760' y='272' font-size='12.5' fill='#1B1B1B'>cashier_id → users</text>
+<text x='1712' y='296' font-size='12.5' fill='#800000' font-weight='700'>FK</text>
+<text x='1760' y='296' font-size='12.5' fill='#1B1B1B'>discount_id → discounts</text>
+<text x='1712' y='320' font-size='12.5' fill='#800000' font-weight='700'>FK</text>
+<text x='1760' y='320' font-size='12.5' fill='#1B1B1B'>special_approved_by → users</text>
+<text x='1712' y='344' font-size='12.5' fill='#800000' font-weight='700'>ref</text>
+<text x='1760' y='344' font-size='12.5' fill='#5A6068'>payment_method_id → payment_methods</text>
+<rect x='2200' y='140' width='300' height='96' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='2200' y='140' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='2212' y='166' font-size='18' fill='#FFFFFF' font-weight='700'>customers</text>
+<text x='2212' y='200' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='2260' y='200' font-size='12.5' fill='#1B1B1B'>id</text>
+<text x='2212' y='224' font-size='12.5' fill='#800000' font-weight='700'>UQ</text>
+<text x='2260' y='224' font-size='12.5' fill='#1B1B1B'>card_number</text>
+<rect x='2200' y='480' width='300' height='96' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='2200' y='480' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='2212' y='506' font-size='18' fill='#FFFFFF' font-weight='700'>discounts</text>
+<text x='2212' y='540' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='2260' y='540' font-size='12.5' fill='#1B1B1B'>id</text>
+<text x='2212' y='564' font-size='12.5' fill='#800000' font-weight='700'>UQ</text>
+<text x='2260' y='564' font-size='12.5' fill='#1B1B1B'>name</text>
+<rect x='2200' y='820' width='300' height='96' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='2200' y='820' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='2212' y='846' font-size='18' fill='#FFFFFF' font-weight='700'>payment_methods</text>
+<text x='2212' y='880' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='2260' y='880' font-size='12.5' fill='#1B1B1B'>id</text>
+<text x='2212' y='904' font-size='12.5' fill='#800000' font-weight='700'>UQ</text>
+<text x='2260' y='904' font-size='12.5' fill='#1B1B1B'>name</text>
+<rect x='2700' y='140' width='300' height='120' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='2700' y='140' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='2712' y='166' font-size='18' fill='#FFFFFF' font-weight='700'>points_ledger</text>
+<text x='2712' y='200' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='2760' y='200' font-size='12.5' fill='#1B1B1B'>id</text>
+<text x='2712' y='224' font-size='12.5' fill='#800000' font-weight='700'>FK</text>
+<text x='2760' y='224' font-size='12.5' fill='#1B1B1B'>customer_id → customers</text>
+<text x='2712' y='248' font-size='12.5' fill='#800000' font-weight='700'>ref</text>
+<text x='2760' y='248' font-size='12.5' fill='#5A6068'>sale_id → sales</text>
+<rect x='700' y='1520' width='300' height='96' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='700' y='1520' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='712' y='1546' font-size='18' fill='#FFFFFF' font-weight='700'>user_permissions</text>
+<text x='712' y='1580' font-size='12.5' fill='#800000' font-weight='700'>PK, FK</text>
+<text x='760' y='1580' font-size='12.5' fill='#1B1B1B'>user_id → users</text>
+<text x='712' y='1604' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='760' y='1604' font-size='12.5' fill='#1B1B1B'>module_key</text>
+<rect x='1200' y='1520' width='300' height='120' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='1200' y='1520' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='1212' y='1546' font-size='18' fill='#FFFFFF' font-weight='700'>user_sessions</text>
+<text x='1212' y='1580' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='1260' y='1580' font-size='12.5' fill='#1B1B1B'>id</text>
+<text x='1212' y='1604' font-size='12.5' fill='#800000' font-weight='700'>UQ</text>
+<text x='1260' y='1604' font-size='12.5' fill='#1B1B1B'>session_id</text>
+<text x='1212' y='1628' font-size='12.5' fill='#800000' font-weight='700'>FK</text>
+<text x='1260' y='1628' font-size='12.5' fill='#1B1B1B'>user_id → users</text>
+<rect x='1700' y='1520' width='300' height='96' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='1700' y='1520' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='1712' y='1546' font-size='18' fill='#FFFFFF' font-weight='700'>backup_log</text>
+<text x='1712' y='1580' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='1760' y='1580' font-size='12.5' fill='#1B1B1B'>id</text>
+<text x='1712' y='1604' font-size='12.5' fill='#800000' font-weight='700'>FK</text>
+<text x='1760' y='1604' font-size='12.5' fill='#1B1B1B'>created_by → users</text>
+<rect x='2200' y='1520' width='300' height='96' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='2200' y='1520' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='2212' y='1546' font-size='18' fill='#FFFFFF' font-weight='700'>audit_trail</text>
+<text x='2212' y='1580' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='2260' y='1580' font-size='12.5' fill='#1B1B1B'>id</text>
+<text x='2212' y='1604' font-size='12.5' fill='#800000' font-weight='700'>ref</text>
+<text x='2260' y='1604' font-size='12.5' fill='#5A6068'>user_id → users</text>
+<rect x='200' y='1830' width='300' height='96' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='200' y='1830' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='212' y='1856' font-size='18' fill='#FFFFFF' font-weight='700'>role_permissions</text>
+<text x='212' y='1890' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='260' y='1890' font-size='12.5' fill='#1B1B1B'>role</text>
+<text x='212' y='1914' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='260' y='1914' font-size='12.5' fill='#1B1B1B'>module_key</text>
+<rect x='700' y='1830' width='300' height='72' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='700' y='1830' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='712' y='1856' font-size='18' fill='#FFFFFF' font-weight='700'>settings</text>
+<text x='712' y='1890' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='760' y='1890' font-size='12.5' fill='#1B1B1B'>setting_key</text>
+<rect x='1200' y='1830' width='300' height='96' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='1200' y='1830' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='1212' y='1856' font-size='18' fill='#FFFFFF' font-weight='700'>vat_rates</text>
+<text x='1212' y='1890' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='1260' y='1890' font-size='12.5' fill='#1B1B1B'>id</text>
+<text x='1212' y='1914' font-size='12.5' fill='#800000' font-weight='700'>UQ</text>
+<text x='1260' y='1914' font-size='12.5' fill='#1B1B1B'>name</text>
+<rect x='1700' y='1830' width='300' height='72' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='1700' y='1830' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='1712' y='1856' font-size='18' fill='#FFFFFF' font-weight='700'>change_log</text>
+<text x='1712' y='1890' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='1760' y='1890' font-size='12.5' fill='#1B1B1B'>id</text>
+<rect x='2200' y='1830' width='300' height='72' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='2200' y='1830' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='2212' y='1856' font-size='18' fill='#FFFFFF' font-weight='700'>schema_version</text>
+<text x='2212' y='1890' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='2260' y='1890' font-size='12.5' fill='#1B1B1B'>version</text>
+<rect x='2700' y='1830' width='300' height='72' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='2700' y='1830' width='300' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='2712' y='1856' font-size='18' fill='#FFFFFF' font-weight='700'>sms_queue</text>
+<text x='2712' y='1890' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='2760' y='1890' font-size='12.5' fill='#1B1B1B'>id</text>
+<rect x='20' y='1180' width='3020' height='96' fill='#FFFFFF' stroke='#3A3A3A' stroke-width='1.6'/>
+<rect x='20' y='1180' width='3020' height='38' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='32' y='1206' font-size='18' fill='#FFFFFF' font-weight='700'>users</text>
+<text x='32' y='1240' font-size='12.5' fill='#800000' font-weight='700'>PK</text>
+<text x='80' y='1240' font-size='12.5' fill='#1B1B1B'>id</text>
+<text x='32' y='1264' font-size='12.5' fill='#800000' font-weight='700'>UQ</text>
+<text x='80' y='1264' font-size='12.5' fill='#1B1B1B'>username</text>
+<text x='200' y='1814' font-size='16' fill='#1B1B1B' font-weight='700'>Tables with no relationships (no foreign keys)</text>
+<polygon points='291,734 350,706 409,734 350,762' fill='#FCF2F2' stroke='#800000' stroke-width='1.8'/>
+<text x='350' y='739' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>supplies</text>
+<text x='364' y='675' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='364' y='803' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<polygon points='291,370 350,342 409,370 350,398' fill='#FCF2F2' stroke='#800000' stroke-width='1.8'/>
+<text x='350' y='375' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>contains</text>
+<text x='364' y='287' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='364' y='463' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<polygon points='541,380 600,352 659,380 600,408' fill='#FCF2F2' stroke='#800000' stroke-width='1.8'/>
+<text x='600' y='385' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>received as</text>
+<text x='522' y='195' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='678' y='555' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<polygon points='791,358 850,330 909,358 850,386' fill='#FCF2F2' stroke='#800000' stroke-width='1.8'/>
+<text x='850' y='363' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>groups</text>
+<text x='864' y='463' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='864' y='263' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<polygon points='791,734 850,706 909,734 850,762' fill='#FCF2F2' stroke='#800000' stroke-width='1.8'/>
+<text x='850' y='739' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>moves</text>
+<text x='864' y='803' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='864' y='675' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<polygon points='1041,370 1100,342 1159,370 1100,398' fill='#FCF2F2' stroke='#800000' stroke-width='1.8'/>
+<text x='1100' y='375' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>sold as</text>
+<text x='1178' y='195' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='1022' y='535' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<polygon points='1541,200 1600,172 1659,200 1600,228' fill='#FCF2F2' stroke='#800000' stroke-width='1.8'/>
+<text x='1600' y='205' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>contains</text>
+<text x='1522' y='195' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='1678' y='195' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<polygon points='2041,180 2100,152 2159,180 2100,208' fill='#FCF2F2' stroke='#800000' stroke-width='1.8'/>
+<text x='2100' y='185' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>makes</text>
+<text x='2022' y='175' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='2178' y='175' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<polygon points='2541,190 2600,162 2659,190 2600,218' fill='#FCF2F2' stroke='#800000' stroke-width='1.8'/>
+<text x='2600' y='195' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>earns</text>
+<text x='2678' y='185' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='2522' y='185' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<polygon points='2291,90 2350,62 2409,90 2350,118' fill='#FCF2F2' stroke='#800000' stroke-width='1.8' stroke-dasharray='7 5'/>
+<text x='2350' y='95' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>gives</text>
+<text x='2864' y='123' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='1864' y='123' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<polygon points='2041,414 2100,386 2159,414 2100,442' fill='#FCF2F2' stroke='#800000' stroke-width='1.8'/>
+<text x='2100' y='419' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>applied to</text>
+<text x='2022' y='295' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='2178' y='523' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<polygon points='2024,870 2083,842 2142,870 2083,898' fill='#FCF2F2' stroke='#800000' stroke-width='1.8' stroke-dasharray='7 5'/>
+<text x='2083' y='875' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>pays</text>
+<text x='1979' y='383' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='2178' y='865' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<polygon points='71,1000 130,972 189,1000 130,1028' fill='#FCF2F2' stroke='#800000' stroke-width='1.8'/>
+<text x='130' y='1005' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>creates</text>
+<text x='178' y='595' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='144' y='1163' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<polygon points='1,880 60,852 119,880 60,908' fill='#FCF2F2' stroke='#800000' stroke-width='1.8'/>
+<text x='60' y='885' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>sends</text>
+<text x='178' y='535' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='74' y='1163' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<polygon points='791,1072 850,1044 909,1072 850,1100' fill='#FCF2F2' stroke='#800000' stroke-width='1.8' stroke-dasharray='7 5'/>
+<text x='850' y='1077' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>records</text>
+<text x='864' y='991' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='864' y='1163' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<polygon points='1721,1000 1780,972 1839,1000 1780,1028' fill='#FCF2F2' stroke='#800000' stroke-width='1.8'/>
+<text x='1780' y='1005' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>rings up</text>
+<text x='1794' y='383' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='1794' y='1163' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<polygon points='1821,760 1880,732 1939,760 1880,788' fill='#FCF2F2' stroke='#800000' stroke-width='1.8'/>
+<text x='1880' y='765' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>approves</text>
+<text x='1894' y='383' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='1894' y='1163' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<polygon points='791,1398 850,1370 909,1398 850,1426' fill='#FCF2F2' stroke='#800000' stroke-width='1.8'/>
+<text x='850' y='1403' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>has</text>
+<text x='864' y='1503' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='864' y='1303' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<polygon points='1291,1398 1350,1370 1409,1398 1350,1426' fill='#FCF2F2' stroke='#800000' stroke-width='1.8'/>
+<text x='1350' y='1403' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>logs in</text>
+<text x='1364' y='1503' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='1364' y='1303' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<polygon points='1791,1398 1850,1370 1909,1398 1850,1426' fill='#FCF2F2' stroke='#800000' stroke-width='1.8'/>
+<text x='1850' y='1403' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>makes</text>
+<text x='1864' y='1503' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='1864' y='1303' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<polygon points='2291,1398 2350,1370 2409,1398 2350,1426' fill='#FCF2F2' stroke='#800000' stroke-width='1.8' stroke-dasharray='7 5'/>
+<text x='2350' y='1403' font-size='13' fill='#1B1B1B' font-weight='700' text-anchor='middle'>does</text>
+<text x='2364' y='1503' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>N</text>
+<text x='2364' y='1303' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1</text>
+<text x='20' y='1980' font-size='16' fill='#1B1B1B' font-weight='700'>How to read it</text>
+<rect x='40' y='2002' width='90' height='30' fill='#800000' stroke='#3A3A3A' stroke-width='1.6'/>
+<text x='150' y='2022' font-size='14' fill='#1B1B1B'>Entity (a table) with its keys</text>
+<polygon points='40,2063 85,2043 130,2063 85,2083' fill='#FCF2F2' stroke='#800000' stroke-width='1.8'/>
+<text x='150' y='2068' font-size='14' fill='#1B1B1B'>Relationship, read from the 1 side: &quot;a supplier supplies many deliveries&quot;</text>
+<text x='85' y='2110' font-size='16' fill='#800000' font-weight='700' text-anchor='middle'>1   N</text>
+<text x='150' y='2110' font-size='14' fill='#1B1B1B'>Cardinality: one-to-many (1:N). The N side holds the foreign key.</text>
+<polyline points='40,2142 130,2142' fill='none' stroke='#3A3A3A' stroke-width='1.8' stroke-dasharray='9 6'/>
+<text x='150' y='2148' font-size='14' fill='#1B1B1B'>Dashed: a link kept by the application, with no FOREIGN KEY constraint (ref)</text>
+<text x='1250' y='2186' font-size='14' fill='#1B1B1B'>Many-to-many (M:N): sales and products through sale_items; deliveries and products through delivery_items.</text>
+<text x='1250' y='2216' font-size='14' fill='#1B1B1B'>One-to-one (1:1): none. No foreign key in this database is also unique.</text>
+<text x='1250' y='2246' font-size='14' fill='#1B1B1B'>PK primary key   FK foreign key   UQ unique   ref link without a constraint</text>
+<text x='1250' y='2276' font-size='14' fill='#1B1B1B'>UQ1 unique together: products (category_id, name, measurement),  suppliers (company_name, company_address)</text>
+<text x='1250' y='2306' font-size='14' fill='#1B1B1B'>role_permissions is matched to users by the value of users.role.</text>
+</svg>

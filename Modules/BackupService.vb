@@ -782,10 +782,9 @@ Public Module SystemReset
                     If keys.Contains("stock") Then
                         Say(progress, "Clearing stock levels...")
                         Run(conn, tx, "DELETE FROM inventory_movements")
-                        Run(conn, tx, "DELETE FROM loss_records")
                         Run(conn, tx, "UPDATE products SET qty_on_hand = 0 WHERE qty_on_hand <> 0")
                         Run(conn, tx, "UPDATE delivery_items SET qty_remaining = 0 WHERE qty_remaining <> 0")
-                        emptied.AddRange({"inventory_movements", "loss_records"})
+                        emptied.Add("inventory_movements")
                     End If
                     If keys.Contains("products") Then
                         Say(progress, "Clearing products and categories...")
