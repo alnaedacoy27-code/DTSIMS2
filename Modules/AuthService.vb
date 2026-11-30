@@ -80,7 +80,7 @@ Public Module AuthService
             dt = Db.Table(
                 "SELECT id, username, password_hash, full_name, role, is_active, is_locked, failed_attempts, " &
                 "COALESCE(locked_until > NOW(), 0) AS temp_locked, " &
-                "COALESCE(TIMESTAMPDIFF(MINUTE, NOW(), locked_until), 0) AS mins_left " &
+                "COALESCE(CEIL(TIMESTAMPDIFF(SECOND, NOW(), locked_until) / 60), 0) AS mins_left " &
                 "FROM users WHERE username = @u",
                 Db.Params("@u", username))
         Catch ex As Exception
@@ -101,7 +101,7 @@ Public Module AuthService
         Dim isSuper As Boolean = (Permissions.NormalizeRole(row("role").ToString()) = "superadmin")
 
         If Not isSuper AndAlso Convert.ToInt32(row("temp_locked")) = 1 Then
-            Dim mins As Integer = Convert.ToInt32(row("mins_left")) + 1
+            Dim mins As Integer = Math.Max(1, Convert.ToInt32(row("mins_left")))
             message = "Too many failed attempts. Try again in about " & mins & " minute(s)."
             Return False
         End If
@@ -140,7 +140,8 @@ Public Module AuthService
             If attemptsLeft <= 0 Then
                 message = "Too many failed attempts. This account is locked for " & LockMinutes & " minutes."
             Else
-                message = "Invalid username or password. " & attemptsLeft & " attempt(s) left."
+                ' the same words as for a username that does not exist, so nobody can tell which usernames are real
+                message = "Invalid username or password."
             End If
             Return False
         End If

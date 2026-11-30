@@ -12,3 +12,6 @@ DROP TABLE IF EXISTS `loss_records`;           -- its three change_log triggers 
 DROP TABLE IF EXISTS `product_images`;
 DROP TABLE IF EXISTS `mobile_sync_requests`;   -- before mobile_devices: it points to it
 DROP TABLE IF EXISTS `mobile_devices`;
+
+INSERT IGNORE INTO `schema_version` (`version`, `description`) VALUES (10, 'Suppliers unique by company and address; unused tables removed');
+SELECT MAX(version) AS schema_version_now FROM schema_version;   -- should say 10

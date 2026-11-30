@@ -349,7 +349,7 @@ Public Class ResetOptionsDialog
         _fullNote.Location = New Point(x + Theme.S(24), Theme.S(134))
         _fullNote.Font = Theme.FontSmall
         _fullNote.ForeColor = Theme.TextMuted
-        _fullNote.Text = "Always kept: the Superadmin account, VAT, settings, permissions and the backup files."
+        _fullNote.Text = "Always kept: the Superadmin account, the Cash payment method, VAT, settings, permissions and the backup files."
 
         _choose.AutoSize = True
         _choose.Font = Theme.FontHeading

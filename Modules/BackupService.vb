@@ -489,6 +489,7 @@ Public Module BackupService
         Try
             Using conn As New MySqlConnection(RestoreConnectionString())
                 conn.Open()
+                Dim changeFloor As Long = ChangeLogTop(conn)
 
                 Exec(conn, "SET FOREIGN_KEY_CHECKS = 0")
                 Exec(conn, "SET UNIQUE_CHECKS = 0")
@@ -532,18 +533,25 @@ Public Module BackupService
                 Exec(conn, "SET FOREIGN_KEY_CHECKS = 1")
 
                 ' a backup from an older version has no rows for newer tables (e.g. Cash in payment_methods): put them back
+                ' an older backup brings back its own (lower) schema version: upgrade to this app's version now,
+                ' so every laptop keeps working without a restart
+                Try
+                    Dim restoredVersion As Integer
+                    Using cmd As New MySqlCommand("SELECT COALESCE(MAX(version), 0) FROM schema_version", conn)
+                        restoredVersion = Convert.ToInt32(cmd.ExecuteScalar())
+                    End Using
+                    If restoredVersion >= 5 AndAlso restoredVersion < Db.RequiredSchemaVersion Then SchemaUpgrade.Apply(conn, restoredVersion)
+                Catch
+                    ' the next start-up check upgrades it
+                End Try
                 Try
                     SchemaUpgrade.EnsureSeedRows(conn)
                 Catch
                     ' ignore: the app still works (Cash is always offered at the POS)
                 End Try
 
-                ' the other laptops see the log go back to the start and reload every screen
-                Try
-                    Exec(conn, "TRUNCATE TABLE change_log")
-                Catch
-                    ' ignore
-                End Try
+                ' every laptop reloads every open screen (the restored rows replaced what they show)
+                SignalEverythingChanged(conn, changeFloor)
             End Using
         Catch ex As BackupException
             Throw
@@ -620,6 +628,34 @@ Public Module BackupService
     Friend Function Q(name As String) As String
         Return "`" & name.Replace("`", "``") & "`"
     End Function
+
+    ''' <summary>The newest change_log id now (read before a restore or reset, see SignalEverythingChanged).</summary>
+    Friend Function ChangeLogTop(conn As MySqlConnection) As Long
+        Try
+            Using cmd As New MySqlCommand("SELECT COALESCE(MAX(id), 0) FROM change_log", conn)
+                Return Convert.ToInt64(cmd.ExecuteScalar())
+            End Using
+        Catch
+            Return 0
+        End Try
+    End Function
+
+    ''' <summary>
+    ''' Empties change_log and leaves one row, module "*", numbered ABOVE every id a laptop may have seen
+    ''' (<paramref name="floor"/> = the newest id before the restore or reset). Every laptop's live engine then
+    ''' sees a newer change, reads "*" and reloads every open screen. Restarting the numbering at 1 instead
+    ''' could hide changes that happen right after it.
+    ''' </summary>
+    Friend Sub SignalEverythingChanged(conn As MySqlConnection, floor As Long)
+        Try
+            Dim top As Long = Math.Max(floor, ChangeLogTop(conn))
+            Exec(conn, "DELETE FROM change_log")
+            Exec(conn, "ALTER TABLE change_log AUTO_INCREMENT = " & (top + 1).ToString(Globalization.CultureInfo.InvariantCulture))
+            Exec(conn, "INSERT INTO change_log (module) VALUES ('*')")
+        Catch
+            ' ignore: the screens still refresh at their next own reload
+        End Try
+    End Sub
 
     Friend Sub Exec(conn As MySqlConnection, sql As String, Optional tx As MySqlTransaction = Nothing)
         Using cmd As New MySqlCommand(sql, conn, tx)
@@ -727,6 +763,7 @@ Public Module SystemReset
         l.Add(New ResetSection("suppliers", "Suppliers", "Every supplier. Also clears deliveries, which use them.", "deliveries"))
         l.Add(New ResetSection("customers", "Customers and points", "Every loyalty customer and their points. Past sales keep the customer's name."))
         l.Add(New ResetSection("discounts", "Discounts", "Every discount. Past sales keep the discount's name."))
+        l.Add(New ResetSection("payment_methods", "Payment methods", "Every payment method except Cash. Past sales keep the method's name."))
         l.Add(New ResetSection("users", "Admins and cashiers", "Every account except the Superadmin. Past sales keep the cashier's name."))
         l.Add(New ResetSection("logs", "Activity logs", "The audit trail, duty records (log-in history) and the text message queue."))
         Return l
@@ -764,6 +801,7 @@ Public Module SystemReset
         Dim emptied As New List(Of String)()
         Try
             Using conn As MySqlConnection = Db.OpenConnection()
+                Dim changeFloor As Long = BackupService.ChangeLogTop(conn)
                 Using tx As MySqlTransaction = conn.BeginTransaction()
                     ' children before parents, so every foreign key stays satisfied
                     If keys.Contains("sales") Then
@@ -808,6 +846,11 @@ Public Module SystemReset
                         Run(conn, tx, "DELETE FROM discounts")
                         emptied.Add("discounts")
                     End If
+                    If keys.Contains("payment_methods") Then
+                        ' Cash always stays: the POS needs it (past sales keep the method's name)
+                        Say(progress, "Clearing payment methods...")
+                        Run(conn, tx, "DELETE FROM payment_methods WHERE kind <> 'cash'")
+                    End If
                     If keys.Contains("users") Then
                         Say(progress, "Removing admins and cashiers...")
                         Run(conn, tx, "DELETE FROM users WHERE role <> 'superadmin'")
@@ -834,11 +877,8 @@ Public Module SystemReset
                         ' ignore
                     End Try
                 Next
-                Try
-                    BackupService.Exec(conn, "TRUNCATE TABLE change_log")
-                Catch
-                    ' ignore
-                End Try
+                ' every laptop reloads every open screen (Products, POS, Inventory ... show the cleared records)
+                BackupService.SignalEverythingChanged(conn, changeFloor)
             End Using
         Catch ex As BackupException
             Throw

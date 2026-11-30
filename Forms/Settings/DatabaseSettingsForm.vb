@@ -646,7 +646,7 @@ Public Class DatabaseSettingsForm
         Dim folder As String = _folder
         If Not Ask("Reset the system",
                    what & Environment.NewLine &
-                   "Kept: the Superadmin account, VAT, settings, permissions and the backups." & Environment.NewLine &
+                   "Kept: the Superadmin account, Cash, VAT, settings, permissions and the backups." & Environment.NewLine &
                    "First the current system is backed up (required).",
                    "RESET", "Reset now") Then Return
 

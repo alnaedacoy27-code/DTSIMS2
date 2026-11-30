@@ -12,6 +12,10 @@ Public Module SchemaUpgrade
     ''' <summary>Runs the upgrades from <paramref name="fromVersion"/>. Returns the version the database is now at.</summary>
     Public Function Apply(conn As MySqlConnection, fromVersion As Integer) As Integer
         Dim v As Integer = fromVersion
+        If v = 5 Then
+            UpgradeTo6(conn)
+            v = 6
+        End If
         If v = 6 Then
             UpgradeTo7(conn)
             v = 7
@@ -24,8 +28,35 @@ Public Module SchemaUpgrade
             UpgradeTo9(conn)
             v = 9
         End If
+        If v = 9 Then
+            UpgradeTo10(conn)
+            v = 10
+        End If
         Return v
     End Function
+
+    ' 10: suppliers unique by company + address, and the unused tables removed (loss_records, product_images,
+    ' mobile_devices, mobile_sync_requests). A new version number, so an older copy of the app (whose System Reset
+    ' still clears loss_records) refuses to start with "install the latest version" instead of failing half-way.
+    Private Sub UpgradeTo10(conn As MySqlConnection)
+        EnsureCurrentRules(conn)
+        Exec(conn, "INSERT IGNORE INTO schema_version (version, description) VALUES (10, 'Suppliers unique by company and address; unused tables removed')")
+    End Sub
+
+    ' 6: the SMS queue (a database made from dtsims2_db.sql is version 5)
+    Private Sub UpgradeTo6(conn As MySqlConnection)
+        Exec(conn,
+            "CREATE TABLE IF NOT EXISTS `sms_queue` (" &
+            "`id` int NOT NULL AUTO_INCREMENT, " &
+            "`phone_number` varchar(30) NOT NULL, " &
+            "`message` varchar(480) NOT NULL, " &
+            "`status` enum('Pending','Sending','Failed') NOT NULL DEFAULT 'Pending', " &
+            "`attempts` int NOT NULL DEFAULT '0', " &
+            "`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP, " &
+            "PRIMARY KEY (`id`), KEY `idx_sms_status` (`status`,`id`)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci")
+        Exec(conn, "INSERT IGNORE INTO schema_version (version, description) VALUES (6, 'SMS queue')")
+    End Sub
 
     ' 9: each payment method's reference number rule (numbers only or letters and numbers, shortest and longest)
     Private Sub UpgradeTo9(conn As MySqlConnection)
