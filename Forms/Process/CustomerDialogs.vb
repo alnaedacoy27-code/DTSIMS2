@@ -153,7 +153,7 @@ Public Class CardDialog
     Private ReadOnly _close As New MaroonButton()
 
     Public Sub New(customerId As Integer)
-        MyBase.New("Loyalty card", "Real card size: 85.6 x 54 mm", 560, 520)
+        MyBase.New("Loyalty card", "Back and front, each the size of a debit card (85.6 x 54 mm). Print, cut, fold once, laminate.", 800, 480)
 
         Dim row As DataRow = Nothing
         Try
@@ -165,37 +165,39 @@ Public Class CardDialog
             _model.CustomerName = row("name").ToString()
             _model.CardNumber = row("card_number").ToString()
             _model.ShopName = PosRepository.ShopSetting("shop_name", "DARWIN TRADING")
+            _model.ShopContact = PosRepository.ShopSetting("shop_contact", "")
         End If
 
         _preview.Location = New Point(Theme.S(40), Theme.S(104))
-        _preview.Size = New Size(Theme.S(480), Theme.S(300))
+        _preview.Size = New Size(Theme.S(720), Theme.S(250))
+        _preview.BothSides = True
         _preview.Model = _model
 
-        Message.Location = New Point(Theme.S(40), Theme.S(412))
-        Message.Size = New Size(Theme.S(480), Theme.S(30))
+        Message.Location = New Point(Theme.S(40), Theme.S(362))
+        Message.Size = New Size(Theme.S(720), Theme.S(30))
 
         _pdf.Text = "Save as PDF"
         _pdf.Size = New Size(Theme.S(170), Theme.S(48))
-        _pdf.Location = New Point(Theme.S(40), Theme.S(452))
+        _pdf.Location = New Point(Theme.S(40), Theme.S(402))
         AddHandler _pdf.Click, AddressOf OnSave
 
         _print.Text = "Print card"
         _print.MakeSecondary()
         _print.Size = New Size(Theme.S(150), Theme.S(48))
-        _print.Location = New Point(Theme.S(220), Theme.S(452))
+        _print.Location = New Point(Theme.S(224), Theme.S(402))
         AddHandler _print.Click, AddressOf OnPrintCard
 
         _close.Text = "Close"
         _close.MakeSecondary()
         _close.Size = New Size(Theme.S(130), Theme.S(48))
-        _close.Location = New Point(Theme.S(390), Theme.S(452))
+        _close.Location = New Point(Theme.S(630), Theme.S(402))
         AddHandler _close.Click, AddressOf OnClose
 
         Controls.Add(_preview)
         Controls.Add(_pdf)
         Controls.Add(_print)
         Controls.Add(_close)
-        ClientSize = New Size(Theme.S(560), Theme.S(452) + Theme.S(48) + Theme.S(24))
+        ClientSize = New Size(Theme.S(800), Theme.S(402) + Theme.S(48) + Theme.S(24))
         CancelButton = _close
 
         If row Is Nothing Then
@@ -249,9 +251,9 @@ Public Class CardDialog
         ShowMessage("", False)
         Cursor = Cursors.WaitCursor
         Try
-            CardRenderer.PrintCard(_model)
+            If Not CardRenderer.PrintCard(_model, Me) Then Return
             AuditLog.Write("CARD_PRINTED", "Customers", "Printed the loyalty card of '" & _model.CustomerName & "'")
-            ShowMessage("Sent to the printer (card size 85.6 x 54 mm).", False)
+            ShowMessage("Sent to the printer. Cut on the corner marks, fold once, then laminate.", False)
         Catch ex As Exception
             ShowMessage("Could not print: " & ex.Message, True)
         Finally

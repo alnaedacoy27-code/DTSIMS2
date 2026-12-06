@@ -15,11 +15,16 @@ Public Class CardModel
     Public Property ShopName As String = "DARWIN TRADING"
     Public Property CustomerName As String = ""
     Public Property CardNumber As String = ""
+    ''' <summary>Printed on the back of the card.</summary>
+    Public Property ShopAddress As String = "Block 28 Lot 11R, Damagan Area, Zone 1," & vbLf & "Central Signal Village, Taguig City"
+    ''' <summary>The shop's number on the back (left out when empty).</summary>
+    Public Property ShopContact As String = ""
 End Class
 
 ''' <summary>
 ''' The loyalty card, drawn at the real size of a bank-style card (CR80: 85.6 x 54 mm).
-''' The same drawing is used for the screen, a PDF / PNG file and a card printer.
+''' The front and the back print side by side on normal paper: cut on the corner marks, fold once, laminate.
+''' The same drawing is used for the screen, a PDF / PNG file and the printer.
 ''' </summary>
 Public Module CardRenderer
 
@@ -44,14 +49,18 @@ Public Module CardRenderer
         Return sb.ToString()
     End Function
 
-    Public Sub Draw(g As Graphics, m As CardModel)
+    ''' <summary>The front. bleed = how far the colour runs past the top, right and bottom cut lines (the left side is the fold).</summary>
+    Public Sub Draw(g As Graphics, m As CardModel, Optional bleed As Single = 0.0F)
+        Dim outer As GraphicsState = g.Save()
+        g.SetClip(New RectangleF(0, -bleed, CardW + bleed, CardH + 2.0F * bleed), CombineMode.Intersect)
         g.SmoothingMode = SmoothingMode.AntiAlias
         g.TextRenderingHint = TextRenderingHint.AntiAlias
 
-        ' background: maroon, edge to edge (a card printer trims it to the rounded card)
+        ' background: maroon, edge to edge
         Dim full As New RectangleF(0, 0, CardW, CardH)
         Using br As New LinearGradientBrush(full, Theme.Maroon, Theme.MaroonDark, 35.0F)
-            g.FillRectangle(br, full)
+            br.WrapMode = WrapMode.TileFlipXY
+            g.FillRectangle(br, 0, -bleed, CardW + bleed, CardH + 2.0F * bleed)
         End Using
         Using soft As New SolidBrush(Color.FromArgb(26, 255, 255, 255))
             g.FillEllipse(soft, CardW - 170, -80, 230, 230)
@@ -126,6 +135,104 @@ Public Module CardRenderer
                 g.DrawString(m.CardNumber, fSmall, Brushes.Black, New RectangleF(strip.Left, strip.Top + 49.0F, strip.Width, 14.0F), fmt)
             End Using
         End Using
+        g.Restore(outer)
+    End Sub
+
+    ''' <summary>The back. bleed = how far the bands run past the top, left and bottom cut lines (the right side is the fold).</summary>
+    Public Sub DrawBack(g As Graphics, m As CardModel, Optional bleed As Single = 0.0F)
+        g.SmoothingMode = SmoothingMode.AntiAlias
+        g.TextRenderingHint = TextRenderingHint.AntiAlias
+        g.FillRectangle(Brushes.White, 0, 0, CardW, CardH)
+        Using maroon As New SolidBrush(Theme.Maroon)
+            Using dark As New SolidBrush(Theme.TextDark)
+                g.FillRectangle(maroon, -bleed, -bleed, CardW + bleed, 38.0F + bleed)
+                g.FillRectangle(maroon, -bleed, CardH - 27.0F, CardW + bleed, 27.0F + bleed)
+
+                Line(g, m.ShopName, "Segoe UI Semibold", 17.0F, Brushes.White, 7.0F, 24.0F)
+                Line(g, m.ShopAddress, "Segoe UI Semibold", 11.6F, dark, 43.0F, If(m.ShopContact.Length > 0, 33.0F, 50.0F))
+                If m.ShopContact.Length > 0 Then Line(g, "Contact: " & m.ShopContact, "Segoe UI", 10.6F, dark, 77.0F, 15.0F)
+
+                Using p As New Pen(Theme.BorderColor, 0.8F)
+                    g.DrawLine(p, 24.0F, 96.0F, CardW - 24.0F, 96.0F)
+                End Using
+                Line(g, "HOW TO USE YOUR CARD", "Segoe UI Semibold", 10.2F, maroon, 101.0F, 15.0F)
+                Line(g, "Show this card before you pay to earn points.", "Segoe UI", 10.8F, dark, 117.0F, 16.0F)
+                Line(g, "Use your points as payment on your next purchase.", "Segoe UI", 10.8F, dark, 134.0F, 16.0F)
+                Line(g, "Lost your card? Tell us. Your points stay in your account.", "Segoe UI", 10.8F, dark, 151.0F, 16.0F)
+
+                Line(g, "If found, please return this card to the address above.", "Segoe UI", 10.2F, Brushes.White, CardH - 21.0F, 15.0F)
+            End Using
+        End Using
+    End Sub
+
+    ''' <summary>Centred text inside a box on the back of the card; it shrinks until it fits.</summary>
+    Private Sub Line(g As Graphics, text As String, family As String, size As Single, brush As Brush, top As Single, height As Single)
+        Dim box As New RectangleF(14.0F, top, CardW - 28.0F, height)
+        Using fmt As New StringFormat()
+            fmt.Alignment = StringAlignment.Center
+            fmt.LineAlignment = StringAlignment.Center
+            Dim f As Font = UnitFont(family, size, FontStyle.Regular)
+            While size > 7.0F AndAlso g.MeasureString(text, f, New SizeF(box.Width, 500.0F), fmt).Height > height + 1.0F
+                f.Dispose()
+                size -= 0.4F
+                f = UnitFont(family, size, FontStyle.Regular)
+            End While
+            fmt.FormatFlags = StringFormatFlags.NoClip
+            g.DrawString(text, f, brush, box, fmt)
+            f.Dispose()
+        End Using
+    End Sub
+
+    ' ------------------------------------------------------------------ the sheet that is cut and folded
+    Private Const Bleed As Single = 8.0F            ' 2 mm of extra colour, so a cut that is a little off leaves no white edge
+    Private Const MarkGap As Single = 12.0F
+    Private Const MarkLength As Single = 14.0F
+    Private Const Side As Single = 30.0F            ' room around the two cards for the marks
+    Private Const Below As Single = 66.0F           ' room under them for the marks and the instructions
+    Private Const StripW As Single = 2.0F * CardW + 2.0F * Side
+    Private Const StripH As Single = CardH + Side + Below
+    Private Const MmPerUnitX As Double = WidthMm / CardW
+    Private Const MmPerUnitY As Double = HeightMm / CardH
+    Private Const TopMm As Double = 15.0
+
+    ''' <summary>
+    ''' Back on the left, front on the right, joined at the fold. Folding the back behind the front puts both the right
+    ''' way up. Drawn in card units from the corner of the strip; the caller sets the scale.
+    ''' </summary>
+    Public Sub DrawFoldStrip(g As Graphics, m As CardModel)
+        Dim start As GraphicsState = g.Save()
+        g.TranslateTransform(Side, Side)
+        DrawBack(g, m, Bleed)
+        Dim atBack As GraphicsState = g.Save()
+        g.TranslateTransform(CardW, 0)
+        Draw(g, m, Bleed)
+        g.Restore(atBack)
+
+        Dim right As Single = 2.0F * CardW
+        Using p As New Pen(Color.Black, 0.8F)
+            For Each y As Single In New Single() {0.0F, CardH}
+                g.DrawLine(p, -MarkGap - MarkLength, y, -MarkGap, y)
+                g.DrawLine(p, right + MarkGap, y, right + MarkGap + MarkLength, y)
+            Next
+            For Each x As Single In New Single() {0.0F, right}
+                g.DrawLine(p, x, -MarkGap - MarkLength, x, -MarkGap)
+                g.DrawLine(p, x, CardH + MarkGap, x, CardH + MarkGap + MarkLength)
+            Next
+            p.DashPattern = New Single() {4.0F, 3.0F}
+            g.DrawLine(p, CardW, -MarkGap - MarkLength, CardW, -MarkGap)
+            g.DrawLine(p, CardW, CardH + MarkGap, CardW, CardH + MarkGap + MarkLength)
+        End Using
+        Using f As Font = UnitFont("Segoe UI", 10.0F, FontStyle.Regular)
+            g.DrawString("FOLD", f, Brushes.Black, CardW + 5.0F, -MarkGap - MarkLength)
+            g.DrawString("FOLD", f, Brushes.Black, CardW + 5.0F, CardH + MarkGap)
+            Using fmt As New StringFormat()
+                fmt.Alignment = StringAlignment.Center
+                g.DrawString("Print at actual size (100%).  1. Cut along the corner marks.  2. Fold once at FOLD, with the printed sides out.  3. Laminate.",
+                             f, Brushes.Black, New RectangleF(0, CardH + 34.0F, right, 14.0F), fmt)
+                g.DrawString("Each side is the size of a debit or credit card: 85.6 x 54 mm.", f, Brushes.Black, New RectangleF(0, CardH + 48.0F, right, 14.0F), fmt)
+            End Using
+        End Using
+        g.Restore(start)
     End Sub
 
     Private Function Rounded(r As RectangleF, radius As Single) As GraphicsPath
@@ -139,16 +246,16 @@ Public Module CardRenderer
         Return p
     End Function
 
-    ''' <summary>The card as a picture at the real size, for example 600 dpi for a crisp file.</summary>
+    ''' <summary>The front and the back side by side, as a picture at the real size (600 dpi for a crisp file).</summary>
     Public Function RenderBitmap(m As CardModel, dpi As Integer) As Bitmap
-        Dim w As Integer = CInt(Math.Round(WidthMm / 25.4 * dpi))
-        Dim h As Integer = CInt(Math.Round(HeightMm / 25.4 * dpi))
+        Dim w As Integer = CInt(Math.Round(StripW * MmPerUnitX / 25.4 * dpi))
+        Dim h As Integer = CInt(Math.Round(StripH * MmPerUnitY / 25.4 * dpi))
         Dim bmp As New Bitmap(w, h)
         bmp.SetResolution(dpi, dpi)
         Using g As Graphics = Graphics.FromImage(bmp)
             g.Clear(Color.White)
-            g.ScaleTransform(CSng(w) / CardW, CSng(h) / CardH)
-            Draw(g, m)
+            g.ScaleTransform(w / StripW, h / StripH)
+            DrawFoldStrip(g, m)
         End Using
         Return bmp
     End Function
@@ -171,11 +278,12 @@ Public Module CardRenderer
         End Using
     End Function
 
-    ''' <summary>Saves the card as a PDF page of exactly 85.6 x 54 mm (no printer needed).</summary>
+    ''' <summary>Saves an A4 page with the front and the back at their real size, ready to print, cut and fold.</summary>
     Public Sub SavePdf(m As CardModel, path As String)
         Using bmp As Bitmap = RenderBitmap(m, 600)
             Dim jpeg As Byte() = ToJpeg(bmp, 92L)
-            File.WriteAllBytes(path, PdfImagePage.Build(jpeg, bmp.Width, bmp.Height, WidthMm, HeightMm))
+            Dim w As Double = StripW * MmPerUnitX
+            File.WriteAllBytes(path, PdfImagePage.Build(jpeg, bmp.Width, bmp.Height, 210.0, 297.0, (210.0 - w) / 2.0, TopMm, w, StripH * MmPerUnitY))
         End Using
     End Sub
 
@@ -185,25 +293,23 @@ Public Module CardRenderer
         End Using
     End Sub
 
-    ''' <summary>Sends the card to the default printer on card-size paper. Throws if there is no printer.</summary>
-    Public Sub PrintCard(m As CardModel)
-        Using doc As New PrintDocument()
-            doc.DocumentName = "Loyalty card " & m.CardNumber
-            doc.PrintController = New StandardPrintController()
-            doc.DefaultPageSettings.Margins = New Margins(0, 0, 0, 0)
-            doc.DefaultPageSettings.PaperSize = New PaperSize("CR80 card", 337, 213)
-            AddHandler doc.PrintPage,
-                Sub(sender As Object, e As PrintPageEventArgs)
-                    Draw(e.Graphics, m)
-                    e.HasMorePages = False
-                End Sub
-            doc.Print()
-        End Using
+    ''' <summary>Draws the strip on a printer page at its real size, centred near the top. Page sizes are in 1/100 inch.</summary>
+    Public Sub DrawPage(g As Graphics, m As CardModel, pageWidth As Single)
+        Dim sx As Single = CSng(MmPerUnitX / 25.4 * 100.0)
+        Dim sy As Single = CSng(MmPerUnitY / 25.4 * 100.0)
+        g.TranslateTransform((pageWidth - StripW * sx) / 2.0F, CSng(TopMm / 25.4 * 100.0))
+        g.ScaleTransform(sx, sy)
+        DrawFoldStrip(g, m)
     End Sub
+
+    ''' <summary>Asks which printer to use (A4, Letter or Legal paper) and opens the preview. True when it was sent to the printer.</summary>
+    Public Function PrintCard(m As CardModel, owner As IWin32Window) As Boolean
+        Return ReportExport.PrintDrawing("Loyalty card " & m.CardNumber, Sub(g As Graphics, w As Single) DrawPage(g, m, w), owner, "card")
+    End Function
 
 End Module
 
-''' <summary>A one-page PDF holding one picture, written by hand (no extra software needed).</summary>
+''' <summary>A one-page PDF holding one picture, written by hand (no extra software needed). It asks to be printed at its real size.</summary>
 Public Module PdfImagePage
 
     Private ReadOnly Lf As String = Convert.ToChar(10).ToString()
@@ -213,18 +319,25 @@ Public Module PdfImagePage
         ms.Write(b, 0, b.Length)
     End Sub
 
-    Public Function Build(jpeg As Byte(), pxW As Integer, pxH As Integer, pageWmm As Double, pageHmm As Double) As Byte()
+    ' millimetres -> PDF points
+    Private Function Pt(mm As Double) As String
+        Return (mm / 25.4 * 72.0).ToString("0.###", CultureInfo.InvariantCulture)
+    End Function
+
+    Public Function Build(jpeg As Byte(), pxW As Integer, pxH As Integer, pageWmm As Double, pageHmm As Double,
+                          leftMm As Double, topMm As Double, imageWmm As Double, imageHmm As Double) As Byte()
         Dim inv As CultureInfo = CultureInfo.InvariantCulture
-        Dim wPt As String = (pageWmm / 25.4 * 72.0).ToString("0.###", inv)
-        Dim hPt As String = (pageHmm / 25.4 * 72.0).ToString("0.###", inv)
+        Dim wPt As String = Pt(pageWmm)
+        Dim hPt As String = Pt(pageHmm)
+        Dim place As String = Pt(imageWmm) & " 0 0 " & Pt(imageHmm) & " " & Pt(leftMm) & " " & Pt(pageHmm - topMm - imageHmm)
         Dim offsets As New List(Of Long)()
 
         Using ms As New MemoryStream()
-            Put(ms, "%PDF-1.4" & Lf)
+            Put(ms, "%PDF-1.6" & Lf)
             ms.Write(New Byte() {37, 226, 227, 207, 211, 10}, 0, 6)
 
             offsets.Add(ms.Position)
-            Put(ms, "1 0 obj" & Lf & "<< /Type /Catalog /Pages 2 0 R >>" & Lf & "endobj" & Lf)
+            Put(ms, "1 0 obj" & Lf & "<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None >> >>" & Lf & "endobj" & Lf)
             offsets.Add(ms.Position)
             Put(ms, "2 0 obj" & Lf & "<< /Type /Pages /Kids [3 0 R] /Count 1 >>" & Lf & "endobj" & Lf)
             offsets.Add(ms.Position)
@@ -237,7 +350,7 @@ Public Module PdfImagePage
             ms.Write(jpeg, 0, jpeg.Length)
             Put(ms, Lf & "endstream" & Lf & "endobj" & Lf)
 
-            Dim content As String = "q " & wPt & " 0 0 " & hPt & " 0 0 cm /Im0 Do Q" & Lf
+            Dim content As String = "q " & place & " cm /Im0 Do Q" & Lf
             offsets.Add(ms.Position)
             Put(ms, "5 0 obj" & Lf & "<< /Length " & content.Length.ToString(inv) & " >>" & Lf & "stream" & Lf & content & "endstream" & Lf & "endobj" & Lf)
 
@@ -258,6 +371,9 @@ Public Class CardPreview
     Inherits Panel
 
     Private _model As CardModel
+
+    ''' <summary>Shows the back beside the front, the way the sheet prints.</summary>
+    Public Property BothSides As Boolean
 
     Public Sub New()
         DoubleBuffered = True
@@ -283,9 +399,9 @@ Public Class CardPreview
         MyBase.OnPaint(e)
         If _model Is Nothing Then Return
         Dim g As Graphics = e.Graphics
-        Dim scale As Single = Math.Min((ClientSize.Width - 24) / CardRenderer.CardW, (ClientSize.Height - 24) / CardRenderer.CardH)
+        Dim scale As Single = Math.Min((ClientSize.Width - 24) / If(BothSides, 2.0F * CardRenderer.CardW, CardRenderer.CardW), (ClientSize.Height - 24) / CardRenderer.CardH)
         If scale <= 0.1F Then Return
-        Dim w As Single = CardRenderer.CardW * scale
+        Dim w As Single = If(BothSides, 2.0F * CardRenderer.CardW, CardRenderer.CardW) * scale
         Dim h As Single = CardRenderer.CardH * scale
         Dim x0 As Single = (ClientSize.Width - w) / 2.0F
         Dim y0 As Single = (ClientSize.Height - h) / 2.0F
@@ -299,6 +415,10 @@ Public Class CardPreview
         g.TranslateTransform(x0, y0)
         g.SetClip(New RectangleF(0, 0, w, h))
         g.ScaleTransform(scale, scale)
+        If BothSides Then
+            CardRenderer.DrawBack(g, _model)
+            g.TranslateTransform(CardRenderer.CardW, 0)
+        End If
         CardRenderer.Draw(g, _model)
         g.Restore(state)
     End Sub

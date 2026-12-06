@@ -80,44 +80,8 @@ Public Module ReportExport
     ''' </summary>
     Public Sub PrintPages(title As String, build As Func(Of Single, Single, RecordingCanvas), landscape As Boolean,
                           owner As IWin32Window, what As String)
-        If PrinterSettings.InstalledPrinters.Count = 0 Then
-            MessageBox.Show(owner, "No printer was found on this computer. You can still save the " & what & " as a PDF.", "Print",
-                            MessageBoxButtons.OK, MessageBoxIcon.Information)
-            Return
-        End If
-
-        ' 1. choose the printer
-        Dim chosen As PrinterSettings
-        Using dlg As New PrintDialog()
-            dlg.PrinterSettings = New PrinterSettings()
-            Dim suggested As String = SuggestPrinter()
-            If suggested.Length > 0 Then dlg.PrinterSettings.PrinterName = suggested
-            dlg.AllowSelection = False
-            dlg.AllowSomePages = False
-            dlg.AllowPrintToFile = False
-            dlg.UseEXDialog = True
-            If dlg.ShowDialog(owner) <> DialogResult.OK Then Return
-            chosen = dlg.PrinterSettings
-        End Using
-
-        Using pd As New PrintDocument()
-            pd.DocumentName = title
-            pd.PrinterSettings = chosen
-            pd.OriginAtMargins = False
-
-            ' 2. full-size paper only (A4 / Letter / Legal), landscape
-            Dim paper As PaperSize = pd.DefaultPageSettings.PaperSize
-            If Not IsFullSize(paper) Then paper = FindPaper(chosen)
-            If paper Is Nothing Then
-                MessageBox.Show(owner, "The printer """ & chosen.PrinterName & """ only has small paper (like a receipt roll)." & vbCrLf & vbCrLf &
-                                "Choose a printer that uses A4 or Letter paper, or save the " & what & " as a PDF.", "Print",
-                                MessageBoxButtons.OK, MessageBoxIcon.Information)
-                Return
-            End If
-            pd.DefaultPageSettings.PaperSize = paper
-            pd.DefaultPageSettings.Landscape = landscape
-            pd.DefaultPageSettings.Margins = New Margins(0, 0, 0, 0)
-
+        Using pd As PrintDocument = PrepareDocument(title, landscape, owner, what)
+            If pd Is Nothing Then Return
             Dim wPt As Single = pd.DefaultPageSettings.Bounds.Width * 0.72F      ' 1/100 inch -> points
             Dim hPt As Single = pd.DefaultPageSettings.Bounds.Height * 0.72F
             Dim pages As RecordingCanvas = build(wPt, hPt)
@@ -131,16 +95,85 @@ Public Module ReportExport
                     index += 1
                     e.HasMorePages = (index < pages.PageCount)
                 End Sub
+            ShowPreview(pd, title, owner)
+        End Using
+    End Sub
 
-            ' 3. preview; its Print button sends the report to the chosen printer
-            Using dlg As New PrintPreviewDialog()
-                dlg.Document = pd
-                dlg.UseAntiAlias = True
-                dlg.Text = "Print preview - " & title & "  (" & chosen.PrinterName & ")"
-                dlg.StartPosition = FormStartPosition.CenterParent
-                dlg.Size = New Size(Theme.S(1100), Theme.S(760))
-                dlg.ShowDialog(owner)
-            End Using
+    ''' <summary>
+    ''' One portrait page drawn at its real size (the loyalty card). draw gets the page, measured from the corner of the
+    ''' paper, and its width, both in 1/100 inch. True when it was sent to the printer, not only previewed.
+    ''' </summary>
+    Public Function PrintDrawing(title As String, draw As Action(Of Graphics, Single), owner As IWin32Window, what As String) As Boolean
+        Dim printed As Boolean = False
+        Using pd As PrintDocument = PrepareDocument(title, False, owner, what)
+            If pd Is Nothing Then Return False
+            Dim toPaper As Boolean = False
+            AddHandler pd.BeginPrint, Sub(s As Object, e As PrintEventArgs) toPaper = (e.PrintAction <> PrintAction.PrintToPreview)
+            AddHandler pd.EndPrint, Sub(s As Object, e As PrintEventArgs) If toPaper AndAlso Not e.Cancel Then printed = True
+            AddHandler pd.PrintPage,
+                Sub(s As Object, e As PrintPageEventArgs)
+                    ' on paper, drawing starts where the printer can print, not at the corner of the sheet
+                    If toPaper Then e.Graphics.TranslateTransform(-e.PageSettings.HardMarginX, -e.PageSettings.HardMarginY)
+                    draw(e.Graphics, e.PageBounds.Width)
+                    e.HasMorePages = False
+                End Sub
+            ShowPreview(pd, title, owner)
+        End Using
+        Return printed
+    End Function
+
+    ''' <summary>Steps 1 and 2: the printer, then full-size paper. Nothing when the person cancels or the printer does not fit.</summary>
+    Private Function PrepareDocument(title As String, landscape As Boolean, owner As IWin32Window, what As String) As PrintDocument
+        If PrinterSettings.InstalledPrinters.Count = 0 Then
+            MessageBox.Show(owner, "No printer was found on this computer. You can still save the " & what & " as a PDF.", "Print",
+                            MessageBoxButtons.OK, MessageBoxIcon.Information)
+            Return Nothing
+        End If
+
+        ' 1. choose the printer
+        Dim chosen As PrinterSettings
+        Using dlg As New PrintDialog()
+            dlg.PrinterSettings = New PrinterSettings()
+            Dim suggested As String = SuggestPrinter()
+            If suggested.Length > 0 Then dlg.PrinterSettings.PrinterName = suggested
+            dlg.AllowSelection = False
+            dlg.AllowSomePages = False
+            dlg.AllowPrintToFile = False
+            dlg.UseEXDialog = True
+            If dlg.ShowDialog(owner) <> DialogResult.OK Then Return Nothing
+            chosen = dlg.PrinterSettings
+        End Using
+
+        Dim pd As New PrintDocument()
+        pd.DocumentName = title
+        pd.PrinterSettings = chosen
+        pd.OriginAtMargins = False
+
+        ' 2. full-size paper only (A4 / Letter / Legal)
+        Dim paper As PaperSize = pd.DefaultPageSettings.PaperSize
+        If Not IsFullSize(paper) Then paper = FindPaper(chosen)
+        If paper Is Nothing Then
+            pd.Dispose()
+            MessageBox.Show(owner, "The printer """ & chosen.PrinterName & """ only has small paper (like a receipt roll)." & vbCrLf & vbCrLf &
+                            "Choose a printer that uses A4 or Letter paper, or save the " & what & " as a PDF.", "Print",
+                            MessageBoxButtons.OK, MessageBoxIcon.Information)
+            Return Nothing
+        End If
+        pd.DefaultPageSettings.PaperSize = paper
+        pd.DefaultPageSettings.Landscape = landscape
+        pd.DefaultPageSettings.Margins = New Margins(0, 0, 0, 0)
+        Return pd
+    End Function
+
+    ''' <summary>Step 3: the preview; its Print button sends the pages to the chosen printer.</summary>
+    Private Sub ShowPreview(pd As PrintDocument, title As String, owner As IWin32Window)
+        Using dlg As New PrintPreviewDialog()
+            dlg.Document = pd
+            dlg.UseAntiAlias = True
+            dlg.Text = "Print preview - " & title & "  (" & pd.PrinterSettings.PrinterName & ")"
+            dlg.StartPosition = FormStartPosition.CenterParent
+            dlg.Size = New Size(Theme.S(1100), Theme.S(760))
+            dlg.ShowDialog(owner)
         End Using
     End Sub
 
