@@ -127,6 +127,7 @@ Public Class InventoryForm
         _stats.FlowDirection = FlowDirection.LeftToRight
         _stats.WrapContents = False
         _stats.Padding = New Padding(Theme.S(32), Theme.S(4), 0, 0)
+        AddHandler _stats.Layout, Sub(s, e) StatCard.FitRow(_stats)
 
         For Each c As StatCard In New StatCard() {_cardItems, _cardValue, _cardLow, _cardOut, _cardVat}
             c.HelpArea = "Inventory"
@@ -172,7 +173,17 @@ Public Class InventoryForm
     End Sub
 
     Private Sub OnBarResize(sender As Object, e As EventArgs)
-        _search.Location = New Point(Math.Max(_batch.Right + Theme.S(12), _bar.ClientSize.Width - Theme.S(32) - _search.Width), Theme.S(8))
+        ' three lists and the search box share the row; all get narrower when it is too small (Large text)
+        Dim gap As Integer = Theme.S(12)
+        Dim room As Integer = _bar.ClientSize.Width - 2 * Theme.S(32) - 3 * gap
+        Dim share As Double = Math.Max(0.5, Math.Min(1.0, room / CDbl(Theme.S(180 + 210 + 250 + 280))))
+        _cat.Width = CInt(Math.Floor(Theme.S(180) * share))
+        _sup.Width = CInt(Math.Floor(Theme.S(210) * share))
+        _batch.Width = CInt(Math.Floor(Theme.S(250) * share))
+        _search.Width = CInt(Math.Floor(Theme.S(280) * share))
+        _sup.Left = _cat.Right + gap
+        _batch.Left = _sup.Right + gap
+        _search.Location = New Point(Math.Max(_batch.Right + gap, _bar.ClientSize.Width - Theme.S(32) - _search.Width), Theme.S(8))
     End Sub
 
     Private Sub AddColumn(name As String, headerText As String, dataProp As String, weight As Single, rightAlign As Boolean)
@@ -214,7 +225,7 @@ Public Class InventoryForm
         ' keep every column readable: when the window is narrow the list scrolls sideways
         Dim mins As Integer() = {230, 100, 130, 80, 80, 150, 100, 130, 100, 130, 110, 120, 120, 120}
         For i As Integer = 0 To _grid.Columns.Count - 1
-            _grid.Columns(i).MinimumWidth = Math.Max(_grid.Columns(i).MinimumWidth, Theme.S(mins(i)))
+            GridStyle.SetMinWidth(_grid.Columns(i), Math.Max(_grid.Columns(i).MinimumWidth, Theme.S(mins(i))))
         Next
         AddHandler _grid.CellPainting, AddressOf OnCellPainting
         AddHandler _grid.CellFormatting, AddressOf OnCellFormatting

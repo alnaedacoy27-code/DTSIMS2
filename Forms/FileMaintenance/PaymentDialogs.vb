@@ -12,9 +12,9 @@ Public Class PaymentMethodEditForm
 
     Private ReadOnly _id As Integer
     Private ReadOnly _name As New InputField("Name, e.g. GCash, Maya, BPI", InputKind.Title, 300, True)
-    Private ReadOnly _kind As New ChoiceField("Type", 200)
+    Private ReadOnly _kind As New ChoiceField("Type", 188)
     Private ReadOnly _accName As New InputField("Account name (as the customer sees it)", InputKind.Title, 300, False)
-    Private ReadOnly _accNumber As New InputField("Account / mobile number", InputKind.Text, 200, False)
+    Private ReadOnly _accNumber As New InputField("Account / mobile number", InputKind.Text, 188, False)
     Private ReadOnly _needsRef As New CheckBox()
     Private ReadOnly _qr As New PictureBox()
     Private ReadOnly _qrNote As New Label()

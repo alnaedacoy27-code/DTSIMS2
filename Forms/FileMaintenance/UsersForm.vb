@@ -147,6 +147,7 @@ Public Class UsersForm
         _stats.FlowDirection = FlowDirection.LeftToRight
         _stats.WrapContents = False
         _stats.Padding = New Padding(Theme.S(32), Theme.S(4), 0, 0)
+        AddHandler _stats.Layout, Sub(s, e) StatCard.FitRow(_stats)
 
         For Each c As StatCard In New StatCard() {_cardSuper, _cardAdmin, _cardCashier, _cardOnline, _cardLocked}
             c.HelpArea = "Users"
@@ -168,6 +169,11 @@ Public Class UsersForm
         AddColumn("contact", "CONTACT", "contact_number", 18)
         AddColumn("status", "STATUS", "status", 16)
         AddColumn("last_login", "LAST LOGIN", "last_login", 18)
+        ' the widest role and status pills always fit
+        GridStyle.SetMinWidth(_grid.Columns("user"), Theme.S(160))
+        GridStyle.SetMinWidth(_grid.Columns("contact"), Theme.S(112))
+        GridStyle.SetMinWidth(_grid.Columns("role"), Pills.Measure("Superadmin") + Theme.S(16))
+        GridStyle.SetMinWidth(_grid.Columns("status"), Pills.Measure("Inactive") + Theme.S(16))
 
         AddHandler _grid.CellPainting, AddressOf OnCellPainting
         AddHandler _grid.CellFormatting, AddressOf OnCellFormatting
@@ -415,9 +421,9 @@ Public Class UsersForm
 
                 Dim textX As Integer = circle.Right + Theme.S(12)
                 Dim textW As Integer = Math.Max(Theme.S(10), c.Right - textX - Theme.S(8))
-                TextRenderer.DrawText(e.Graphics, fullName, NameFont, New Rectangle(textX, c.Y + 11, textW, 20),
+                TextRenderer.DrawText(e.Graphics, fullName, NameFont, New Rectangle(textX, c.Y + Theme.S(11), textW, Theme.S(20)),
                                       Theme.TextDark, TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
-                TextRenderer.DrawText(e.Graphics, "@" & row("username").ToString(), Theme.FontSmall, New Rectangle(textX, c.Y + 32, textW, 18),
+                TextRenderer.DrawText(e.Graphics, "@" & row("username").ToString(), Theme.FontSmall, New Rectangle(textX, c.Y + Theme.S(32), textW, Theme.S(18)),
                                       Theme.TextMuted, TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
         End Select
 

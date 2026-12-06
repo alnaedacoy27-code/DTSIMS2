@@ -187,8 +187,25 @@ Public Class ModalDialog
     End Sub
 
     Protected Overrides Sub OnLoad(e As EventArgs)
+        Dim before As Size = Size
         FitSubtitle()
+        FitScreen()
+        If Size <> before Then
+            If Owner IsNot Nothing Then CenterToParent() Else CenterToScreen()
+            Dim wa As Rectangle = Screen.FromControl(Me).WorkingArea
+            Location = New Point(Math.Max(wa.Left, Math.Min(Left, wa.Right - Width)), Math.Max(wa.Top, Math.Min(Top, wa.Bottom - Height)))
+        End If
         MyBase.OnLoad(e)
+    End Sub
+
+    ''' <summary>A dialog taller than the screen (Large text on a small laptop) scrolls, so its buttons can always be reached.</summary>
+    Private Sub FitScreen()
+        Dim wa As Rectangle = Screen.FromControl(If(Owner, DirectCast(Me, Form))).WorkingArea
+        If Height <= wa.Height Then Return
+        Dim content As Size = ClientSize
+        AutoScroll = True
+        AutoScrollMinSize = New Size(0, content.Height)
+        Size = New Size(Math.Min(wa.Width, Width + SystemInformation.VerticalScrollBarWidth), wa.Height)
     End Sub
 
     ''' <summary>

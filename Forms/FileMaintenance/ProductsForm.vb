@@ -163,6 +163,7 @@ Public Class ProductsForm
         _stats.FlowDirection = FlowDirection.LeftToRight
         _stats.WrapContents = False
         _stats.Padding = New Padding(Theme.S(32), Theme.S(4), 0, 0)
+        AddHandler _stats.Layout, Sub(s, e) StatCard.FitRow(_stats)
 
         For Each c As StatCard In New StatCard() {_cardNames, _cardItems, _cardCats}
             c.HelpArea = "Products"

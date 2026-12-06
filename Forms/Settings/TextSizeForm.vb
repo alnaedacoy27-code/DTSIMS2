@@ -7,8 +7,8 @@ Imports System.Drawing.Drawing2D
 Imports System.Windows.Forms
 
 ''' <summary>
-''' Settings > Text Size. Pick Default, Medium or Large for THIS computer. Only text changes
-''' (cards, inputs and buttons keep their size). The app restarts to apply it.
+''' Settings > Text Size. Pick Default, Medium or Large for THIS computer. Cards, inputs, buttons and
+''' dialogs grow with the text (Theme.S). The app restarts to apply it.
 ''' </summary>
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class TextSizeForm
@@ -178,7 +178,7 @@ Public Class TextSizeForm
         _note.Size = New Size(Theme.S(660), Theme.S(120))
         _note.Font = Theme.FontBase
         _note.ForeColor = Theme.TextMuted
-        _note.Text = "This changes the text only. Cards, buttons and boxes keep their size." &
+        _note.Text = "Buttons, boxes and windows grow with the text, so a smaller screen shows less at once." &
                      Environment.NewLine & Environment.NewLine &
                      "It applies to this computer only, so each laptop can use the size that suits its screen. " &
                      "The system restarts to apply it and you log in again."

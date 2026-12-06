@@ -217,22 +217,40 @@ Public Class StatCard
     Inherits Control
 
     Private Shared ReadOnly ValueFont As Font = Theme.MakeFont("Segoe UI Semibold", 16.0F)
-    Private Shared ReadOnly SmallerFonts As New Dictionary(Of Integer, Font)()
+    Private Shared ReadOnly SmallerFonts As New Dictionary(Of String, Font)()
 
-    ''' <summary>The value font, or a smaller one (down to 60%) when the number is wider than the card.</summary>
-    Private Shared Function FitValueFont(g As Graphics, text As String, width As Integer) As Font
-        Dim f As Font = ValueFont
+    ''' <summary>The font itself, or a smaller copy (down to minPct) when the text is wider than the card.</summary>
+    Private Shared Function FitFont(g As Graphics, text As String, width As Integer, baseFont As Font, minPct As Integer) As Font
+        Dim f As Font = baseFont
         Dim pct As Integer = 100
-        While pct > 60 AndAlso TextRenderer.MeasureText(g, text, f, New Size(Integer.MaxValue, Integer.MaxValue),
-                                                        TextFormatFlags.NoPadding).Width > width
-            pct -= 8
-            If Not SmallerFonts.TryGetValue(pct, f) Then
-                f = New Font(ValueFont.FontFamily, ValueFont.Size * pct / 100.0F, ValueFont.Style)
-                SmallerFonts(pct) = f
+        While pct > minPct AndAlso TextRenderer.MeasureText(g, text, f, New Size(Integer.MaxValue, Integer.MaxValue),
+                                                            TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix).Width > width
+            pct -= 5
+            Dim key As String = baseFont.Name & "|" & baseFont.Size.ToString() & "|" & pct.ToString()
+            If Not SmallerFonts.TryGetValue(key, f) Then
+                f = New Font(baseFont.FontFamily, baseFont.Size * pct / 100.0F, baseFont.Style)
+                SmallerFonts(key) = f
             End If
         End While
         Return f
     End Function
+
+    ''' <summary>Keeps every card of a row on screen: they share the width when it is too narrow (Large text).</summary>
+    Public Shared Sub FitRow(row As FlowLayoutPanel)
+        If Not row.Visible Then Return
+        Dim shown As New List(Of StatCard)()
+        For Each c As Control In row.Controls
+            Dim card As StatCard = TryCast(c, StatCard)
+            If card IsNot Nothing AndAlso card.Visible Then shown.Add(card)
+        Next
+        If shown.Count = 0 Then Return
+        Dim gap As Integer = Theme.S(14)
+        Dim w As Integer = (row.ClientSize.Width - row.Padding.Left - Theme.S(32) - gap * (shown.Count - 1)) \ shown.Count
+        w = Math.Max(Theme.S(100), Math.Min(Theme.S(200), w))
+        For Each card As StatCard In shown
+            If card.Width <> w Then card.Width = w
+        Next
+    End Sub
 
     Private _value As String = "0"
     Private _caption As String = ""
@@ -358,11 +376,12 @@ Public Class StatCard
         Dim pad As Integer = Theme.S(16)
         Dim textW As Integer = Width - pad - Theme.S(8) - If(hasHelp, Theme.S(24), 0)
         ' a narrow card (Large text, many cards) shrinks the number instead of cutting it off
-        Dim vf As Font = FitValueFont(g, _value, textW)
+        Dim vf As Font = FitFont(g, _value, textW, ValueFont, 60)
+        Dim capW As Integer = Width - pad - Theme.S(8)
         TextRenderer.DrawText(g, _value, vf, New Rectangle(pad, Theme.S(8), textW, Theme.S(36)),
                               If(_warn, Theme.AlertRed, Theme.Maroon),
                               TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.EndEllipsis)
-        TextRenderer.DrawText(g, _caption, Theme.FontSmall, New Rectangle(pad, Theme.S(44), Width - pad - Theme.S(8), Theme.S(22)),
+        TextRenderer.DrawText(g, _caption, FitFont(g, _caption, capW, Theme.FontSmall, 75), New Rectangle(pad, Theme.S(44), capW, Theme.S(22)),
                               Theme.TextMuted, TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix Or TextFormatFlags.EndEllipsis)
 
         If hasHelp Then
@@ -647,7 +666,7 @@ Public Class SearchBox
 
         Dim cy As Integer = Height \ 2
         Using p As New Pen(Theme.TextMuted, 1.8F)
-            g.DrawEllipse(p, 13, cy - 8, 11, 11)
+            g.DrawEllipse(p, Theme.S(13), cy - Theme.S(8), Theme.S(11), Theme.S(11))
             g.DrawLine(p, Theme.S(22), cy + 1, Theme.S(27), cy + Theme.S(6))
         End Using
     End Sub
@@ -673,7 +692,27 @@ Public Module GridStyle
             widest = Math.Max(widest, TextRenderer.MeasureText(word, f).Width)
         Next
         Dim need As Integer = widest + Theme.S(10) + Theme.S(10)
-        If c.MinimumWidth < need Then c.MinimumWidth = need
+        If c.MinimumWidth < need Then SetMinWidth(c, need)
+    End Sub
+
+    ''' <summary>
+    ''' Sets a column's MinimumWidth and keeps the share (FillWeight) of every column: WinForms changes the shares
+    ''' when a column has to widen at that moment, which happens while the grid is still small.
+    ''' </summary>
+    Public Sub SetMinWidth(c As DataGridViewColumn, width As Integer)
+        Dim grid As DataGridView = c.DataGridView
+        If grid Is Nothing Then
+            c.MinimumWidth = width
+            Return
+        End If
+        Dim weights As New Dictionary(Of DataGridViewColumn, Single)()
+        For Each col As DataGridViewColumn In grid.Columns
+            weights(col) = col.FillWeight
+        Next
+        c.MinimumWidth = width
+        For Each kv As KeyValuePair(Of DataGridViewColumn, Single) In weights
+            If kv.Key.FillWeight <> kv.Value Then kv.Key.FillWeight = kv.Value
+        Next
     End Sub
 
     Public Sub Apply(grid As DataGridView, Optional rowHeight As Integer = 60)
@@ -738,11 +777,14 @@ End Module
 Public Module HeaderLayout
     Private ReadOnly Tips As New ToolTip()
     Private ReadOnly Busy As New HashSet(Of Label)()
+    Private ReadOnly HomeTop As New System.Runtime.CompilerServices.ConditionalWeakTable(Of Label, Object)()
 
     Public Sub FitSubtitle(header As Control, subtitle As Label)
         subtitle.AutoSize = False
         subtitle.AutoEllipsis = True
-        subtitle.Height = TextRenderer.MeasureText("Ag", subtitle.Font).Height + Theme.S(4)
+        subtitle.Height = TextRenderer.MeasureText("Ag", subtitle.Font).Height + Theme.S(2)
+        HomeTop.Add(subtitle, subtitle.Top)
+        subtitle.SendToBack()    ' never covers the bottom of the title
         AddHandler header.Layout, Sub(s, e) Fit(header, subtitle)
         AddHandler header.Resize, Sub(s, e) Fit(header, subtitle)
         AddHandler subtitle.TextChanged, Sub(s, e) Fit(header, subtitle)
@@ -753,18 +795,30 @@ Public Module HeaderLayout
         If Busy.Contains(subtitle) Then Return
         Busy.Add(subtitle)
         Try
-            Dim right As Integer = header.ClientSize.Width - Theme.S(32)
+            Dim home As Object = Nothing
+            HomeTop.TryGetValue(subtitle, home)
+            Dim top As Integer = CInt(home)
+            Dim full As Integer = TextRenderer.MeasureText(subtitle.Text, subtitle.Font).Width
+            Dim edge As Integer = header.ClientSize.Width - Theme.S(32)
+            Dim right As Integer = edge
+            Dim lowest As Integer = 0
             For Each c As Control In header.Controls
                 If c Is subtitle Then Continue For
                 ' a control the screen hid (once it is on screen) does not take room
                 If header.Visible AndAlso Not c.Visible Then Continue For
-                If c.Left > subtitle.Left + Theme.S(60) AndAlso c.Top < subtitle.Bottom AndAlso c.Bottom > subtitle.Top Then
+                If c.Left > subtitle.Left + Theme.S(60) AndAlso c.Top < top + subtitle.Height AndAlso c.Bottom > top Then
                     right = Math.Min(right, c.Left - Theme.S(16))
+                    lowest = Math.Max(lowest, c.Bottom)
                 End If
             Next
+            ' no room beside the buttons: use the full width just under them, when the header is tall enough
+            If full > right - subtitle.Left AndAlso lowest > 0 AndAlso lowest + subtitle.Height <= header.ClientSize.Height + Theme.S(2) Then
+                top = lowest
+                right = edge
+            End If
+            If subtitle.Top <> top Then subtitle.Top = top
             Dim w As Integer = Math.Max(Theme.S(120), right - subtitle.Left)
             If subtitle.Width <> w Then subtitle.Width = w
-            Dim full As Integer = TextRenderer.MeasureText(subtitle.Text, subtitle.Font).Width
             Tips.SetToolTip(subtitle, If(full > w, subtitle.Text, Nothing))
         Finally
             Busy.Remove(subtitle)

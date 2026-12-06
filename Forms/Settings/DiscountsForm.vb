@@ -129,6 +129,7 @@ Public Class DiscountsForm
         _stats.FlowDirection = FlowDirection.LeftToRight
         _stats.WrapContents = False
         _stats.Padding = New Padding(Theme.S(32), Theme.S(4), 0, 0)
+        AddHandler _stats.Layout, Sub(s, e) StatCard.FitRow(_stats)
 
         For Each c As StatCard In New StatCard() {_cardTotal, _cardActive}
             c.HelpArea = "Discounts"
@@ -329,7 +330,7 @@ Public Class DiscountsForm
         Select Case colName
             Case "discount"
                 Dim used As Integer = Convert.ToInt32(row("used_count"))
-                TextRenderer.DrawText(e.Graphics, row("name").ToString(), NameFont, New Rectangle(c.X + 12, c.Y + 11, c.Width - 20, 20),
+                TextRenderer.DrawText(e.Graphics, row("name").ToString(), NameFont, New Rectangle(c.X + Theme.S(12), c.Y + Theme.S(11), c.Width - Theme.S(20), Theme.S(20)),
                                       If(active, Theme.TextDark, Theme.TextMuted), flags)
                 TextRenderer.DrawText(e.Graphics, "Used in " & used.ToString() & If(used = 1, " sale", " sales"), Theme.FontSmall,
                                       New Rectangle(c.X + Theme.S(12), c.Y + Theme.S(33), c.Width - Theme.S(20), Theme.S(18)), Theme.TextMuted, flags)

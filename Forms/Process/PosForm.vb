@@ -257,16 +257,16 @@ Public Class PosForm
         _tilesNote.Visible = False
 
         _footer.Dock = DockStyle.Bottom
-        _footer.Height = Theme.S(84)
+        _footer.Height = Theme.S(90)
         _footer.BackColor = Color.White
         AddHandler _footer.Paint, AddressOf OnFooterPaint
 
-        _cardCount.Size = New Size(Theme.S(190), Theme.S(64))
+        _cardCount.Size = New Size(Theme.S(190), Theme.S(70))
         _cardCount.Location = New Point(Theme.S(20), Theme.S(10))
         _cardCount.Caption = "My transactions (24 h)"
         _cardCount.HelpArea = "POS"
         _cardAmount.HelpArea = "POS"
-        _cardAmount.Size = New Size(Theme.S(260), Theme.S(64))
+        _cardAmount.Size = New Size(Theme.S(260), Theme.S(70))
         _cardAmount.Location = New Point(Theme.S(20) + Theme.S(190) + Theme.S(14), Theme.S(10))
         _cardAmount.Caption = "My total sales (24 h)"
         _footer.Controls.Add(_cardCount)

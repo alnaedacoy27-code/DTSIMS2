@@ -141,6 +141,7 @@ Public Class CustomersForm
         _stats.FlowDirection = FlowDirection.LeftToRight
         _stats.WrapContents = False
         _stats.Padding = New Padding(Theme.S(32), Theme.S(4), 0, 0)
+        AddHandler _stats.Layout, Sub(s, e) StatCard.FitRow(_stats)
 
         For Each c As StatCard In New StatCard() {_cardMembers, _cardPoints, _cardNew}
             c.HelpArea = "Customer Accounts"
@@ -180,6 +181,7 @@ Public Class CustomersForm
         AddColumn("contact", "CONTACT", "contact_number", 30)
         AddColumn("points", "POINTS", "points_balance", 16)
         AddColumn("last", "LAST PURCHASE", "last_purchase_at", 20)
+        GridStyle.SetMinWidth(_grid.Columns("points"), Theme.S(104))
 
         AddHandler _grid.CellPainting, AddressOf OnCellPainting
         AddHandler _grid.CellFormatting, AddressOf OnCellFormatting
@@ -341,13 +343,13 @@ Public Class CustomersForm
         Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
         Select Case colName
             Case "customer"
-                TextRenderer.DrawText(e.Graphics, row("name").ToString(), NameFont, New Rectangle(c.X + 12, c.Y + 11, c.Width - 20, 20), Theme.TextDark, flags)
-                TextRenderer.DrawText(e.Graphics, "Card " & row("card_number").ToString(), Theme.FontSmall, New Rectangle(c.X + 12, c.Y + 33, c.Width - 20, 18), Theme.TextMuted, flags)
+                TextRenderer.DrawText(e.Graphics, row("name").ToString(), NameFont, New Rectangle(c.X + Theme.S(12), c.Y + Theme.S(11), c.Width - Theme.S(20), Theme.S(20)), Theme.TextDark, flags)
+                TextRenderer.DrawText(e.Graphics, "Card " & row("card_number").ToString(), Theme.FontSmall, New Rectangle(c.X + Theme.S(12), c.Y + Theme.S(33), c.Width - Theme.S(20), Theme.S(18)), Theme.TextMuted, flags)
             Case "contact"
-                TextRenderer.DrawText(e.Graphics, row("contact_number").ToString(), NameFont, New Rectangle(c.X + 8, c.Y + 11, c.Width - 14, 20), Theme.TextDark, flags)
-                TextRenderer.DrawText(e.Graphics, row("address").ToString(), Theme.FontSmall, New Rectangle(c.X + 8, c.Y + 33, c.Width - 14, 18), Theme.TextMuted, flags)
+                TextRenderer.DrawText(e.Graphics, row("contact_number").ToString(), NameFont, New Rectangle(c.X + Theme.S(8), c.Y + Theme.S(11), c.Width - Theme.S(14), Theme.S(20)), Theme.TextDark, flags)
+                TextRenderer.DrawText(e.Graphics, row("address").ToString(), Theme.FontSmall, New Rectangle(c.X + Theme.S(8), c.Y + Theme.S(33), c.Width - Theme.S(14), Theme.S(18)), Theme.TextMuted, flags)
             Case "points"
-                TextRenderer.DrawText(e.Graphics, Loyalty.Fmt(Convert.ToDecimal(row("points_balance"))) & " pts", PointsFont,
+                TextRenderer.DrawText(e.Graphics, Loyalty.Fmt(Convert.ToDecimal(row("points_balance"))), PointsFont,
                                       New Rectangle(c.X + Theme.S(8), c.Y, c.Width - Theme.S(12), c.Height), Theme.Maroon,
                                       TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
         End Select

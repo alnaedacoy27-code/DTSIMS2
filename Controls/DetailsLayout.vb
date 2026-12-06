@@ -46,6 +46,17 @@ Public Module DetailsLayout
                 If busy Then Return
                 busy = True
                 Try
+                    ' a short window (or Large text) shows a smaller picture, so the name under it stays in view
+                    For Each c As Control In scroll.Controls
+                        Dim pic As Avatar = TryCast(c, Avatar)
+                        If pic Is Nothing Then Continue For
+                        Dim d As Integer = Theme.S(If(host.ClientSize.Height < Theme.S(460), 48, 96))
+                        If pic.Width <> d Then
+                            Dim centre As Integer = pic.Margin.Left + pic.Width \ 2
+                            pic.Size = New Size(d, d)
+                            pic.Margin = New Padding(centre - d \ 2, pic.Margin.Top, pic.Margin.Right, pic.Margin.Bottom)
+                        End If
+                    Next
                     Dim need As Integer = bar.GetPreferredSize(New Size(Math.Max(1, bar.Width), 0)).Height
                     Dim maxH As Integer = Math.Max(Theme.S(140), CInt(host.ClientSize.Height * 0.6))
                     bar.AutoScroll = (need > maxH)

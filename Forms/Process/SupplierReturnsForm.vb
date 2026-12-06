@@ -224,12 +224,12 @@ Public Class SupplierReturnsForm
         AddColumn("amount", "VALUE", "amount", 10, True)
         AddColumn("status", "STATUS", "status", 17, False)
         AddColumn("request", "LETTER", "request_no", 13, False)
-        _grid.Columns("qty").MinimumWidth = Theme.S(70)
-        _grid.Columns("reason").MinimumWidth = Theme.S(90)
-        _grid.Columns("from").MinimumWidth = Theme.S(120)
-        _grid.Columns("amount").MinimumWidth = Theme.S(90)
-        _grid.Columns("status").MinimumWidth = Theme.S(150)
-        _grid.Columns("request").MinimumWidth = Theme.S(110)
+        GridStyle.SetMinWidth(_grid.Columns("qty"), Theme.S(70))
+        GridStyle.SetMinWidth(_grid.Columns("reason"), Theme.S(90))
+        GridStyle.SetMinWidth(_grid.Columns("from"), Theme.S(120))
+        GridStyle.SetMinWidth(_grid.Columns("amount"), Theme.S(90))
+        GridStyle.SetMinWidth(_grid.Columns("status"), Theme.S(150))
+        GridStyle.SetMinWidth(_grid.Columns("request"), Theme.S(110))
         AddHandler _grid.CellPainting, AddressOf OnItemPainting
         AddHandler _grid.CellFormatting, AddressOf OnItemFormatting
         AddHandler _grid.SelectionChanged, Sub(s, e) UpdateButtons()

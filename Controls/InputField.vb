@@ -400,6 +400,10 @@ Public Class InputField
         _text.ForeColor = Theme.TextDark
         _text.Width = fieldWidth - Theme.S(24)
         _text.Left = Theme.S(12)
+        ' a little taller than one line, so the tails of g, p and y are never cut
+        Dim lineH As Integer = _text.PreferredHeight + Theme.S(4)
+        _text.AutoSize = False
+        _text.Height = Math.Min(_box.Height - 4, lineH)
         _text.Top = (_box.Height - _text.Height) \ 2
         AddHandler _text.Enter, AddressOf OnTextEnter
         AddHandler _text.Leave, AddressOf OnTextLeave

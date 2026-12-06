@@ -46,7 +46,7 @@ Public Class DatabaseSettingsForm
     ' create
     Private ReadOnly _cardCreate As Panel = MakeCard()
     Private ReadOnly _lblCreate As New Label()
-    Private ReadOnly _note As New InputField("Note (optional), e.g. End of November", InputKind.Text, 300, False)
+    Private ReadOnly _note As New InputField("Note (optional)", InputKind.Text, 300, False)
     Private ReadOnly _btnCreate As New MaroonButton()
 
     ' reset
@@ -89,7 +89,7 @@ Public Class DatabaseSettingsForm
         _subtitle.Font = Theme.FontBase
         _subtitle.ForeColor = Theme.TextMuted
         _subtitle.Text = "Back up, restore and reset the system. Every action asks for your password and a typed confirmation."
-        _subtitle.Location = New Point(Theme.S(31), Theme.S(48))
+        _subtitle.Location = New Point(Theme.S(31), Theme.S(50))
 
         _busyText.AutoSize = False
         _busyText.TextAlign = ContentAlignment.MiddleRight
@@ -172,9 +172,9 @@ Public Class DatabaseSettingsForm
         StyleText(_lblFolderState, Theme.FontSmall, Theme.TextMuted)
         _lblFolderState.Location = New Point(Theme.S(20), Theme.S(66))
 
-        StyleButton(_btnChange, "Change folder", 150, "secondary")
-        StyleButton(_btnNewFolder, "New folder", 130, "secondary")
-        StyleButton(_btnOpen, "Open folder", 130, "secondary")
+        StyleButton(_btnChange, "Change folder", 132, "secondary")
+        StyleButton(_btnNewFolder, "New folder", 112, "secondary")
+        StyleButton(_btnOpen, "Open folder", 116, "secondary")
         AddHandler _btnChange.Click, AddressOf OnChangeFolder
         AddHandler _btnNewFolder.Click, AddressOf OnNewFolder
         AddHandler _btnOpen.Click, AddressOf OnOpenFolder
@@ -206,8 +206,8 @@ Public Class DatabaseSettingsForm
         AddCaption(_cardReset, "RESET THE SYSTEM")
         StyleText(_lblReset, Theme.FontBase, Theme.TextDark)
         _lblReset.Location = New Point(Theme.S(20), Theme.S(38))
-        _lblReset.Text = "Start fresh when the system is slow or full of old records: clear everything, or only the parts you choose. " &
-                         "The current system is backed up first and the Superadmin account is always kept."
+        _lblReset.Text = "Start fresh: clear everything, or only the parts you choose. " &
+                         "A backup is made first and the Superadmin account is always kept."
 
         StyleButton(_btnReset, "Reset system...", 170, "danger")
         AddHandler _btnReset.Click, AddressOf OnReset
@@ -262,23 +262,44 @@ Public Class DatabaseSettingsForm
         _busyBar.Location = New Point(right - _busyBar.Width, Theme.S(44))
     End Sub
 
-    ''' <summary>Two columns that fill the width: actions on the left, the backup list on the right.</summary>
+    ''' <summary>
+    ''' Two columns that fill the width: actions on the left, the backup list on the right. When both do not fit
+    ''' (a small window or Large text) the list goes under the actions and the page scrolls down.
+    ''' </summary>
     Private Sub LayoutCards()
         Dim m As Integer = Theme.S(24)
         Dim gap As Integer = Theme.S(16)
-        Dim avail As Integer = Math.Max(Theme.S(900), _body.ClientSize.Width) - 2 * m - gap
-        Dim leftW As Integer = Math.Max(Theme.S(420), CInt(avail * 0.42))
-        Dim rightW As Integer = Math.Max(Theme.S(440), avail - leftW)
-        Dim top As Integer = Theme.S(6)
+        Const LeftMin As Integer = 420
+        Const RightMin As Integer = 590    ' Restore, Restore from file, Delete and Refresh side by side
+        Dim avail As Integer = _body.ClientSize.Width - 2 * m - gap
+        Dim stacked As Boolean = avail < Theme.S(LeftMin) + Theme.S(RightMin)
+        Dim leftW As Integer
+        Dim rightW As Integer
+        If stacked Then
+            leftW = Math.Max(Theme.S(RightMin), avail + gap)
+            rightW = leftW
+        Else
+            leftW = Math.Max(Theme.S(LeftMin), Math.Min(CInt(avail * 0.42), avail - Theme.S(RightMin)))
+            rightW = avail - leftW
+        End If
+        ' SetBounds works in scrolled coordinates
+        Dim top As Integer = Theme.S(6) + _body.AutoScrollPosition.Y
+        m += _body.AutoScrollPosition.X
 
         _cardFolder.SetBounds(m, top, leftW, _cardFolder.Height)
         _cardCreate.SetBounds(m, _cardFolder.Bottom + gap, leftW, _cardCreate.Height)
         _cardReset.SetBounds(m, _cardCreate.Bottom + gap, leftW, _cardReset.Height)
 
         Dim leftBottom As Integer = _cardReset.Bottom
-        Dim listH As Integer = Math.Max(leftBottom - top, _body.ClientSize.Height - top - m)
-        _cardList.SetBounds(m + leftW + gap, top, rightW, listH)
-        _body.AutoScrollMinSize = New Size(m * 2 + leftW + gap + rightW, Math.Max(leftBottom, _cardList.Bottom) + m)
+        Dim pad As Integer = Theme.S(24)
+        Dim listH As Integer = If(stacked, Theme.S(360), Math.Max(leftBottom - top, _body.ClientSize.Height - Theme.S(6) - pad))
+        If stacked Then
+            _cardList.SetBounds(m, leftBottom + gap, rightW, listH)
+        Else
+            _cardList.SetBounds(m + leftW + gap, top, rightW, listH)
+        End If
+        _body.AutoScrollMinSize = New Size(_cardList.Right - m + pad * 2,
+                                           Math.Max(leftBottom, _cardList.Bottom) - _body.AutoScrollPosition.Y + pad)
 
         ' inside the left cards
         Dim inner As Integer = leftW - Theme.S(40)
@@ -291,10 +312,7 @@ Public Class DatabaseSettingsForm
         _lblCreate.Size = New Size(inner, Theme.S(42))
         _btnCreate.Location = New Point(leftW - Theme.S(20) - _btnCreate.Width, Theme.S(106))
         Dim noteW As Integer = Math.Max(Theme.S(160), _btnCreate.Left - Theme.S(12) - Theme.S(20))
-        If _note.Width <> noteW Then
-            ' InputField sizes its box once: rebuild the width by resizing the panel and the box together
-            ResizeInput(_note, noteW)
-        End If
+        _note.Width = noteW
 
         _lblReset.Size = New Size(inner, Theme.S(62))
         _btnReset.Location = New Point(Theme.S(20), Theme.S(104))
@@ -311,20 +329,6 @@ Public Class DatabaseSettingsForm
         _btnDelete.Location = New Point(_btnRefresh.Left - Theme.S(10) - _btnDelete.Width, btnY)
     End Sub
 
-    ''' <summary>InputField draws its box at the width it was made with; keep the panel, box and text box in step.</summary>
-    Private Shared Sub ResizeInput(f As InputField, width As Integer)
-        Dim delta As Integer = width - f.Width
-        f.Width = width
-        For Each c As Control In f.Controls
-            If TypeOf c Is Panel Then
-                c.Width += delta
-                For Each inner As Control In c.Controls
-                    inner.Width += delta
-                Next
-                c.Invalidate()
-            End If
-        Next
-    End Sub
 
     ' ==================================================================== data
     Public ReadOnly Property WatchedTables As String() Implements ILiveForm.WatchedTables

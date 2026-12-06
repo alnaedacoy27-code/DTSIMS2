@@ -199,6 +199,7 @@ Public Class UserMonitoringForm
         _stats.FlowDirection = FlowDirection.LeftToRight
         _stats.WrapContents = False
         _stats.Padding = New Padding(Theme.S(32), Theme.S(4), 0, 0)
+        AddHandler _stats.Layout, Sub(s, e) StatCard.FitRow(_stats)
 
         For Each c As StatCard In New StatCard() {_cardActive, _cardPcs, _cardAdmins, _cardCashiers}
             c.HelpArea = "User Monitoring"
@@ -455,8 +456,8 @@ Public Class UserMonitoringForm
         Dim x As Integer = c.X + Theme.S(10)
         Dim w As Integer = Math.Max(Theme.S(10), c.Width - Theme.S(18))
         Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
-        TextRenderer.DrawText(g, line1, BoldFont, New Rectangle(x, c.Y + 12, w, 20), Theme.TextDark, flags)
-        TextRenderer.DrawText(g, line2, Theme.FontSmall, New Rectangle(x, c.Y + 35, w, 18), Theme.TextMuted, flags)
+        TextRenderer.DrawText(g, line1, BoldFont, New Rectangle(x, c.Y + Theme.S(12), w, Theme.S(20)), Theme.TextDark, flags)
+        TextRenderer.DrawText(g, line2, Theme.FontSmall, New Rectangle(x, c.Y + Theme.S(35), w, Theme.S(18)), Theme.TextMuted, flags)
     End Sub
 
     Private Sub OnSessionCellPainting(sender As Object, e As DataGridViewCellPaintingEventArgs)
@@ -478,9 +479,9 @@ Public Class UserMonitoringForm
                 Avatar.PaintInitials(e.Graphics, circle, fullName, 10.5F)
                 Dim textX As Integer = circle.Right + Theme.S(12)
                 Dim textW As Integer = Math.Max(Theme.S(10), c.Right - textX - Theme.S(8))
-                TextRenderer.DrawText(e.Graphics, fullName, BoldFont, New Rectangle(textX, c.Y + 12, textW, 20),
+                TextRenderer.DrawText(e.Graphics, fullName, BoldFont, New Rectangle(textX, c.Y + Theme.S(12), textW, Theme.S(20)),
                                       Theme.TextDark, TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
-                TextRenderer.DrawText(e.Graphics, "@" & row("username").ToString(), Theme.FontSmall, New Rectangle(textX, c.Y + 35, textW, 18),
+                TextRenderer.DrawText(e.Graphics, "@" & row("username").ToString(), Theme.FontSmall, New Rectangle(textX, c.Y + Theme.S(35), textW, Theme.S(18)),
                                       Theme.TextMuted, TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
 
             Case "role"
@@ -542,8 +543,8 @@ Public Class UserMonitoringForm
         Dim x As Integer = c.X + Theme.S(40)
         Dim w As Integer = Math.Max(Theme.S(10), c.Width - Theme.S(52))
         Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
-        TextRenderer.DrawText(e.Graphics, row("line1").ToString(), Theme.FontBase, New Rectangle(x, c.Y + 10, w, 20), Theme.TextDark, flags)
-        TextRenderer.DrawText(e.Graphics, row("line2").ToString(), Theme.FontSmall, New Rectangle(x, c.Y + 32, w, 18), Theme.TextMuted, flags)
+        TextRenderer.DrawText(e.Graphics, row("line1").ToString(), Theme.FontBase, New Rectangle(x, c.Y + Theme.S(10), w, Theme.S(20)), Theme.TextDark, flags)
+        TextRenderer.DrawText(e.Graphics, row("line2").ToString(), Theme.FontSmall, New Rectangle(x, c.Y + Theme.S(32), w, Theme.S(18)), Theme.TextMuted, flags)
 
         e.Handled = True
     End Sub

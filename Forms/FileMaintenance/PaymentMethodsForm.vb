@@ -127,6 +127,7 @@ Public Class PaymentMethodsForm
         _stats.FlowDirection = FlowDirection.LeftToRight
         _stats.WrapContents = False
         _stats.Padding = New Padding(Theme.S(32), Theme.S(4), 0, 0)
+        AddHandler _stats.Layout, Sub(s, e) StatCard.FitRow(_stats)
         For Each c As StatCard In New StatCard() {_cardTotal, _cardActive}
             c.HelpArea = "Payment Methods"
             c.Margin = New Padding(0, 0, Theme.S(14), 0)

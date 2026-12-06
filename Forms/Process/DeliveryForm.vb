@@ -385,6 +385,11 @@ Public Class DeliveryForm
         AddGridColumn("line", "LINE COST", "line_cost", 13, True)
         AddGridColumn("profit", "PROFIT", "expected_profit", 12, True)
         AddGridColumn("remaining", "REMAINING", "qty_remaining", 10, True)
+        ' the amounts must be readable: when the window is narrow the table scrolls sideways
+        GridStyle.SetMinWidth(_grid.Columns("item"), Theme.S(150))
+        For Each money As String In New String() {"cost", "price", "line", "profit"}
+            GridStyle.SetMinWidth(_grid.Columns(money), Theme.S(104))
+        Next
         AddHandler _grid.CellPainting, AddressOf OnItemCellPainting
         AddHandler _grid.CellFormatting, AddressOf OnItemCellFormatting
         AddHandler _grid.CellDoubleClick, AddressOf OnItemDoubleClick
@@ -806,7 +811,7 @@ Public Class DeliveryForm
 
         Dim c As Rectangle = e.CellBounds
         Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
-        TextRenderer.DrawText(e.Graphics, row("name").ToString(), NameFont, New Rectangle(c.X + 10, c.Y + 10, c.Width - 14, 20), Theme.TextDark, flags)
+        TextRenderer.DrawText(e.Graphics, row("name").ToString(), NameFont, New Rectangle(c.X + Theme.S(10), c.Y + Theme.S(10), c.Width - Theme.S(14), Theme.S(20)), Theme.TextDark, flags)
         Dim sub2 As String = row("category").ToString() & "   |   " & row("barcode").ToString()
         If row("cost_mode").ToString() = "pack" Then
             Dim pk As Decimal = Math.Max(0.001D, Convert.ToDecimal(row("pack_size")))

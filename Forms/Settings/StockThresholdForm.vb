@@ -37,7 +37,7 @@ Public Class StockThresholdForm
     Private ReadOnly _dName As New Label()
     Private ReadOnly _dSub As New Label()
     Private ReadOnly _dStock As New Label()
-    Private ReadOnly _value As New InputField("Warn me when stock is this low (0 = no warning)", InputKind.WholeNumber, 268, True)
+    Private ReadOnly _value As New InputField("Warn me at (0 = no warning)", InputKind.WholeNumber, 268, True)
     Private ReadOnly _allSizes As New CheckBox()
     Private ReadOnly _save As New MaroonButton()
     Private ReadOnly _msg As New Label()
@@ -380,7 +380,7 @@ Public Class StockThresholdForm
         _dStock.Text = "In stock now: " & Units.Format(row("qty_on_hand"), _unit)
         ' kilos can warn at 2.5 kg; pieces at a whole number
         _value.Kind = If(Units.IsKilo(_unit), InputKind.Weight, InputKind.WholeNumber)
-        _value.Caption = "Warn me when stock is this low (" & If(Units.IsKilo(_unit), "kg", "pieces") & ", 0 = no warning)"
+        _value.Caption = "Warn me at (" & If(Units.IsKilo(_unit), "kg", "pieces") & ", 0 = no warning)"
 
         If changed OrElse resetEditor Then
             _value.Value = Convert.ToDecimal(row("low_stock_threshold")).ToString("0.###", Globalization.CultureInfo.InvariantCulture)

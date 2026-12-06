@@ -133,6 +133,7 @@ Public Class SuppliersForm
         _stats.FlowDirection = FlowDirection.LeftToRight
         _stats.WrapContents = False
         _stats.Padding = New Padding(Theme.S(32), Theme.S(4), 0, 0)
+        AddHandler _stats.Layout, Sub(s, e) StatCard.FitRow(_stats)
 
         For Each c As StatCard In New StatCard() {_cardSuppliers, _cardCompanies}
             c.HelpArea = "Suppliers"
@@ -164,6 +165,8 @@ Public Class SuppliersForm
         AddColumn("contact", "CONTACT NUMBER", "contact_number", 16)
         AddColumn("email", "EMAIL", "email", 22)
         AddColumn("address", "ADDRESS", "company_address", 30)
+        GridStyle.SetMinWidth(_grid.Columns("company"), Theme.S(150))
+        GridStyle.SetMinWidth(_grid.Columns("contact"), Theme.S(122))
 
         AddHandler _grid.CellPainting, AddressOf OnCellPainting
         AddHandler _grid.CellFormatting, AddressOf OnCellFormatting
@@ -323,8 +326,8 @@ Public Class SuppliersForm
         Dim textX As Integer = circle.Right + Theme.S(12)
         Dim textW As Integer = Math.Max(Theme.S(10), c.Right - textX - Theme.S(8))
         Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
-        TextRenderer.DrawText(e.Graphics, company, NameFont, New Rectangle(textX, c.Y + 11, textW, 20), Theme.TextDark, flags)
-        TextRenderer.DrawText(e.Graphics, line2, Theme.FontSmall, New Rectangle(textX, c.Y + 32, textW, 18), Theme.TextMuted, flags)
+        TextRenderer.DrawText(e.Graphics, company, NameFont, New Rectangle(textX, c.Y + Theme.S(11), textW, Theme.S(20)), Theme.TextDark, flags)
+        TextRenderer.DrawText(e.Graphics, line2, Theme.FontSmall, New Rectangle(textX, c.Y + Theme.S(32), textW, Theme.S(18)), Theme.TextMuted, flags)
         e.Handled = True
     End Sub
 
