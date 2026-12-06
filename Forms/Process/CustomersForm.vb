@@ -122,6 +122,7 @@ Public Class CustomersForm
 
         _header.Controls.Add(_title)
         _header.Controls.Add(_subtitle)
+        HeaderLayout.FitSubtitle(_header, _subtitle)
         _header.Controls.Add(_search)
         _header.Controls.Add(_add)
         AddHandler _header.Resize, AddressOf OnHeaderResize
@@ -157,7 +158,7 @@ Public Class CustomersForm
         c.HeaderText = headerText
         c.DataPropertyName = dataProp
         c.FillWeight = weight
-        c.MinimumWidth = 90
+        c.MinimumWidth = Theme.S(90)
         c.SortMode = DataGridViewColumnSortMode.NotSortable
         _grid.Columns.Add(c)
     End Sub

@@ -144,6 +144,7 @@ Public Class DevicesForm
         _subtitle.Location = New Point(Theme.S(35), Theme.S(50))
         _header.Controls.Add(_title)
         _header.Controls.Add(_subtitle)
+        HeaderLayout.FitSubtitle(_header, _subtitle)
 
         _body.Dock = DockStyle.Fill
         _body.FlowDirection = FlowDirection.TopDown

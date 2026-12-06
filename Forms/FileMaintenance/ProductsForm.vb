@@ -136,6 +136,7 @@ Public Class ProductsForm
 
         _header.Controls.Add(_title)
         _header.Controls.Add(_subtitle)
+        HeaderLayout.FitSubtitle(_header, _subtitle)
         _header.Controls.Add(_filter)
         _header.Controls.Add(_search)
         _header.Controls.Add(_categories)
@@ -147,6 +148,10 @@ Public Class ProductsForm
     Private Sub OnHeaderResize(sender As Object, e As EventArgs)
         _add.Location = New Point(Math.Max(Theme.S(300), _header.ClientSize.Width - Theme.S(32) - _add.Width), Theme.S(18))
         _categories.Location = New Point(Math.Max(0, _add.Left - Theme.S(12) - _categories.Width), Theme.S(18))
+        ' the search box and the category list give up width before they would cover the title (Large text)
+        Dim room As Integer = _categories.Left - Theme.S(12) - (_title.Right + Theme.S(24))
+        _search.Width = Math.Min(Theme.S(260), Math.Max(Theme.S(140), room - Theme.S(190) - Theme.S(12)))
+        _filter.Width = Math.Min(Theme.S(190), Math.Max(Theme.S(120), room - _search.Width - Theme.S(12)))
         _search.Location = New Point(Math.Max(0, _categories.Left - Theme.S(12) - _search.Width), Theme.S(18))
         _filter.Location = New Point(Math.Max(0, _search.Left - Theme.S(12) - _filter.Width), Theme.S(18) + (Theme.S(40) - _filter.Height) \ 2)
     End Sub
@@ -404,9 +409,9 @@ Public Class ProductsForm
                 Avatar.PaintInitials(e.Graphics, circle, nm, 10.0F)
                 Dim textX As Integer = circle.Right + Theme.S(12)
                 Dim textW As Integer = Math.Max(Theme.S(10), c.Right - textX - Theme.S(8))
-                TextRenderer.DrawText(e.Graphics, nm, NameFont, New Rectangle(textX, c.Y + 11, textW, 20), Theme.TextDark,
+                TextRenderer.DrawText(e.Graphics, nm, NameFont, New Rectangle(textX, c.Y + Theme.S(11), textW, Theme.S(20)), Theme.TextDark,
                                       TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
-                TextRenderer.DrawText(e.Graphics, row("category").ToString(), Theme.FontSmall, New Rectangle(textX, c.Y + 32, textW, 18),
+                TextRenderer.DrawText(e.Graphics, row("category").ToString(), Theme.FontSmall, New Rectangle(textX, c.Y + Theme.S(32), textW, Theme.S(18)),
                                       Theme.TextMuted, TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
 
             Case "size"
@@ -419,10 +424,10 @@ Public Class ProductsForm
                                       New Rectangle(c.X + Theme.S(10), c.Y, c.Width - Theme.S(14), c.Height), Theme.TextMuted, flags)
 
             Case "stock"
-                Dim qty As Integer = Convert.ToInt32(row("qty_on_hand"))
-                Dim limit As Integer = Convert.ToInt32(row("low_stock_threshold"))
-                Dim low As Boolean = (limit > 0 AndAlso qty <= limit)
-                TextRenderer.DrawText(e.Graphics, qty.ToString() & If(low, "  (low)", ""), NameFont,
+                Dim qty As Decimal = Convert.ToDecimal(row("qty_on_hand"))
+                Dim limit As Decimal = Convert.ToDecimal(row("low_stock_threshold"))
+                Dim low As Boolean = (limit > 0D AndAlso qty <= limit)
+                TextRenderer.DrawText(e.Graphics, Units.Format(qty, row("unit")) & If(low, "  (low)", ""), NameFont,
                                       New Rectangle(c.X + Theme.S(10), c.Y, c.Width - Theme.S(14), c.Height), If(low, Theme.AlertRed, Theme.TextDark), flags)
         End Select
         e.Handled = True
@@ -460,9 +465,9 @@ Public Class ProductsForm
         Dim m As String = row("measurement").ToString()
         _vSize.Text = If(m.Length = 0, "-", m)
         _vBarcode.Text = row("barcode").ToString()
-        _vStock.Text = Convert.ToInt32(row("qty_on_hand")).ToString()
-        Dim limit As Integer = Convert.ToInt32(row("low_stock_threshold"))
-        _vThreshold.Text = If(limit > 0, limit.ToString(), "Not set (Settings > Stock Threshold)")
+        _vStock.Text = Units.Format(row("qty_on_hand"), row("unit")) & "   (" & Units.Title(row("unit")).ToLowerInvariant() & ")"
+        Dim limit As Decimal = Convert.ToDecimal(row("low_stock_threshold"))
+        _vThreshold.Text = If(limit > 0D, Units.Format(limit, row("unit")), "Not set (Settings > Stock Threshold)")
         _vCreated.Text = Convert.ToDateTime(row("created_at")).ToString("MMM d, yyyy")
     End Sub
 

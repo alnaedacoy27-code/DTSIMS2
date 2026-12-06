@@ -21,9 +21,9 @@ Public Module ReportCalc
         Return ReportFormat.PesoSign & d.ToString("N2", Inv)
     End Function
 
-    ''' <summary>12 -> "12", 2.5 -> "2.5".</summary>
+    ''' <summary>12 -> "12", 2.5 -> "2.5", 0.125 (kilos) -> "0.125".</summary>
     Public Function N(d As Decimal) As String
-        Return If(d = Math.Floor(d), d.ToString("N0", Inv), d.ToString("N2", Inv))
+        Return d.ToString("#,##0.###", Inv)
     End Function
 
     Public Function Pct(part As Decimal, whole As Decimal) As String

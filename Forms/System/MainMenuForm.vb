@@ -293,6 +293,8 @@ Public Class MainMenuForm
                 Return New ProductsForm()
             Case "delivery"
                 Return New DeliveryForm()
+            Case "supplier_returns"
+                Return New SupplierReturnsForm()
             Case "inventory"
                 Return New InventoryForm()
             Case "sales_report"

@@ -182,6 +182,7 @@ Public Class UserMonitoringForm
 
         _header.Controls.Add(_title)
         _header.Controls.Add(_subtitle)
+        HeaderLayout.FitSubtitle(_header, _subtitle)
         _header.Controls.Add(_search)
         AddHandler _header.Resize, AddressOf OnHeaderResize
         OnHeaderResize(Me, EventArgs.Empty)

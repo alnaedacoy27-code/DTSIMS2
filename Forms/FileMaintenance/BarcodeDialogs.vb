@@ -41,7 +41,7 @@ Public Class PrintBarcodeDialog
         _hint.Size = New Size(Theme.S(220), Theme.S(44))
         _hint.Font = Theme.FontSmall
         _hint.ForeColor = Theme.TextMuted
-        _hint.Text = "Prints on the default printer (the 58 mm receipt roll). Tear along the dotted line."
+        _hint.Text = "Prints on the 58 mm receipt roll. Tear along the dotted line."
 
         Message.Location = New Point(Theme.S(40), Theme.S(470))
         Message.Size = New Size(Theme.S(420), Theme.S(30))

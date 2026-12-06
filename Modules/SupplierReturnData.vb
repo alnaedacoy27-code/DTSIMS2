@@ -1,0 +1,417 @@
+Option Strict On
+Option Explicit On
+
+Imports System.Collections.Generic
+Imports System.Data
+Imports MySql.Data.MySqlClient
+
+Public Enum ReturnResult
+    Ok
+    NotFound
+    ''' <summary>Quantity, reason, supplier or amount not valid.</summary>
+    Invalid
+    ''' <summary>More than what is in stock (or left from that delivery).</summary>
+    NotEnoughStock
+    ''' <summary>The item was already settled, or is not waiting for a letter (someone else changed it).</summary>
+    WrongStatus
+    ''' <summary>The items picked for one letter belong to different suppliers.</summary>
+    MixedSuppliers
+    Failed
+End Enum
+
+''' <summary>
+''' Damaged or rusted items sent back to the supplier.
+'''   1. Mark: the quantity leaves the stock at once (and the delivery it came from), status 'pending'.
+'''   2. Refund request letter: one number (RR-2026-0001) for the supplier's pending items, status 'requested'.
+'''   3. Settle: 'replaced' (good items came back: the stock returns), 'refunded' (money came back: the stock stays out)
+'''      or 'cancelled' (marked by mistake: the stock returns).
+''' Every step is one transaction and writes its stock movement, like a sale or a delivery.
+''' </summary>
+Public Module SupplierReturnRepository
+
+    Public Const Damaged As String = "damaged"
+    Public Const Rusted As String = "rusted"
+
+    ''' <summary>"Damaged" / "Rusted".</summary>
+    Public Function ReasonText(reason As Object) As String
+        Return If(Convert.ToString(reason) = Rusted, "Rusted", "Damaged")
+    End Function
+
+    Public Function StatusText(status As Object) As String
+        Select Case Convert.ToString(status)
+            Case "pending"
+                Return "Waiting for a letter"
+            Case "requested"
+                Return "Letter sent"
+            Case "replaced"
+                Return "Replaced"
+            Case "refunded"
+                Return "Refunded"
+            Case "cancelled"
+                Return "Cancelled"
+            Case Else
+                Return Convert.ToString(status)
+        End Select
+    End Function
+
+    Public Function IsOpen(status As Object) As Boolean
+        Dim s As String = Convert.ToString(status)
+        Return s = "pending" OrElse s = "requested"
+    End Function
+
+    ' ------------------------------------------------------------------ transaction helpers
+    Private Function Run(conn As MySqlConnection, tx As MySqlTransaction, sql As String, ParamArray kv As Object()) As Integer
+        Using cmd As New MySqlCommand(sql, conn, tx)
+            For i As Integer = 0 To kv.Length - 2 Step 2
+                cmd.Parameters.AddWithValue(CStr(kv(i)), If(kv(i + 1), DBNull.Value))
+            Next
+            Return cmd.ExecuteNonQuery()
+        End Using
+    End Function
+
+    Private Function Scalar(conn As MySqlConnection, tx As MySqlTransaction, sql As String, ParamArray kv As Object()) As Object
+        Using cmd As New MySqlCommand(sql, conn, tx)
+            For i As Integer = 0 To kv.Length - 2 Step 2
+                cmd.Parameters.AddWithValue(CStr(kv(i)), If(kv(i + 1), DBNull.Value))
+            Next
+            Return cmd.ExecuteScalar()
+        End Using
+    End Function
+
+    Private Function Rows(conn As MySqlConnection, tx As MySqlTransaction, sql As String, ParamArray kv As Object()) As DataTable
+        Dim dt As New DataTable()
+        Using cmd As New MySqlCommand(sql, conn, tx)
+            For i As Integer = 0 To kv.Length - 2 Step 2
+                cmd.Parameters.AddWithValue(CStr(kv(i)), If(kv(i + 1), DBNull.Value))
+            Next
+            Using adapter As New MySqlDataAdapter(cmd)
+                adapter.Fill(dt)
+            End Using
+        End Using
+        Return dt
+    End Function
+
+    ''' <summary>supplier_returns has no trigger: tell the other laptops ourselves (inside the same transaction).</summary>
+    Private Sub Signal(conn As MySqlConnection, tx As MySqlTransaction)
+        Run(conn, tx, "INSERT INTO change_log (module) VALUES ('supplier_returns')")
+    End Sub
+
+    Private Function UserOrNull(userId As Integer) As Object
+        Return If(userId > 0, CObj(userId), Nothing)
+    End Function
+
+    ' ------------------------------------------------------------------ reading
+    ''' <summary>The deliveries this product can still be traced to (something left), oldest first.</summary>
+    Public Function GetBatchesFor(productId As Integer) As DataTable
+        Return Db.Table(
+            "SELECT di.id AS item_id, d.id AS delivery_id, d.batch_no, d.delivery_date, s.id AS supplier_id, s.company_name, " &
+            "s.company_address, di.qty_remaining, di.cost_price " &
+            "FROM delivery_items di INNER JOIN deliveries d ON d.id = di.delivery_id AND d.status = 'sent' " &
+            "INNER JOIN suppliers s ON s.id = d.supplier_id " &
+            "WHERE di.product_id = @p AND di.qty_remaining > 0 ORDER BY d.sent_at, di.id", Db.Params("@p", productId))
+    End Function
+
+    ''' <summary>id, name, measurement, unit, barcode, qty_on_hand, cost_price (or Nothing).</summary>
+    Public Function GetProduct(productId As Integer) As DataRow
+        Dim dt As DataTable = Db.Table(
+            "SELECT p.id, p.name, p.measurement, p.unit, p.barcode, p.qty_on_hand, p.cost_price, c.name AS category " &
+            "FROM products p INNER JOIN categories c ON c.id = p.category_id WHERE p.id = @id", Db.Params("@id", productId))
+        If dt.Rows.Count = 0 Then Return Nothing
+        Return dt.Rows(0)
+    End Function
+
+    Private Const ListSql As String =
+        "SELECT r.id, r.product_id, r.supplier_id, r.delivery_id, r.qty, r.unit_cost, ROUND(r.qty * r.unit_cost, 2) AS amount, " &
+        "r.reason, COALESCE(r.note, '') AS note, r.status, COALESCE(r.request_no, '') AS request_no, r.requested_at, " &
+        "r.refund_amount, COALESCE(r.settled_note, '') AS settled_note, r.settled_at, r.created_at, " &
+        "p.name, p.measurement, p.unit, p.barcode, s.company_name, s.company_address, s.name AS contact, s.contact_number, " &
+        "COALESCE(d.batch_no, '') AS batch_no, d.delivery_date, " &
+        "COALESCE((SELECT u.full_name FROM users u WHERE u.id = r.created_by), '') AS marked_by, " &
+        "COALESCE((SELECT u.full_name FROM users u WHERE u.id = r.settled_by), '') AS settled_by_name " &
+        "FROM supplier_returns r INNER JOIN products p ON p.id = r.product_id " &
+        "INNER JOIN suppliers s ON s.id = r.supplier_id LEFT JOIN deliveries d ON d.id = r.delivery_id "
+
+    ''' <summary>filter: "open" (pending + letter sent), "settled" or "all".</summary>
+    Public Function GetList(filter As String) As DataTable
+        Dim sql As String = ListSql & "WHERE 1 = 1 "
+        If filter = "open" Then sql &= "AND r.status IN ('pending', 'requested') "
+        If filter = "settled" Then sql &= "AND r.status IN ('replaced', 'refunded', 'cancelled') "
+        sql &= "ORDER BY s.company_name, s.company_address, (r.status = 'pending') DESC, r.created_at DESC, r.id DESC LIMIT 2000"
+        Return Db.Table(sql)
+    End Function
+
+    ''' <summary>Every line of one refund request letter.</summary>
+    Public Function GetRequest(requestNo As String) As DataTable
+        Return Db.Table(ListSql & "WHERE r.request_no = @n ORDER BY r.id", Db.Params("@n", requestNo))
+    End Function
+
+    ' ------------------------------------------------------------------ 1. mark damaged / rusted
+    ''' <summary>
+    ''' Takes qty out of stock as damaged or rusted, to be returned to the supplier.
+    ''' deliveryItemId > 0: from that delivery (its supplier and cost). 0: not traced to a delivery: supplierId is used
+    ''' with the product's current cost.
+    ''' </summary>
+    Public Function MarkDamaged(productId As Integer, deliveryItemId As Integer, supplierId As Integer, qty As Decimal,
+                                reason As String, note As String, userId As Integer, ByRef newId As Integer) As ReturnResult
+        newId = 0
+        If reason <> Damaged AndAlso reason <> Rusted Then Return ReturnResult.Invalid
+        note = If(note, "").Trim()
+        If note.Length > 255 Then note = note.Substring(0, 255)
+
+        Using conn As MySqlConnection = Db.OpenConnection()
+            Using tx As MySqlTransaction = conn.BeginTransaction()
+                Try
+                    Dim p As DataTable = Rows(conn, tx, "SELECT unit, qty_on_hand, cost_price FROM products WHERE id = @p FOR UPDATE", "@p", productId)
+                    If p.Rows.Count = 0 Then
+                        tx.Rollback()
+                        Return ReturnResult.NotFound
+                    End If
+                    Dim unit As String = Units.Normalize(p.Rows(0)("unit"))
+                    If Units.Problem(qty, unit).Length > 0 Then
+                        tx.Rollback()
+                        Return ReturnResult.Invalid
+                    End If
+                    If qty > Convert.ToDecimal(p.Rows(0)("qty_on_hand")) Then
+                        tx.Rollback()
+                        Return ReturnResult.NotEnoughStock
+                    End If
+
+                    Dim deliveryId As Object = Nothing
+                    Dim itemId As Object = Nothing
+                    Dim unitCost As Decimal = Convert.ToDecimal(p.Rows(0)("cost_price"))
+                    If deliveryItemId > 0 Then
+                        Dim it As DataTable = Rows(conn, tx,
+                            "SELECT di.delivery_id, di.qty_remaining, di.cost_price, d.supplier_id FROM delivery_items di " &
+                            "INNER JOIN deliveries d ON d.id = di.delivery_id AND d.status = 'sent' " &
+                            "WHERE di.id = @i AND di.product_id = @p FOR UPDATE", "@i", deliveryItemId, "@p", productId)
+                        If it.Rows.Count = 0 Then
+                            tx.Rollback()
+                            Return ReturnResult.NotFound
+                        End If
+                        If qty > Convert.ToDecimal(it.Rows(0)("qty_remaining")) Then
+                            tx.Rollback()
+                            Return ReturnResult.NotEnoughStock
+                        End If
+                        deliveryId = Convert.ToInt32(it.Rows(0)("delivery_id"))
+                        itemId = deliveryItemId
+                        supplierId = Convert.ToInt32(it.Rows(0)("supplier_id"))
+                        unitCost = Convert.ToDecimal(it.Rows(0)("cost_price"))
+                        Run(conn, tx, "UPDATE delivery_items SET qty_remaining = qty_remaining - @q WHERE id = @i", "@q", qty, "@i", deliveryItemId)
+                    Else
+                        Dim sup As Object = Scalar(conn, tx, "SELECT id FROM suppliers WHERE id = @s", "@s", supplierId)
+                        If sup Is Nothing OrElse sup Is DBNull.Value Then
+                            tx.Rollback()
+                            Return ReturnResult.Invalid
+                        End If
+                    End If
+
+                    Dim took As Integer = Run(conn, tx,
+                        "UPDATE products SET qty_on_hand = qty_on_hand - @q WHERE id = @p AND qty_on_hand >= @q", "@q", qty, "@p", productId)
+                    If took <> 1 Then
+                        tx.Rollback()
+                        Return ReturnResult.NotEnoughStock
+                    End If
+
+                    Using cmd As New MySqlCommand(
+                        "INSERT INTO supplier_returns (product_id, supplier_id, delivery_id, delivery_item_id, qty, unit_cost, reason, note, status, created_by) " &
+                        "VALUES (@p, @s, @d, @i, @q, @c, @r, @n, 'pending', @u)", conn, tx)
+                        cmd.Parameters.AddWithValue("@p", productId)
+                        cmd.Parameters.AddWithValue("@s", supplierId)
+                        cmd.Parameters.AddWithValue("@d", If(deliveryId, DBNull.Value))
+                        cmd.Parameters.AddWithValue("@i", If(itemId, DBNull.Value))
+                        cmd.Parameters.AddWithValue("@q", qty)
+                        cmd.Parameters.AddWithValue("@c", unitCost)
+                        cmd.Parameters.AddWithValue("@r", reason)
+                        cmd.Parameters.AddWithValue("@n", If(note.Length = 0, CObj(DBNull.Value), note))
+                        cmd.Parameters.AddWithValue("@u", If(userId > 0, CObj(userId), DBNull.Value))
+                        cmd.ExecuteNonQuery()
+                        newId = Convert.ToInt32(cmd.LastInsertedId)
+                    End Using
+
+                    Dim balance As Decimal = Convert.ToDecimal(Scalar(conn, tx, "SELECT qty_on_hand FROM products WHERE id = @p", "@p", productId))
+                    Run(conn, tx,
+                        "INSERT INTO inventory_movements (product_id, movement_type, qty_change, balance_after, reference_type, reference_id, user_id) " &
+                        "VALUES (@p, 'damaged_out', @q, @b, 'supplier_return', @r, @u)",
+                        "@p", productId, "@q", -qty, "@b", balance, "@r", newId, "@u", UserOrNull(userId))
+                    Signal(conn, tx)
+                    tx.Commit()
+                    Return ReturnResult.Ok
+                Catch ex As MySqlException
+                    tx.Rollback()
+                    newId = 0
+                    Return ReturnResult.Failed
+                End Try
+            End Using
+        End Using
+    End Function
+
+    ' ------------------------------------------------------------------ 2. the refund request letter
+    ''' <summary>
+    ''' Gives the chosen pending items one request number (RR-2026-0001) and marks them 'requested'.
+    ''' They must all belong to one supplier.
+    ''' </summary>
+    Public Function CreateRequest(returnIds As IList(Of Integer), userId As Integer, ByRef requestNo As String) As ReturnResult
+        requestNo = ""
+        If returnIds Is Nothing OrElse returnIds.Count = 0 Then Return ReturnResult.Invalid
+        Dim ids As New List(Of Integer)()
+        For Each i As Integer In returnIds
+            If i > 0 AndAlso Not ids.Contains(i) Then ids.Add(i)
+        Next
+        If ids.Count = 0 Then Return ReturnResult.Invalid
+
+        Using conn As MySqlConnection = Db.OpenConnection()
+            ' one number at a time, even from two laptops
+            Dim locked As Object = Scalar(conn, Nothing, "SELECT GET_LOCK('dtsims_refund_request_no', 10)")
+            If locked Is Nothing OrElse locked Is DBNull.Value OrElse Convert.ToInt32(locked) <> 1 Then Return ReturnResult.Failed
+            Try
+                Using tx As MySqlTransaction = conn.BeginTransaction()
+                    Try
+                        Dim names As New List(Of String)()
+                        Dim prm As New List(Of Object)()
+                        For k As Integer = 0 To ids.Count - 1
+                            names.Add("@i" & k)
+                            prm.Add("@i" & k)
+                            prm.Add(ids(k))
+                        Next
+                        Dim found As DataTable = Rows(conn, tx,
+                            "SELECT id, supplier_id, status FROM supplier_returns WHERE id IN (" & String.Join(",", names) & ") FOR UPDATE", prm.ToArray())
+                        If found.Rows.Count <> ids.Count Then
+                            tx.Rollback()
+                            Return ReturnResult.NotFound
+                        End If
+                        Dim supplier As Integer = Convert.ToInt32(found.Rows(0)("supplier_id"))
+                        For Each r As DataRow In found.Rows
+                            If Convert.ToInt32(r("supplier_id")) <> supplier Then
+                                tx.Rollback()
+                                Return ReturnResult.MixedSuppliers
+                            End If
+                            If r("status").ToString() <> "pending" Then
+                                tx.Rollback()
+                                Return ReturnResult.WrongStatus
+                            End If
+                        Next
+
+                        Dim prefix As String = "RR-" & Date.Now.Year.ToString() & "-"
+                        Dim last As Object = Scalar(conn, tx,
+                            "SELECT COALESCE(MAX(CAST(SUBSTRING(request_no, 9) AS UNSIGNED)), 0) FROM supplier_returns WHERE request_no LIKE @p",
+                            "@p", prefix & "%")
+                        Dim no As String = prefix & (Convert.ToInt32(last) + 1).ToString("0000")
+
+                        prm.Add("@n") : prm.Add(no)
+                        Run(conn, tx, "UPDATE supplier_returns SET status = 'requested', request_no = @n, requested_at = NOW() " &
+                                      "WHERE id IN (" & String.Join(",", names) & ") AND status = 'pending'", prm.ToArray())
+                        Signal(conn, tx)
+                        tx.Commit()
+                        requestNo = no
+                        Return ReturnResult.Ok
+                    Catch ex As MySqlException
+                        tx.Rollback()
+                        Return ReturnResult.Failed
+                    End Try
+                End Using
+            Finally
+                Try
+                    Scalar(conn, Nothing, "SELECT RELEASE_LOCK('dtsims_refund_request_no')")
+                Catch
+                End Try
+            End Try
+        End Using
+    End Function
+
+    ' ------------------------------------------------------------------ 3. settle
+    ''' <summary>
+    ''' outcome "replaced": the supplier gave good items back, the quantity returns to the stock.
+    ''' outcome "refunded": the supplier paid; refundTotal is shared over the lines by their value. The stock stays out.
+    ''' outcome "cancelled": marked by mistake (only before it is settled); the quantity returns to the stock.
+    ''' </summary>
+    Public Function Settle(returnIds As IList(Of Integer), outcome As String, refundTotal As Decimal, note As String, userId As Integer) As ReturnResult
+        If returnIds Is Nothing OrElse returnIds.Count = 0 Then Return ReturnResult.Invalid
+        If outcome <> "replaced" AndAlso outcome <> "refunded" AndAlso outcome <> "cancelled" Then Return ReturnResult.Invalid
+        If outcome = "refunded" AndAlso (refundTotal <= 0D OrElse refundTotal > 999999999D OrElse refundTotal <> Math.Round(refundTotal, 2)) Then Return ReturnResult.Invalid
+        note = If(note, "").Trim()
+        If note.Length > 255 Then note = note.Substring(0, 255)
+        Dim ids As New List(Of Integer)()
+        For Each i As Integer In returnIds
+            If i > 0 AndAlso Not ids.Contains(i) Then ids.Add(i)
+        Next
+        ids.Sort()
+
+        Using conn As MySqlConnection = Db.OpenConnection()
+            Using tx As MySqlTransaction = conn.BeginTransaction()
+                Try
+                    ' lock the lines, then their products (always in id order)
+                    Dim lines As New List(Of DataRow)()
+                    For Each id As Integer In ids
+                        Dim r As DataTable = Rows(conn, tx,
+                            "SELECT id, product_id, delivery_item_id, qty, unit_cost, status FROM supplier_returns WHERE id = @i FOR UPDATE", "@i", id)
+                        If r.Rows.Count = 0 Then
+                            tx.Rollback()
+                            Return ReturnResult.NotFound
+                        End If
+                        If Not IsOpen(r.Rows(0)("status")) Then
+                            tx.Rollback()
+                            Return ReturnResult.WrongStatus
+                        End If
+                        lines.Add(r.Rows(0))
+                    Next
+
+                    ' a refund is shared over the lines by their value (the last line takes the centavos left)
+                    Dim values As New List(Of Decimal)()
+                    Dim valueSum As Decimal = 0D
+                    For Each l As DataRow In lines
+                        Dim v As Decimal = Math.Round(Convert.ToDecimal(l("qty")) * Convert.ToDecimal(l("unit_cost")), 2, MidpointRounding.AwayFromZero)
+                        values.Add(v)
+                        valueSum += v
+                    Next
+                    Dim given As Decimal = 0D
+
+                    For k As Integer = 0 To lines.Count - 1
+                        Dim l As DataRow = lines(k)
+                        Dim id As Integer = Convert.ToInt32(l("id"))
+                        Dim qty As Decimal = Convert.ToDecimal(l("qty"))
+                        Dim productId As Integer = Convert.ToInt32(l("product_id"))
+                        Dim refund As Object = Nothing
+
+                        If outcome = "refunded" Then
+                            Dim share As Decimal
+                            If k = lines.Count - 1 Then
+                                share = refundTotal - given
+                            ElseIf valueSum > 0D Then
+                                share = Math.Round(refundTotal * values(k) / valueSum, 2, MidpointRounding.AwayFromZero)
+                            Else
+                                share = Math.Round(refundTotal / lines.Count, 2, MidpointRounding.AwayFromZero)
+                            End If
+                            given += share
+                            refund = share
+                        Else
+                            ' the items are back on the shelf: stock, and what is left of the delivery they came from
+                            Run(conn, tx, "UPDATE products SET qty_on_hand = qty_on_hand + @q WHERE id = @p", "@q", qty, "@p", productId)
+                            If l("delivery_item_id") IsNot DBNull.Value Then
+                                Run(conn, tx, "UPDATE delivery_items SET qty_remaining = LEAST(qty, qty_remaining + @q) WHERE id = @i",
+                                    "@q", qty, "@i", Convert.ToInt32(l("delivery_item_id")))
+                            End If
+                            Dim balance As Decimal = Convert.ToDecimal(Scalar(conn, tx, "SELECT qty_on_hand FROM products WHERE id = @p", "@p", productId))
+                            Run(conn, tx,
+                                "INSERT INTO inventory_movements (product_id, movement_type, qty_change, balance_after, reference_type, reference_id, user_id) " &
+                                "VALUES (@p, @t, @q, @b, 'supplier_return', @r, @u)",
+                                "@p", productId, "@t", If(outcome = "replaced", "returned_in", "adjustment"), "@q", qty, "@b", balance,
+                                "@r", id, "@u", UserOrNull(userId))
+                        End If
+
+                        Run(conn, tx,
+                            "UPDATE supplier_returns SET status = @s, refund_amount = @a, settled_note = @n, settled_at = NOW(), settled_by = @u WHERE id = @i",
+                            "@s", outcome, "@a", refund, "@n", If(note.Length = 0, Nothing, CObj(note)), "@u", UserOrNull(userId), "@i", id)
+                    Next
+
+                    Signal(conn, tx)
+                    tx.Commit()
+                    Return ReturnResult.Ok
+                Catch ex As MySqlException
+                    tx.Rollback()
+                    Return ReturnResult.Failed
+                End Try
+            End Using
+        End Using
+    End Function
+
+End Module

@@ -239,6 +239,7 @@ Public Class PosForm
 
         _toolbar.Controls.Add(_search)
         _toolbar.Controls.Add(_cat)
+        AddHandler _toolbar.Resize, AddressOf OnToolbarResize
 
         _tiles.Dock = DockStyle.Fill
         _tiles.AutoScroll = True
@@ -260,8 +261,8 @@ Public Class PosForm
         _footer.BackColor = Color.White
         AddHandler _footer.Paint, AddressOf OnFooterPaint
 
-        _cardCount.Size = New Size(190, 64)
-        _cardCount.Location = New Point(20, 10)
+        _cardCount.Size = New Size(Theme.S(190), Theme.S(64))
+        _cardCount.Location = New Point(Theme.S(20), Theme.S(10))
         _cardCount.Caption = "My transactions (24 h)"
         _cardCount.HelpArea = "POS"
         _cardAmount.HelpArea = "POS"
@@ -270,6 +271,7 @@ Public Class PosForm
         _cardAmount.Caption = "My total sales (24 h)"
         _footer.Controls.Add(_cardCount)
         _footer.Controls.Add(_cardAmount)
+        AddHandler _footer.Resize, AddressOf OnFooterResize
 
         _left.Controls.Add(_tiles)
         _left.Controls.Add(_tilesNote)
@@ -277,10 +279,34 @@ Public Class PosForm
         _left.Controls.Add(_toolbar)
     End Sub
 
+    ''' <summary>The search box and the category list share the column (it is narrow with Large text).</summary>
+    Private Sub OnToolbarResize(sender As Object, e As EventArgs)
+        Dim gap As Integer = Theme.S(16)
+        Dim room As Integer = _toolbar.ClientSize.Width - Theme.S(20) - Theme.S(20) - gap
+        If room <= 0 Then Return
+        Dim searchW As Integer = Math.Min(Theme.S(420), Math.Max(Theme.S(160), room * 62 \ 100))
+        Dim catW As Integer = Math.Min(Theme.S(240), Math.Max(Theme.S(120), room - searchW))
+        _search.Width = searchW
+        _cat.Width = catW
+        _cat.Left = _search.Right + gap
+    End Sub
+
     Private Sub OnToolbarPaint(sender As Object, e As PaintEventArgs)
         Using p As New Pen(Theme.BorderColor, 1.0F)
             e.Graphics.DrawLine(p, 0, _toolbar.Height - 1, _toolbar.Width, _toolbar.Height - 1)
         End Using
+    End Sub
+
+    ''' <summary>The two figures share the column width (narrow with Large text).</summary>
+    Private Sub OnFooterResize(sender As Object, e As EventArgs)
+        Dim gap As Integer = Theme.S(14)
+        Dim room As Integer = _footer.ClientSize.Width - Theme.S(20) - Theme.S(20) - gap
+        If room <= 0 Then Return
+        Dim countW As Integer = Math.Min(Theme.S(190), Math.Max(Theme.S(110), room * 42 \ 100))
+        Dim amountW As Integer = Math.Min(Theme.S(260), Math.Max(Theme.S(120), room - countW))
+        _cardCount.Width = countW
+        _cardAmount.Width = amountW
+        _cardAmount.Left = _cardCount.Right + gap
     End Sub
 
     Private Sub OnFooterPaint(sender As Object, e As PaintEventArgs)
@@ -846,7 +872,8 @@ Public Class PosForm
                 t.SizeText = r("measurement").ToString()
                 t.Category = r("category").ToString()
                 t.Price = Convert.ToDecimal(r("selling_price"))
-                t.Stock = Convert.ToInt32(r("qty_on_hand"))
+                t.Stock = Convert.ToDecimal(r("qty_on_hand"))
+                t.Unit = Units.Normalize(r("unit"))
                 t.Margin = New Padding(0, 0, Theme.S(12), Theme.S(12))
                 AddHandler t.Click, AddressOf OnTileClick
                 _tiles.Controls.Add(t)
@@ -962,31 +989,61 @@ Public Class PosForm
             Return
         End If
 
-        Dim stock As Integer = Convert.ToInt32(row("qty_on_hand"))
+        Dim stock As Decimal = Convert.ToDecimal(row("qty_on_hand"))
         Dim price As Decimal = Convert.ToDecimal(row("selling_price"))
+        Dim unit As String = Units.Normalize(row("unit"))
         Dim it As CartItem = FindItem(productId)
+
+        ' sold per kilo: ask for the weight (or a peso amount) every time it is tapped or scanned
+        If Units.IsKilo(unit) Then
+            Dim label As String = row("name").ToString() & If(row("measurement").ToString().Length > 0, "  " & row("measurement").ToString(), "")
+            Using dlg As New QtyDialog(label, If(it Is Nothing, 0D, it.Qty), stock, unit, price)
+                If dlg.ShowDialog(OwnerOf(Me)) <> DialogResult.OK Then Return
+                If it Is Nothing Then
+                    it = NewCartItem(row, productId, unit, price, stock)
+                    _items.Add(it)
+                End If
+                it.Qty = dlg.Quantity
+                it.Stock = stock
+                it.UnitPrice = price
+            End Using
+            OnCartChanged()
+            Return
+        End If
+
         If it IsNot Nothing Then
-            If it.Qty >= stock Then
+            If it.Qty + 1D > stock Then
                 Toast("No more stock of " & it.Name & ".")
                 Return
             End If
-            it.Qty += 1
+            it.Qty += 1D
             it.Stock = stock
             it.UnitPrice = price
         Else
-            it = New CartItem()
-            it.ProductId = productId
-            it.Name = row("name").ToString()
-            it.Size = row("measurement").ToString()
-            it.Barcode = row("barcode").ToString()
-            it.UnitPrice = price
-            it.CostPrice = Convert.ToDecimal(row("cost_price"))
-            it.Qty = 1
-            it.Stock = stock
+            it = NewCartItem(row, productId, unit, price, stock)
+            it.Qty = 1D
             _items.Add(it)
         End If
         OnCartChanged()
     End Sub
+
+    Private Shared Function NewCartItem(row As DataRow, productId As Integer, unit As String, price As Decimal, stock As Decimal) As CartItem
+        Dim it As New CartItem()
+        it.ProductId = productId
+        it.Name = row("name").ToString()
+        it.Size = row("measurement").ToString()
+        it.Barcode = row("barcode").ToString()
+        it.Unit = unit
+        it.UnitPrice = price
+        it.CostPrice = Convert.ToDecimal(row("cost_price"))
+        it.Stock = stock
+        Return it
+    End Function
+
+    ''' <summary>What - and + change: 1 piece, or half a kilo.</summary>
+    Private Shared Function StepOf(item As CartItem) As Decimal
+        Return If(item.IsKilo, 0.5D, 1D)
+    End Function
 
     ''' <summary>Any change to the cart cancels a special price (it was agreed for the old total).</summary>
     Private Sub OnCartChanged()
@@ -1023,22 +1080,22 @@ Public Class PosForm
     End Sub
 
     Private Sub OnLineMinus(item As CartItem)
-        item.Qty -= 1
-        If item.Qty <= 0 Then _items.Remove(item)
+        item.Qty -= StepOf(item)
+        If item.Qty <= 0D Then _items.Remove(item)
         OnCartChanged()
     End Sub
 
     Private Sub OnLinePlus(item As CartItem)
-        If item.Qty >= item.Stock Then
-            Toast("Only " & item.Stock.ToString() & " in stock.")
+        If item.Qty + StepOf(item) > item.Stock Then
+            Toast("Only " & Units.Format(item.Stock, item.Unit) & " in stock.")
             Return
         End If
-        item.Qty += 1
+        item.Qty += StepOf(item)
         OnCartChanged()
     End Sub
 
     Private Sub OnLineQty(item As CartItem)
-        Using dlg As New QtyDialog(item.Label, item.Qty, item.Stock)
+        Using dlg As New QtyDialog(item.Label, item.Qty, item.Stock, item.Unit, item.UnitPrice)
             If dlg.ShowDialog(OwnerOf(Me)) = DialogResult.OK Then
                 item.Qty = dlg.Quantity
                 OnCartChanged()
@@ -1524,8 +1581,10 @@ Public Class PosForm
             Else
                 it.UnitPrice = Convert.ToDecimal(row("selling_price"))
                 it.CostPrice = Convert.ToDecimal(row("cost_price"))
-                it.Stock = Convert.ToInt32(row("qty_on_hand"))
-                If it.Qty > it.Stock Then it.Qty = it.Stock
+                it.Stock = Convert.ToDecimal(row("qty_on_hand"))
+                it.Unit = Units.Normalize(row("unit"))
+                If it.Qty > it.Stock Then it.Qty = If(it.IsKilo, it.Stock, Math.Floor(it.Stock))
+                If it.Qty <= 0D Then _items.RemoveAt(i)
             End If
         Next
         ClearSpecial()

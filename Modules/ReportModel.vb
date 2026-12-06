@@ -235,8 +235,16 @@ Public Module ReportFormat
         Return PesoSign & d.ToString("N2", Inv)
     End Function
 
+    ''' <summary>Counts and quantities: "1,250", and "12.5" / "0.125" for kilos.</summary>
     Public Function Whole(n As Decimal) As String
-        Return n.ToString("N0", Inv)
+        Return n.ToString("#,##0.###", Inv)
+    End Function
+
+    ''' <summary>Pieces and kilos kept apart: "120", "120 + 7.5 kg", "7.5 kg".</summary>
+    Public Function PiecesAndKilos(pieces As Decimal, kilos As Decimal) As String
+        If kilos <= 0D Then Return Whole(pieces)
+        If pieces <= 0D Then Return Whole(kilos) & " kg"
+        Return Whole(pieces) & " + " & Whole(kilos) & " kg"
     End Function
 
     ''' <summary>A cell as plain text for the PDF / printout.</summary>
@@ -246,8 +254,7 @@ Public Module ReportFormat
             Case ColKind.Money
                 Return Convert.ToDecimal(v).ToString("N2", Inv)
             Case ColKind.Number
-                Dim d As Decimal = Convert.ToDecimal(v)
-                Return If(d = Math.Floor(d), d.ToString("N0", Inv), d.ToString("N2", Inv))
+                Return Convert.ToDecimal(v).ToString("#,##0.###", Inv)
             Case ColKind.Percent
                 Return Convert.ToDecimal(v).ToString("0.0", Inv) & "%"
             Case ColKind.Stamp
@@ -265,7 +272,7 @@ Public Module ReportFormat
             Case ColKind.Money
                 Return "'" & PesoSign & "'#,##0.00"
             Case ColKind.Number
-                Return "#,##0"
+                Return "#,##0.###"
             Case ColKind.Percent
                 Return "0.0'%'"
             Case ColKind.Stamp

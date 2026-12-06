@@ -149,14 +149,10 @@ Public Module PaymentRepository
         Return Nothing
     End Function
 
+    ' Every method uses the same rule (4 to 40 letters or numbers): the per-method rule was taken out.
+    ' The ref_* columns stay in the table (older backups have them) but are no longer read.
     Private Function ReadRule(r As DataRow) As RefRule
-        Dim rule As New RefRule()
-        If r.Table.Columns.Contains("ref_digits_only") Then
-            rule.DigitsOnly = Convert.ToInt32(r("ref_digits_only")) <> 0
-            rule.MinLength = Convert.ToInt32(r("ref_min_len"))
-            rule.MaxLength = Convert.ToInt32(r("ref_max_len"))
-        End If
-        Return rule
+        Return New RefRule()
     End Function
 
     ''' <summary>The rule saved for one payment method (for the sale check).</summary>

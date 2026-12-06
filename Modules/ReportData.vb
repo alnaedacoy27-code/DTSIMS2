@@ -157,13 +157,15 @@ Public Module ReportData
                                       "COALESCE(SUM(s.discount_amount + s.special_discount_amount > 0), 0) AS with_disc, " &
                                       "MIN(s.receipt_no) AS first_no, MAX(s.receipt_no) AS last_no " &
                                       "FROM sales s WHERE " & SalesWhere, prm)
-        Dim it As DataTable = Db.Table("SELECT COALESCE(SUM(si.qty), 0) AS units, COALESCE(SUM(si.qty * si.cost_price), 0) AS cost, " &
+        Dim it As DataTable = Db.Table("SELECT COALESCE(SUM(IF(si.unit = 'kilo', 0, si.qty)), 0) AS units, " &
+                                       "COALESCE(SUM(IF(si.unit = 'kilo', si.qty, 0)), 0) AS kilos, COALESCE(SUM(si.qty * si.cost_price), 0) AS cost, " &
                                        "COALESCE(SUM(si.line_total), 0) AS rev " &
                                        "FROM sale_items si JOIN sales s ON s.id = si.sale_id WHERE " & SalesWhere, prm)
         Dim n As Decimal = Dec(t.Rows(0)("n"))
         Dim sales As Decimal = Dec(t.Rows(0)("sales"))
         Dim disc As Decimal = Dec(t.Rows(0)("disc"))
         Dim units As Decimal = Dec(it.Rows(0)("units"))
+        Dim kilos As Decimal = Dec(it.Rows(0)("kilos"))
         Dim cost As Decimal = Dec(it.Rows(0)("cost"))
         Dim rev As Decimal = Dec(it.Rows(0)("rev"))
 
@@ -183,16 +185,17 @@ Public Module ReportData
         Dim costLines As New List(Of String)()
         Dim unitLines As New List(Of String)()
         Dim costRest As Decimal = 0D
-        Dim byItem As DataTable = Db.Table("SELECT si.product_name AS name, si.measurement AS size, si.cost_price AS cost, si.unit_price AS price, " &
+        Dim byItem As DataTable = Db.Table("SELECT si.product_name AS name, si.measurement AS size, si.unit, si.cost_price AS cost, si.unit_price AS price, " &
                                            "SUM(si.qty) AS qty, SUM(si.qty * si.cost_price) AS line_cost " &
                                            "FROM sale_items si JOIN sales s ON s.id = si.sale_id WHERE " & SalesWhere &
-                                           " GROUP BY si.product_name, si.measurement, si.cost_price, si.unit_price ORDER BY line_cost DESC, qty DESC", prm)
+                                           " GROUP BY si.product_name, si.measurement, si.unit, si.cost_price, si.unit_price ORDER BY line_cost DESC, qty DESC", prm)
         For i As Integer = 0 To byItem.Rows.Count - 1
             Dim line As DataRow = byItem.Rows(i)
             Dim nm As String = ReportCalc.Item(line("name"), line("size"))
-            costLines.Add(nm & ": " & ReportCalc.N(Dec(line("qty"))) & " x " & ReportCalc.P(Dec(line("cost"))) & " = " & ReportCalc.P(Dec(line("line_cost"))) &
+            Dim kg As String = If(Global.DTSIMS2.Units.IsKilo(line("unit")), " kg", "")
+            costLines.Add(nm & ": " & ReportCalc.N(Dec(line("qty"))) & kg & " x " & ReportCalc.P(Dec(line("cost"))) & " = " & ReportCalc.P(Dec(line("line_cost"))) &
                           "  (sold at " & ReportCalc.P(Dec(line("price"))) & ")")
-            unitLines.Add(nm & ": " & ReportCalc.N(Dec(line("qty"))))
+            unitLines.Add(nm & ": " & ReportCalc.N(Dec(line("qty"))) & kg)
             If i >= ReportCalc.MaxLines Then costRest += Dec(line("line_cost"))
         Next
         Dim profit As Decimal = sales - cost
@@ -209,8 +212,9 @@ Public Module ReportData
             salesMath, "From " & receipts & ".")))
         doc.Kpis.Add(New ReportKpi("Transactions", ReportFormat.Whole(n)).WithCalc(ReportCalc.Lines(
             "Transactions = number of receipts", If(n = 1D, "1 receipt: " & receipts.Substring("receipt ".Length), receipts & "."))))
-        doc.Kpis.Add(New ReportKpi("Items sold", ReportFormat.Whole(units)).WithCalc(ReportCalc.Lines(
-            "Items sold = quantities on every receipt, added up", ReportCalc.Bullets(unitLines), "Total = " & ReportCalc.N(units) & " pieces")))
+        doc.Kpis.Add(New ReportKpi("Items sold", ReportFormat.PiecesAndKilos(units, kilos)).WithCalc(ReportCalc.Lines(
+            "Items sold = quantities on every receipt, added up (kilos are kept apart from pieces)", ReportCalc.Bullets(unitLines),
+            "Total = " & ReportCalc.N(units) & " pieces" & If(kilos > 0D, " and " & ReportCalc.N(kilos) & " kg", ""))))
         doc.Kpis.Add(New ReportKpi("Average sale", ReportFormat.Peso(If(n > 0D, Math.Round(sales / n, 2), 0D))).WithCalc(ReportCalc.Lines(
             "Average sale = Total sales / Transactions",
             ReportCalc.P(sales) & " / " & ReportCalc.N(n) & " = " & ReportCalc.P(If(n > 0D, Math.Round(sales / n, 2), 0D)))))
@@ -250,6 +254,7 @@ Public Module ReportData
 
         ' top 10 products
         Dim top As DataTable = Db.Table("SELECT si.product_id, MAX(si.product_name) AS product, MAX(si.measurement) AS size, " &
+                                        "IF(MAX(si.unit) = 'kilo', 'kg', 'pcs') AS unit_txt, " &
                                         "SUM(si.qty) AS qty, SUM(si.line_total) AS sales, SUM(si.line_total - si.qty * si.cost_price) AS profit " &
                                         "FROM sale_items si JOIN sales s ON s.id = si.sale_id WHERE " & SalesWhere &
                                         " GROUP BY si.product_id ORDER BY sales DESC, qty DESC LIMIT 10", prm)
@@ -265,10 +270,11 @@ Public Module ReportData
         doc.Columns.Add(New ReportColumn("#", "rank", ColKind.Number, 4, 50))
         doc.Columns.Add(New ReportColumn("PRODUCT", "product", ColKind.Text, 26, 180))
         doc.Columns.Add(New ReportColumn("SIZE", "size", ColKind.Text, 12, 90))
-        doc.Columns.Add(New ReportColumn("UNITS SOLD", "qty", ColKind.Number, 11, 100))
-        doc.Columns.Add(New ReportColumn("SALES", "sales", ColKind.Money, 13, 120))
-        doc.Columns.Add(New ReportColumn("PROFIT", "profit", ColKind.Money, 13, 110))
-        doc.Columns.Add(New ReportColumn("SHARE", "share", ColKind.Percent, 9, 80))
+        doc.Columns.Add(New ReportColumn("UNITS SOLD", "qty", ColKind.Number, 9, 90))
+        doc.Columns.Add(New ReportColumn("UNIT", "unit_txt", ColKind.Text, 5, 50))
+        doc.Columns.Add(New ReportColumn("SALES", "sales", ColKind.Money, 12, 120))
+        doc.Columns.Add(New ReportColumn("PROFIT", "profit", ColKind.Money, 12, 110))
+        doc.Columns.Add(New ReportColumn("SHARE", "share", ColKind.Percent, 8, 80))
         doc.Data = top
         doc.EmptyText = "No sales were made in this period."
         Return doc
@@ -407,6 +413,10 @@ Public Module ReportData
                 Return "Loss"
             Case "adjustment"
                 Return "Adjustment"
+            Case "damaged_out"
+                Return "Damaged / rusted"
+            Case "returned_in"
+                Return "Back from supplier"
             Case Else
                 Return t
         End Select
@@ -431,7 +441,7 @@ Public Module ReportData
         doc.Kpis.Add(New ReportKpi("Adjustments (net)", ReportFormat.Whole(adj)))
         doc.Kpis.Add(New ReportKpi("Net stock change", ReportFormat.Whole(received - sold + adj)).WithCalc(ReportCalc.Lines(
             "Net stock change = received - sold + adjustments",
-            ReportCalc.N(received) & " - " & ReportCalc.N(sold) & " + " & ReportCalc.N(adj) & " = " & ReportCalc.N(received - sold + adj) & " pieces")))
+            ReportCalc.N(received) & " - " & ReportCalc.N(sold) & " + " & ReportCalc.N(adj) & " = " & ReportCalc.N(received - sold + adj) & " (pieces and kilos)")))
         doc.Kpis.Add(New ReportKpi("Products moved", ReportFormat.Whole(moved)))
     End Sub
 
@@ -465,12 +475,12 @@ Public Module ReportData
         ch.Series.Add(sOut)
         doc.Charts.Add(ch)
 
-        Dim dt As DataTable = Db.Table("SELECT p.id, p.name AS product, p.measurement AS size, " &
+        Dim dt As DataTable = Db.Table("SELECT p.id, p.name AS product, p.measurement AS size, IF(p.unit = 'kilo', 'kg', 'pcs') AS unit_txt, " &
                                        "SUM(CASE WHEN m.qty_change > 0 THEN m.qty_change ELSE 0 END) AS qty_in, " &
                                        "SUM(CASE WHEN m.qty_change < 0 THEN -m.qty_change ELSE 0 END) AS qty_out, " &
                                        "SUM(m.qty_change) AS net, p.qty_on_hand AS on_hand " &
                                        "FROM inventory_movements m JOIN products p ON p.id = m.product_id WHERE " & MoveWhere &
-                                       " GROUP BY p.id, p.name, p.measurement, p.qty_on_hand ORDER BY qty_out DESC, qty_in DESC LIMIT 500", prm)
+                                       " GROUP BY p.id, p.name, p.measurement, p.unit, p.qty_on_hand ORDER BY qty_out DESC, qty_in DESC LIMIT 500", prm)
         Dim topOut As New ReportChart()
         topOut.Title = "Top 10 products moved out (units)"
         topOut.Horizontal = True
@@ -488,6 +498,7 @@ Public Module ReportData
         doc.TableTitle = "Stock movement by product"
         doc.Columns.Add(New ReportColumn("PRODUCT", "product", ColKind.Text, 28, 190))
         doc.Columns.Add(New ReportColumn("SIZE", "size", ColKind.Text, 12, 90))
+        doc.Columns.Add(New ReportColumn("UNIT", "unit_txt", ColKind.Text, 5, 50))
         doc.Columns.Add(New ReportColumn("STOCK IN", "qty_in", ColKind.Number, 11, 90))
         doc.Columns.Add(New ReportColumn("STOCK OUT", "qty_out", ColKind.Number, 11, 90))
         doc.Columns.Add(New ReportColumn("NET CHANGE", "net", ColKind.Number, 11, 100))
@@ -501,13 +512,15 @@ Public Module ReportData
         Dim doc As ReportDoc = NewDoc("Inventory Report - Movements", r)
         AddMovementKpis(doc, r)
 
-        Dim dt As DataTable = Db.Table("SELECT m.id, m.created_at, p.name AS product, p.measurement AS size, m.movement_type AS mtype, " &
-                                       "m.qty_change, m.balance_after, " &
-                                       "CASE WHEN m.reference_type = 'sale' THEN s.receipt_no WHEN m.reference_type = 'delivery' THEN d.batch_no ELSE '' END AS ref, " &
+        Dim dt As DataTable = Db.Table("SELECT m.id, m.created_at, p.name AS product, p.measurement AS size, IF(p.unit = 'kilo', 'kg', 'pcs') AS unit_txt, " &
+                                       "m.movement_type AS mtype, m.qty_change, m.balance_after, " &
+                                       "CASE WHEN m.reference_type = 'sale' THEN s.receipt_no WHEN m.reference_type = 'delivery' THEN d.batch_no " &
+                                       "WHEN m.reference_type = 'supplier_return' THEN COALESCE(sr.request_no, CONCAT('Return #', m.reference_id)) ELSE '' END AS ref, " &
                                        "COALESCE(u.full_name, '') AS by_user " &
                                        "FROM inventory_movements m JOIN products p ON p.id = m.product_id " &
                                        "LEFT JOIN sales s ON m.reference_type = 'sale' AND s.id = m.reference_id " &
                                        "LEFT JOIN deliveries d ON m.reference_type = 'delivery' AND d.id = m.reference_id " &
+                                       "LEFT JOIN supplier_returns sr ON m.reference_type = 'supplier_return' AND sr.id = m.reference_id " &
                                        "LEFT JOIN users u ON u.id = m.user_id " &
                                        "WHERE " & MoveWhere & " ORDER BY m.created_at DESC, m.id DESC LIMIT " & (MaxRows + 1), MoveParams(r))
         If dt.Rows.Count > MaxRows Then
@@ -523,6 +536,7 @@ Public Module ReportData
         doc.Columns.Add(New ReportColumn("DATE & TIME", "created_at", ColKind.Stamp, 16, 170))
         doc.Columns.Add(New ReportColumn("PRODUCT", "product", ColKind.Text, 22, 170))
         doc.Columns.Add(New ReportColumn("SIZE", "size", ColKind.Text, 10, 80))
+        doc.Columns.Add(New ReportColumn("UNIT", "unit_txt", ColKind.Text, 5, 50))
         doc.Columns.Add(New ReportColumn("TYPE", "type", ColKind.Text, 14, 130))
         doc.Columns.Add(New ReportColumn("CHANGE", "qty_change", ColKind.Number, 8, 80))
         doc.Columns.Add(New ReportColumn("BALANCE AFTER", "balance_after", ColKind.Number, 11, 110))

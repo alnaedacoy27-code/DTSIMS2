@@ -61,6 +61,7 @@ Public Class VatForm
 
         _header.Controls.Add(_title)
         _header.Controls.Add(_subtitle)
+        HeaderLayout.FitSubtitle(_header, _subtitle)
 
         _body.Dock = DockStyle.Fill
         _body.AutoScroll = True

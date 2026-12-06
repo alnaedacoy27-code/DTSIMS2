@@ -46,7 +46,7 @@ Public Class DatabaseSettingsForm
     ' create
     Private ReadOnly _cardCreate As Panel = MakeCard()
     Private ReadOnly _lblCreate As New Label()
-    Private ReadOnly _note As New InputField("Note (optional), e.g. End of November", InputKind.Text, Theme.S(300), False)
+    Private ReadOnly _note As New InputField("Note (optional), e.g. End of November", InputKind.Text, 300, False)
     Private ReadOnly _btnCreate As New MaroonButton()
 
     ' reset
@@ -104,6 +104,7 @@ Public Class DatabaseSettingsForm
         _busyBar.Visible = False
 
         _header.Controls.AddRange(New Control() {_title, _subtitle, _busyText, _busyBar})
+        HeaderLayout.FitSubtitle(_header, _subtitle)
         AddHandler _header.Resize, Sub(s, e) PlaceBusy()
 
         ' ---------------------------------------------------------------- body

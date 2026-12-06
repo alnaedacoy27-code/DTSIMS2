@@ -79,8 +79,10 @@ Public Class DeliveryForm
     Private _refCost As Decimal
     Private _refInfo As String = ""
     Private _refMode As String = "piece"
-    Private _refPack As Integer = 1
+    Private _refPack As Decimal = 1D
     Private _refEntered As Decimal
+    ' the chosen item's unit: Units.Piece or Units.Kilo
+    Private _unit As String = Units.Piece
     Private _layingOut As Boolean
     Private _costUnlocked As Boolean
     Private ReadOnly _lblLock As New Label()
@@ -152,6 +154,7 @@ Public Class DeliveryForm
 
         _header.Controls.Add(_title)
         _header.Controls.Add(_subtitle)
+        HeaderLayout.FitSubtitle(_header, _subtitle)
         _header.Controls.Add(_newBatch)
         AddHandler _header.Resize, AddressOf OnHeaderResize
         OnHeaderResize(Me, EventArgs.Empty)
@@ -164,6 +167,8 @@ Public Class DeliveryForm
     Private Sub BuildLeft()
         _left.Dock = DockStyle.Left
         _left.Width = LeftWidth
+        ' the batch list gives the item table room on a small window (Large text): at most 30% of the width
+        AddHandler Me.Resize, Sub(s, e) _left.Width = Math.Min(LeftWidth, Math.Max(Theme.S(250), ClientSize.Width * 33 \ 100))
         _left.BackColor = Color.FromArgb(251, 249, 249)
         _left.Padding = New Padding(Theme.S(24), 0, 0, Theme.S(12))
         AddHandler _left.Paint, AddressOf OnLeftPaint
@@ -247,7 +252,10 @@ Public Class DeliveryForm
         _lblSupplier.ForeColor = Theme.TextDark
         _lblSupplier.Location = New Point(Theme.S(26), Theme.S(50))
 
-        _lblMeta.AutoSize = True
+        _lblMeta.AutoSize = False
+        _lblMeta.AutoEllipsis = True
+        _lblMeta.Height = Theme.FontSmall.Height + Theme.S(4)
+        _lblMeta.Width = Theme.S(600)
         _lblMeta.Font = Theme.FontSmall
         _lblMeta.ForeColor = Theme.TextMuted
         _lblMeta.Location = New Point(Theme.S(26), Theme.S(76))
@@ -371,8 +379,8 @@ Public Class DeliveryForm
         GridStyle.Apply(_grid, 56)
         AddGridColumn("item", "ITEM", "name", 30, False)
         AddGridColumn("size", "SIZE", "measurement", 13, False)
-        AddGridColumn("qty", "PIECES", "qty", 8, True)
-        AddGridColumn("cost", "COST / PIECE", "cost_price", 12, True)
+        AddGridColumn("qty", "QUANTITY", "qty", 9, True)
+        AddGridColumn("cost", "COST EACH", "cost_price", 12, True)
         AddGridColumn("price", "SELLING PRICE", "selling_price", 13, True)
         AddGridColumn("line", "LINE COST", "line_cost", 13, True)
         AddGridColumn("profit", "PROFIT", "expected_profit", 12, True)
@@ -416,6 +424,7 @@ Public Class DeliveryForm
     End Sub
 
     Private Sub OnInfoResize(sender As Object, e As EventArgs)
+        _lblMeta.Width = Math.Max(Theme.S(200), _info.ClientSize.Width - _lblMeta.Left - Theme.S(16))
         _btnDeleteBatch.Location = New Point(Math.Max(Theme.S(200), _info.ClientSize.Width - Theme.S(24) - _btnDeleteBatch.Width), Theme.S(14))
         _btnEditBatch.Location = New Point(Math.Max(Theme.S(100), _btnDeleteBatch.Left - Theme.S(10) - _btnEditBatch.Width), Theme.S(14))
     End Sub
@@ -433,13 +442,14 @@ Public Class DeliveryForm
             If w <= 0 Then Return
             Dim gap As Integer = Theme.S(14)
             Dim rowH As Integer = Theme.S(78)
-            Dim x As Integer = Theme.S(24)
+            Dim left As Integer = Theme.S(24)
+            Dim x As Integer = left
             Dim y As Integer = Theme.S(148)
             Dim boxes As Control() = {_qty, _costMode, _packSize, _cost, _price}
             For Each b As Control In boxes
                 If Not b.Visible Then Continue For
-                If x > 24 AndAlso x + b.Width > w - 24 Then
-                    x = 24
+                If x > left AndAlso x + b.Width > w - left Then
+                    x = left
                     y += rowH
                 End If
                 b.Location = New Point(x, y)
@@ -447,8 +457,8 @@ Public Class DeliveryForm
             Next
 
             ' the preview and the Add button: at the end of the row if there is room, otherwise on their own row
-            If x + 160 + _btnAdd.Width > w - 16 Then
-                x = 24
+            If x + Theme.S(160) + _btnAdd.Width > w - Theme.S(16) Then
+                x = left
                 y += rowH
             End If
             _btnAdd.Location = New Point(Math.Max(x + Theme.S(160), w - Theme.S(24) - _btnAdd.Width), y + Theme.S(22))
@@ -477,15 +487,56 @@ Public Class DeliveryForm
         End Try
     End Sub
 
-    Private Function IsPackMode() As Boolean
-        Return _costMode.Value = "Per pack / box"
+    Private Const ModePiece As String = "Per piece"
+    Private Const ModeKilo As String = "Per kilo"
+    Private Const ModePack As String = "Per pack / box"
+    Private Const ModeSack As String = "Per pack / sack"
+
+    Private Function IsKiloItem() As Boolean
+        Return Units.IsKilo(_unit)
     End Function
+
+    Private Function IsPackMode() As Boolean
+        Return _costMode.Value = ModePack OrElse _costMode.Value = ModeSack
+    End Function
+
+    ''' <summary>Sets the cost-mode choices for the chosen item's unit (per piece / per kilo, or per pack).</summary>
+    Private Sub ApplyUnitChoices(unit As String, pack As Boolean)
+        _unit = Units.Normalize(unit)
+        If IsKiloItem() Then
+            _costMode.SetChoices(New String() {ModeKilo, ModeSack})
+            _costMode.Value = If(pack, ModeSack, ModeKilo)
+        Else
+            _costMode.SetChoices(New String() {ModePiece, ModePack})
+            _costMode.Value = If(pack, ModePack, ModePiece)
+        End If
+        UpdateModeUi()
+    End Sub
 
     Private Sub UpdateModeUi()
         Dim pack As Boolean = IsPackMode()
+        Dim kilo As Boolean = IsKiloItem()
         _packSize.Visible = pack
-        _qty.Caption = If(pack, "Quantity (packs)", "Quantity (pieces)")
-        _cost.Caption = If(pack, "Cost price (per pack)", "Cost price (per piece)")
+        If kilo Then
+            ' loose kilos (2.5 kg) or whole sacks that each hold some kilos (2 sacks x 25 kg)
+            _qty.Kind = If(pack, InputKind.WholeNumber, InputKind.Weight)
+            _qty.MinNumber = If(pack, 1D, 0.001D)
+            _qty.Caption = If(pack, "Quantity (packs / sacks)", "Weight (kg)")
+            _packSize.Kind = InputKind.Weight
+            _packSize.MinNumber = 0.001D
+            _packSize.Caption = "Kilos in 1 pack"
+            _cost.Caption = If(pack, "Cost price (per pack)", "Cost price (per kg)")
+            _price.Caption = "Selling price per kg (VAT incl.)"
+        Else
+            _qty.Kind = InputKind.WholeNumber
+            _qty.MinNumber = 1D
+            _qty.Caption = If(pack, "Quantity (packs)", "Quantity (pieces)")
+            _packSize.Kind = InputKind.WholeNumber
+            _packSize.MinNumber = 2D
+            _packSize.Caption = "Pieces in 1 pack"
+            _cost.Caption = If(pack, "Cost price (per pack)", "Cost price (per piece)")
+            _price.Caption = "Selling price per piece (VAT incl.)"
+        End If
         LayoutEntry()
         UpdatePreview()
     End Sub
@@ -494,18 +545,18 @@ Public Class DeliveryForm
         UpdateModeUi()
     End Sub
 
-    ' puts what was typed last time (mode, pieces per pack, cost) into the boxes
-    Private Sub ShowCostEntry(mode As String, pack As Integer, entered As Decimal)
-        _costMode.Value = If(mode = "pack", "Per pack / box", "Per piece")
-        _packSize.Value = If(mode = "pack", pack.ToString(), "")
+    ' puts what was typed last time (mode, pieces / kilos per pack, cost) into the boxes
+    Private Sub ShowCostEntry(mode As String, pack As Decimal, entered As Decimal)
+        ApplyUnitChoices(_unit, mode = "pack")
+        _packSize.Value = If(mode = "pack", pack.ToString("0.###", CultureInfo.InvariantCulture), "")
         _cost.Value = entered.ToString("0.##", CultureInfo.InvariantCulture)
     End Sub
 
-    Private Shared Function DescribeCost(byPack As Boolean, pack As Integer, entered As Decimal, perPiece As Decimal) As String
+    Private Function DescribeCost(byPack As Boolean, pack As Decimal, entered As Decimal, perPiece As Decimal) As String
         If byPack Then
-            Return Currency.Format(entered) & " per pack of " & pack.ToString() & " (" & Currency.FormatCost(perPiece) & " per piece)"
+            Return Currency.Format(entered) & " per pack of " & Units.Format(pack, _unit) & " (" & Currency.FormatCost(perPiece) & " " & Units.Per(_unit) & ")"
         End If
-        Return Currency.FormatCost(perPiece) & " per piece"
+        Return Currency.FormatCost(perPiece) & " " & Units.Per(_unit)
     End Function
 
     Private Sub OnEntryPaint(sender As Object, e As PaintEventArgs)
@@ -516,7 +567,8 @@ Public Class DeliveryForm
     End Sub
 
     Private Sub OnTotalsResize(sender As Object, e As EventArgs)
-        _btnSend.Location = New Point(Math.Max(Theme.S(300), _totals.ClientSize.Width - Theme.S(24) - _btnSend.Width), Theme.S(50))
+        _btnSend.Left = Math.Max(Theme.S(300), _totals.ClientSize.Width - Theme.S(24) - _btnSend.Width)
+        FitSummary()
     End Sub
 
     Private Sub OnTotalsPaint(sender As Object, e As PaintEventArgs)
@@ -659,23 +711,48 @@ Public Class DeliveryForm
 
     Private Sub UpdateSummary()
         Dim lines As Integer = 0
-        Dim units As Integer = 0
+        Dim pcs As Decimal = 0D
+        Dim kgs As Decimal = 0D
         Dim cost As Decimal = 0D
         Dim sales As Decimal = 0D
         Dim profit As Decimal = 0D
         If _items IsNot Nothing Then
             For Each r As DataRow In _items.Rows
                 lines += 1
-                units += Convert.ToInt32(r("qty"))
+                Dim q As Decimal = Convert.ToDecimal(r("qty"))
+                If Units.IsKilo(r("unit")) Then kgs += q Else pcs += q
                 cost += Convert.ToDecimal(r("line_cost"))
-                sales += Convert.ToInt32(r("qty")) * Convert.ToDecimal(r("selling_price"))
+                sales += Units.LineTotal(q, Convert.ToDecimal(r("selling_price")))
                 profit += Convert.ToDecimal(r("expected_profit"))
             Next
         End If
         Dim margin As String = If(sales > 0D, (profit / sales * 100D).ToString("0.0", CultureInfo.InvariantCulture) & "% margin", "-")
-        _lblSummary.Text = lines.ToString() & If(lines = 1, " item", " items") & " (" & units.ToString() & " pcs)    |    Total cost " &
-                           Currency.Format(cost) & "    |    Expected sales " & Currency.Format(sales) &
-                           "    |    Expected profit " & Currency.Format(profit) & "  (" & margin & ")"
+        Dim amounts As String = Units.Format(pcs, Units.Piece)
+        If kgs > 0D Then amounts = If(pcs > 0D, amounts & ", ", "") & Units.Format(kgs, Units.Kilo)
+        _summaryA = lines.ToString() & If(lines = 1, " item", " items") & " (" & amounts & ")    |    Total cost " & Currency.Format(cost)
+        _summaryB = "Expected sales " & Currency.Format(sales) & "    |    Expected profit " & Currency.Format(profit) & "  (" & margin & ")"
+        FitSummary()
+    End Sub
+
+    Private _summaryA As String = ""
+    Private _summaryB As String = ""
+
+    ''' <summary>One line when it fits; otherwise two lines (Large text or a small window), with the buttons moved down.</summary>
+    Private Sub FitSummary()
+        Dim oneLine As String = _summaryA & "    |    " & _summaryB
+        Dim room As Integer = _totals.ClientSize.Width - _lblSummary.Left - Theme.S(16)
+        Dim fits As Boolean = room <= 0 OrElse TextRenderer.MeasureText(oneLine, _lblSummary.Font).Width <= room
+        Dim lineH As Integer = _lblSummary.Font.Height + Theme.S(4)
+        _lblSummary.Text = If(fits, oneLine, _summaryA & Environment.NewLine & _summaryB)
+        Dim w As Integer = Math.Max(Theme.S(200), room)
+        Dim need As Integer = TextRenderer.MeasureText(_lblSummary.Text, _lblSummary.Font, New Size(w, Integer.MaxValue),
+                                                       TextFormatFlags.WordBreak Or TextFormatFlags.NoPrefix).Height + Theme.S(4)
+        _lblSummary.Size = New Size(w, Math.Max(lineH, need))
+        Dim top As Integer = _lblSummary.Bottom + Theme.S(10)
+        _btnRemove.Top = top + (_btnSend.Height - _btnRemove.Height) \ 2
+        _btnSend.Top = top
+        Dim h As Integer = top + _btnSend.Height + Theme.S(12)
+        If _totals.Height <> h Then _totals.Height = h
     End Sub
 
     ' ------------------------------------------------------------------ painting
@@ -700,11 +777,19 @@ Public Class DeliveryForm
                         If(draft, Color.FromArgb(255, 243, 219), Color.FromArgb(226, 246, 234)),
                         If(draft, Color.FromArgb(160, 100, 10), Color.FromArgb(22, 130, 60)))
 
-        TextRenderer.DrawText(e.Graphics, row("batch_no").ToString(), NameFont, New Rectangle(c.X + 14, c.Y + 12, c.Width - pillW - 40, 20), Theme.TextDark, flags)
-        TextRenderer.DrawText(e.Graphics, row("company_name").ToString(), Theme.FontBase, New Rectangle(c.X + 14, c.Y + 34, c.Width - 28, 20), Theme.TextDark, flags)
-        Dim line3 As String = Convert.ToDateTime(row("delivery_date")).ToString("MMM d, yyyy") & "   |   " &
-                              row("item_count").ToString() & " items   |   " & Currency.Format(row("total_cost"))
-        TextRenderer.DrawText(e.Graphics, line3, Theme.FontSmall, New Rectangle(c.X + 14, c.Y + 56, c.Width - 28, 18), Theme.TextMuted, flags)
+        ' three lines stacked by their font heights, so they never overlap whatever the text size
+        Dim x As Integer = c.X + Theme.S(14)
+        Dim w As Integer = c.Width - Theme.S(28)
+        Dim y As Integer = c.Y + Theme.S(10)
+        Dim h1 As Integer = NameFont.Height
+        TextRenderer.DrawText(e.Graphics, row("batch_no").ToString(), NameFont, New Rectangle(x, y, w - pillW - Theme.S(12), h1), Theme.TextDark, flags)
+        y += h1
+        Dim h2 As Integer = Theme.FontBase.Height
+        TextRenderer.DrawText(e.Graphics, row("company_name").ToString(), Theme.FontBase, New Rectangle(x, y, w, h2), Theme.TextDark, flags)
+        y += h2
+        Dim line3 As String = Convert.ToDateTime(row("delivery_date")).ToString("MMM d, yyyy") & "  |  " &
+                              row("item_count").ToString() & " items  |  " & Currency.Format(row("total_cost"))
+        TextRenderer.DrawText(e.Graphics, line3, Theme.FontSmall, New Rectangle(x, y, w, Theme.FontSmall.Height), Theme.TextMuted, flags)
         e.Handled = True
     End Sub
 
@@ -724,9 +809,9 @@ Public Class DeliveryForm
         TextRenderer.DrawText(e.Graphics, row("name").ToString(), NameFont, New Rectangle(c.X + 10, c.Y + 10, c.Width - 14, 20), Theme.TextDark, flags)
         Dim sub2 As String = row("category").ToString() & "   |   " & row("barcode").ToString()
         If row("cost_mode").ToString() = "pack" Then
-            Dim pk As Integer = Convert.ToInt32(row("pack_size"))
-            Dim packs As Integer = Convert.ToInt32(row("qty")) \ Math.Max(1, pk)
-            sub2 = packs.ToString() & " pack(s) x " & pk.ToString() & " pcs @ " & Currency.Format(row("entered_cost")) & " per pack"
+            Dim pk As Decimal = Math.Max(0.001D, Convert.ToDecimal(row("pack_size")))
+            Dim packs As Decimal = Math.Round(Convert.ToDecimal(row("qty")) / pk, 0)
+            sub2 = Units.Number(packs) & " pack(s) x " & Units.Format(pk, row("unit")) & " @ " & Currency.Format(row("entered_cost")) & " per pack"
         End If
         TextRenderer.DrawText(e.Graphics, sub2, Theme.FontSmall,
                               New Rectangle(c.X + Theme.S(10), c.Y + Theme.S(31), c.Width - Theme.S(14), Theme.S(18)), Theme.TextMuted, flags)
@@ -735,11 +820,19 @@ Public Class DeliveryForm
 
     Private Sub OnItemCellFormatting(sender As Object, e As DataGridViewCellFormattingEventArgs)
         If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
+        Dim item As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
+        Dim unit As Object = If(item Is Nothing, Nothing, item("unit"))
         Select Case _grid.Columns(e.ColumnIndex).Name
-            Case "cost"
-                e.Value = Currency.FormatCost(e.Value)
+            Case "qty", "remaining"
+                e.Value = Units.Format(e.Value, unit)
                 e.FormattingApplied = True
-            Case "price", "line", "profit"
+            Case "cost"
+                e.Value = Currency.FormatCost(e.Value) & If(Units.IsKilo(unit), " /kg", "")
+                e.FormattingApplied = True
+            Case "price"
+                e.Value = Currency.Format(e.Value) & If(Units.IsKilo(unit), " /kg", "")
+                e.FormattingApplied = True
+            Case "line", "profit"
                 e.Value = Currency.Format(e.Value)
                 e.FormattingApplied = True
             Case "size"
@@ -819,19 +912,18 @@ Public Class DeliveryForm
         _cost.Value = ""
         _price.Value = ""
         _packSize.Value = ""
-        _costMode.Value = "Per piece"
         _lblPreview.Text = ""
         _btnAdd.Text = "Add to batch"
         _hasRef = False
         _refCost = 0D
         _refInfo = ""
         _refMode = "piece"
-        _refPack = 1
+        _refPack = 1D
         _refEntered = 0D
         _costUnlocked = False
         _cost.IsReadOnly = False
         _packSize.IsReadOnly = False
-        UpdateModeUi()
+        ApplyUnitChoices(Units.Piece, False)
         _lblLock.Visible = False
         _linkUnlock.Visible = False
         SetEntryEnabled(False)
@@ -905,15 +997,16 @@ Public Class DeliveryForm
 
         Dim curCost As Decimal = Convert.ToDecimal(brief("cost_price"))
         Dim curPrice As Decimal = Convert.ToDecimal(brief("selling_price"))
+        Dim unit As String = Units.Normalize(brief("unit"))
         _lblItemSub.Text = brief("category").ToString() & "   |   Barcode " & brief("barcode").ToString() &
-                           "   |   In stock " & Convert.ToInt32(brief("qty_on_hand")).ToString() &
-                           "   |   Current cost " & Currency.FormatCost(curCost) & " per piece" & "   |   Current price " & Currency.Format(curPrice)
+                           "   |   " & Units.Title(unit) & "   |   In stock " & Units.Format(brief("qty_on_hand"), unit) &
+                           "   |   Current cost " & Currency.FormatCost(curCost) & " " & Units.Per(unit) & "   |   Current price " & Currency.Format(curPrice)
 
         SetEntryEnabled(True)
         _btnAdd.Text = "Add to batch"
         _qty.Value = ""
         _packSize.Value = ""
-        _costMode.Value = "Per piece"
+        ApplyUnitChoices(unit, False)
         _costUnlocked = False
         _hasRef = False
         _refInfo = ""
@@ -932,7 +1025,7 @@ Public Class DeliveryForm
             _hasRef = True
             _refCost = Convert.ToDecimal(last("cost_price"))
             _refMode = last("cost_mode").ToString()
-            _refPack = Convert.ToInt32(last("pack_size"))
+            _refPack = Convert.ToDecimal(last("pack_size"))
             _refEntered = Convert.ToDecimal(last("entered_cost"))
             _refInfo = "last delivery " & last("batch_no").ToString() & ", " & Convert.ToDateTime(last("delivery_date")).ToString("MMM d, yyyy")
             ShowCostEntry(_refMode, _refPack, _refEntered)
@@ -948,10 +1041,10 @@ Public Class DeliveryForm
             For Each r As DataRow In _items.Rows
                 If Convert.ToInt32(r("product_id")) = productId Then
                     Dim mode As String = r("cost_mode").ToString()
-                    Dim pk As Integer = Math.Max(1, Convert.ToInt32(r("pack_size")))
-                    Dim pieces As Integer = Convert.ToInt32(r("qty"))
+                    Dim pk As Decimal = Math.Max(0.001D, Convert.ToDecimal(r("pack_size")))
+                    Dim total As Decimal = Convert.ToDecimal(r("qty"))
                     ShowCostEntry(mode, pk, Convert.ToDecimal(r("entered_cost")))
-                    _qty.Value = If(mode = "pack", (pieces \ pk).ToString(), pieces.ToString())
+                    _qty.Value = If(mode = "pack", Math.Round(total / pk, 0), total).ToString("0.###", CultureInfo.InvariantCulture)
                     _price.Value = Convert.ToDecimal(r("selling_price")).ToString("0.##", CultureInfo.InvariantCulture)
                     _btnAdd.Text = "Update item"
                     If _hasRef AndAlso Math.Abs(Convert.ToDecimal(r("cost_price")) - _refCost) > 0.00005D Then _costUnlocked = True
@@ -981,7 +1074,8 @@ Public Class DeliveryForm
             _lblLock.Visible = True
             _linkUnlock.Visible = False
         Else
-            _lblLock.Text = "First delivery of this item from " & _company & ": enter its cost price (per piece, or per pack / box)."
+            _lblLock.Text = "First delivery of this item from " & _company & ": enter its cost price (" &
+                            If(IsKiloItem(), "per kilo, or per pack / sack", "per piece, or per pack / box") & ")."
             _lblLock.Visible = True
             _linkUnlock.Visible = False
         End If
@@ -1015,27 +1109,30 @@ Public Class DeliveryForm
             Return
         End If
         Dim pack As Boolean = IsPackMode()
-        Dim q As Integer
+        Dim kilo As Boolean = IsKiloItem()
+        Dim q As Decimal
         Dim c As Decimal
         Dim p As Decimal
-        Dim pk As Integer = 1
+        Dim pk As Decimal = 1D
         If pack Then
-            If Not Integer.TryParse(_packSize.Value.Trim(), pk) OrElse pk < 2 Then
+            If Not TryDec(_packSize.Value, pk) OrElse Units.Problem(pk, _unit).Length > 0 OrElse (Not kilo AndAlso pk < 2D) Then
                 _lblPreview.ForeColor = Theme.TextMuted
-                _lblPreview.Text = "Enter how many pieces are in 1 pack."
+                _lblPreview.Text = If(kilo, "Enter how many kilos are in 1 pack.", "Enter how many pieces are in 1 pack.")
                 Return
             End If
         End If
 
-        If Integer.TryParse(_qty.Value.Trim(), q) AndAlso q > 0 AndAlso TryDec(_cost.Value, c) AndAlso c > 0D AndAlso TryDec(_price.Value, p) AndAlso p > 0D Then
-            Dim pieces As Integer = q * pk
+        Dim qtyOk As Boolean = TryDec(_qty.Value, q) AndAlso q > 0D AndAlso
+                               Units.Problem(q, If(pack, Units.Piece, _unit)).Length = 0
+        If qtyOk AndAlso TryDec(_cost.Value, c) AndAlso c > 0D AndAlso TryDec(_price.Value, p) AndAlso p > 0D Then
+            Dim total As Decimal = Units.Round(q * pk, _unit)
             Dim unit As Decimal = If(pack, Math.Round(c / pk, 4, MidpointRounding.AwayFromZero), c)
-            Dim lineCost As Decimal = Math.Round(If(pack, q * c, pieces * c), 2, MidpointRounding.AwayFromZero)
-            Dim profit As Decimal = pieces * p - lineCost
+            Dim lineCost As Decimal = Math.Round(If(pack, q * c, total * c), 2, MidpointRounding.AwayFromZero)
+            Dim profit As Decimal = Units.LineTotal(total, p) - lineCost
             Dim margin As Decimal = (p - unit) / p * 100D
             Dim line1 As String = If(pack,
-                pieces.ToString("N0", CultureInfo.InvariantCulture) & " pieces, each costs " & Currency.FormatCost(unit) & "   |   Cost " & Currency.Format(lineCost),
-                "Line cost " & Currency.Format(lineCost))
+                Units.Format(total, _unit) & ", each " & If(kilo, "kg", "piece") & " costs " & Currency.FormatCost(unit) & "   |   Cost " & Currency.Format(lineCost),
+                If(kilo, Units.Format(total, _unit) & "   |   ", "") & "Line cost " & Currency.Format(lineCost))
             _lblPreview.Text = line1 & Environment.NewLine &
                                "Profit " & Currency.Format(profit) & "  (" & margin.ToString("0.0", CultureInfo.InvariantCulture) & "% margin)"
             _lblPreview.ForeColor = If(profit >= 0D, Color.FromArgb(22, 130, 60), Theme.AlertRed)
@@ -1059,17 +1156,29 @@ Public Class DeliveryForm
             Return
         End If
 
-        Dim q As Integer = Integer.Parse(_qty.Value.Trim(), CultureInfo.InvariantCulture)
-        Dim pk As Integer = 1
-        If pack Then pk = Integer.Parse(_packSize.Value.Trim(), CultureInfo.InvariantCulture)
+        Dim q As Decimal
+        Dim pk As Decimal = 1D
+        TryDec(_qty.Value, q)
+        If pack Then TryDec(_packSize.Value, pk)
+        Dim qtyProblem As String = Units.Problem(q, If(pack, Units.Piece, _unit))
+        If pack AndAlso qtyProblem.Length = 0 Then
+            qtyProblem = Units.Problem(pk, _unit)
+            If qtyProblem.Length = 0 AndAlso Not IsKiloItem() AndAlso pk < 2D Then qtyProblem = "A pack holds at least 2 pieces."
+        End If
+        If qtyProblem.Length > 0 Then
+            _lblPreview.Text = qtyProblem
+            _lblPreview.ForeColor = Theme.AlertRed
+            Return
+        End If
         Dim c As Decimal
         Dim p As Decimal
         TryDec(_cost.Value, c)
         TryDec(_price.Value, p)
         Dim unit As Decimal = If(pack, Math.Round(c / pk, 4, MidpointRounding.AwayFromZero), c)
+        Dim per As String = Units.Per(_unit)
 
         If p <= unit Then
-            If Not Confirm(Me, "Delivery", "The selling price per piece (" & Currency.Format(p) & ") is not higher than the cost per piece (" & Currency.FormatCost(unit) & ")." &
+            If Not Confirm(Me, "Delivery", "The selling price " & per & " (" & Currency.Format(p) & ") is not higher than the cost " & per & " (" & Currency.FormatCost(unit) & ")." &
                            Environment.NewLine & "Add it anyway?", MessageBoxIcon.Warning) Then Return
         End If
 
@@ -1096,7 +1205,8 @@ Public Class DeliveryForm
                     Notify(Me, "Delivery", _company & "'s cost price for this item is locked." & Environment.NewLine &
                            "If the supplier really changed its price, click 'Supplier's price changed' first.", MessageBoxIcon.Warning)
                 Case BatchResult.Invalid
-                    Notify(Me, "Delivery", "Check the quantity, the pieces in a pack and the prices: they must be more than zero.", MessageBoxIcon.Warning)
+                    Notify(Me, "Delivery", "Check the quantity, the " & If(IsKiloItem(), "kilos", "pieces") & " in a pack and the prices: they must be more than zero" &
+                           If(IsKiloItem(), ", with at most 3 decimals for kilos.", "."), MessageBoxIcon.Warning)
                 Case Else
                     Notify(Me, "Delivery", "Could not save the item. Try again.", MessageBoxIcon.Warning)
             End Select

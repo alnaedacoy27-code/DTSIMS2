@@ -13,8 +13,16 @@ Public Class CartItem
     Public Property Barcode As String = ""
     Public Property UnitPrice As Decimal
     Public Property CostPrice As Decimal
-    Public Property Qty As Integer
-    Public Property Stock As Integer
+    ''' <summary>Pieces, or kilos (3 decimals) when Unit is Units.Kilo.</summary>
+    Public Property Qty As Decimal
+    Public Property Stock As Decimal
+    Public Property Unit As String = Units.Piece
+
+    Public ReadOnly Property IsKilo As Boolean
+        Get
+            Return Units.IsKilo(Unit)
+        End Get
+    End Property
 
     Public ReadOnly Property Label As String
         Get
@@ -22,9 +30,10 @@ Public Class CartItem
         End Get
     End Property
 
+    ''' <summary>Rounded to the centavo, exactly like the saved sale (0.5 kg x 120.00 = 60.00).</summary>
     Public ReadOnly Property LineTotal As Decimal
         Get
-            Return Qty * UnitPrice
+            Return Units.LineTotal(Qty, UnitPrice)
         End Get
     End Property
 End Class
@@ -76,6 +85,8 @@ Public Class AmountBuffer
 
     Public Property AllowDecimal As Boolean = True
     Public Property MaxIntegerDigits As Integer = 9
+    ''' <summary>Digits after the dot: 2 for money, 3 for kilos.</summary>
+    Public Property MaxDecimals As Integer = 2
 
     Public ReadOnly Property Text As String
         Get
@@ -92,7 +103,8 @@ Public Class AmountBuffer
     End Property
 
     Public Sub SetValue(v As Decimal)
-        _text = If(v = 0D, "", v.ToString("0.##", Globalization.CultureInfo.InvariantCulture))
+        Dim fmt As String = If(MaxDecimals > 0, "0." & New String("#"c, MaxDecimals), "0")
+        _text = If(v = 0D, "", v.ToString(fmt, Globalization.CultureInfo.InvariantCulture))
     End Sub
 
     Public Sub Press(key As String)
@@ -114,7 +126,7 @@ Public Class AmountBuffer
     Private Sub AddDigit(d As String)
         Dim dot As Integer = _text.IndexOf("."c)
         If dot >= 0 Then
-            If _text.Length - dot - 1 >= 2 Then Return
+            If _text.Length - dot - 1 >= MaxDecimals Then Return
         Else
             If _text = "0" Then
                 _text = d
@@ -192,7 +204,8 @@ Public Class ProductTile
     Public Property SizeText As String = ""
     Public Property Category As String = ""
     Public Property Price As Decimal
-    Public Property Stock As Integer
+    Public Property Stock As Decimal
+    Public Property Unit As String = Units.Piece
 
     Public Sub New()
         SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or
@@ -228,12 +241,18 @@ Public Class ProductTile
             End Using
         End Using
 
+        ' every position is scaled, so the larger text sizes do not run into each other
         Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
-        TextRenderer.DrawText(g, Title, NameFont, New Rectangle(14, 10, Width - 28, 48), Theme.TextDark, flags Or TextFormatFlags.WordBreak)
-        TextRenderer.DrawText(g, If(SizeText.Length > 0, SizeText, Category), Theme.FontSmall, New Rectangle(14, 60, Width - 28, 20), Theme.TextMuted, flags)
-        TextRenderer.DrawText(g, Currency.Format(Price), PriceFont, New Rectangle(14, 98, Width - 28, 30), Theme.Maroon, flags)
-        TextRenderer.DrawText(g, Stock.ToString() & " left", Theme.FontSmall, New Rectangle(14, 104, Width - 28, 20),
-                              If(Stock <= 5, Theme.AlertRed, Theme.TextMuted),
+        Dim pad As Integer = Theme.S(14)
+        Dim inner As Integer = Width - pad * 2
+        TextRenderer.DrawText(g, Title, NameFont, New Rectangle(pad, Theme.S(10), inner, Theme.S(48)), Theme.TextDark, flags Or TextFormatFlags.WordBreak)
+        TextRenderer.DrawText(g, If(SizeText.Length > 0, SizeText, Category), Theme.FontSmall, New Rectangle(pad, Theme.S(60), inner, Theme.S(20)), Theme.TextMuted, flags)
+        Dim stockText As String = Units.Format(Stock, Unit) & " left"
+        Dim stockW As Integer = TextRenderer.MeasureText(stockText, Theme.FontSmall).Width + Theme.S(4)
+        Dim priceText As String = Currency.Format(Price) & If(Units.IsKilo(Unit), " /kg", "")
+        TextRenderer.DrawText(g, priceText, PriceFont, New Rectangle(pad, Theme.S(96), Math.Max(Theme.S(40), inner - stockW), Theme.S(30)), Theme.Maroon, flags)
+        TextRenderer.DrawText(g, stockText, Theme.FontSmall, New Rectangle(Width - pad - stockW, Theme.S(104), stockW, Theme.S(20)),
+                              If(Stock <= 5D, Theme.AlertRed, Theme.TextMuted),
                               TextFormatFlags.Right Or TextFormatFlags.NoPadding)
     End Sub
 
@@ -267,9 +286,9 @@ Public Class CartLine
         SetupSmall(_plus, "+")
         SetupSmall(_remove, "X")
         _remove.MakeDanger()
-        _qty.Text = item.Qty.ToString()
+        _qty.Text = If(item.IsKilo, Units.Format(item.Qty, item.Unit), Units.Number(item.Qty))
         _qty.Height = Theme.S(42)
-        _qty.Width = Theme.S(78)
+        _qty.Width = Theme.S(If(item.IsKilo, 104, 78))
         _qty.Font = Theme.MakeFont("Segoe UI Semibold", 13.0F)
         _qty.MakeSecondary()
 
@@ -296,8 +315,8 @@ Public Class CartLine
         Dim y As Integer = Theme.S(46)
         _minus.Location = New Point(Theme.S(14), y)
         _qty.Location = New Point(Theme.S(14) + Theme.S(48) + Theme.S(6), y)
-        _plus.Location = New Point(Theme.S(14) + Theme.S(48) + Theme.S(6) + Theme.S(78) + Theme.S(6), y)
-        _remove.Location = New Point(Math.Max(Theme.S(220), Width - Theme.S(14) - _remove.Width), y)
+        _plus.Location = New Point(_qty.Right + Theme.S(6), y)
+        _remove.Location = New Point(Math.Max(_plus.Right + Theme.S(12), Width - Theme.S(14) - _remove.Width), y)
     End Sub
 
     Protected Overrides Sub OnResize(eventargs As EventArgs)
@@ -313,9 +332,12 @@ Public Class CartLine
 
         Dim totalText As String = Currency.Format(_item.LineTotal)
         Dim totalW As Integer = TextRenderer.MeasureText(totalText, TotalFont).Width
-        TextRenderer.DrawText(g, _item.Label, NameFont, New Rectangle(14, 8, Width - totalW - 40, 22), Theme.TextDark, flags Or TextFormatFlags.Left)
-        TextRenderer.DrawText(g, totalText, TotalFont, New Rectangle(Width - totalW - 16, 8, totalW + 4, 22), Theme.Maroon, flags Or TextFormatFlags.Right)
-        TextRenderer.DrawText(g, Currency.Format(_item.UnitPrice) & " each   |   " & _item.Stock.ToString() & " in stock", Theme.FontSmall,
+        TextRenderer.DrawText(g, _item.Label, NameFont, New Rectangle(Theme.S(14), Theme.S(8), Width - totalW - Theme.S(40), Theme.S(22)), Theme.TextDark, flags Or TextFormatFlags.Left)
+        TextRenderer.DrawText(g, totalText, TotalFont, New Rectangle(Width - totalW - Theme.S(16), Theme.S(8), totalW + Theme.S(4), Theme.S(22)), Theme.Maroon, flags Or TextFormatFlags.Right)
+        Dim priceText As String = If(_item.IsKilo,
+            Units.Format(_item.Qty, _item.Unit) & " x " & Currency.Format(_item.UnitPrice) & " per kg",
+            Currency.Format(_item.UnitPrice) & " each")
+        TextRenderer.DrawText(g, priceText & "   |   " & Units.Format(_item.Stock, _item.Unit) & " in stock", Theme.FontSmall,
                               New Rectangle(Theme.S(14), Theme.S(30), Width - Theme.S(28), Theme.S(16)), Theme.TextMuted, flags Or TextFormatFlags.Left)
         Using pen As New Pen(Color.FromArgb(238, 238, 238))
             g.DrawLine(pen, Theme.S(12), Height - 1, Width - Theme.S(12), Height - 1)

@@ -16,7 +16,9 @@ Public Class ProductEditForm
     Private ReadOnly _name As New InputField("Product name", InputKind.Title, 480, True)
     Private ReadOnly _category As New ChoiceField("Category", 233)
     Private ReadOnly _size As New InputField("Size / measurement", InputKind.Measurement, 233, True)
-    Private ReadOnly _barcode As New InputField("Barcode", InputKind.Barcode, 480, False)
+    Private ReadOnly _barcode As New InputField("Barcode", InputKind.Barcode, 233, False)
+    Private ReadOnly _unit As New ChoiceField("Sold by", 233)
+    Private _unitLocked As Boolean
     Private ReadOnly _hint As New Label()
     Private ReadOnly _save As New MaroonButton()
     Private ReadOnly _cancel As New MaroonButton()
@@ -58,6 +60,14 @@ Public Class ProductEditForm
         _size.Value = row("measurement").ToString()
         _barcode.Value = row("barcode").ToString()
         _barcode.Required = True
+        _unit.Value = Units.Title(row("unit"))
+        Try
+            _unitLocked = ProductRepository.UnitLocked(productId, If(Units.IsKilo(row("unit")), Units.Piece, Units.Kilo))
+        Catch
+            _unitLocked = True
+        End Try
+        _unit.Enabled = Not _unitLocked
+        If _unitLocked Then _hint.Text = "Sold " & Units.Per(row("unit")) & ": this cannot change once the item has stock, deliveries or sales. " & _hint.Text
     End Sub
 
     Private Sub Build()
@@ -65,6 +75,9 @@ Public Class ProductEditForm
         _category.Location = New Point(Theme.S(40), Theme.S(184))
         _size.Location = New Point(Theme.S(287), Theme.S(184))
         _barcode.Location = New Point(Theme.S(40), Theme.S(258))
+        _unit.Location = New Point(Theme.S(287), Theme.S(258))
+        _unit.SetChoices(New String() {Units.Title(Units.Piece), Units.Title(Units.Kilo)})
+        _unit.Value = Units.Title(Units.Piece)
         _barcode.SwallowEnter = True      ' a scanner presses Enter after the code: do not submit the form
         AddHandler _barcode.EnterPressed, AddressOf OnBarcodeEnter
 
@@ -75,7 +88,7 @@ Public Class ProductEditForm
         _hint.ForeColor = Theme.TextMuted
         _hint.Text = If(_isEdit,
             "Changing the barcode means new labels must be printed.",
-            "Leave the barcode empty and the system makes one for you. For packaged goods, scan the manufacturer's barcode here instead.")
+            "Leave the barcode empty and the system makes one for you. Per kilo: priced, stocked and sold by weight (e.g. nails, 0.5 kg).")
 
         Message.Location = New Point(Theme.S(40), Theme.S(376))
         Message.Size = New Size(Theme.S(480), Theme.S(34))
@@ -95,6 +108,7 @@ Public Class ProductEditForm
         Controls.Add(_category)
         Controls.Add(_size)
         Controls.Add(_barcode)
+        Controls.Add(_unit)
         Controls.Add(_hint)
         Controls.Add(_cancel)
         Controls.Add(_save)
@@ -132,6 +146,10 @@ Public Class ProductEditForm
         End If
     End Sub
 
+    Private Function UnitChosen() As String
+        Return If(_unit.Value = Units.Title(Units.Kilo), Units.Kilo, Units.Piece)
+    End Function
+
     Private Sub OnBarcodeEnter()
         SelectNextControl(_barcode, True, True, True, True)
     End Sub
@@ -161,9 +179,9 @@ Public Class ProductEditForm
         Try
             Dim result As SaveResult
             If _isEdit Then
-                result = ProductRepository.UpdateProduct(_productId, categoryId, _name.Value, _size.Value, _barcode.Value)
+                result = ProductRepository.UpdateProduct(_productId, categoryId, _name.Value, _size.Value, _barcode.Value, UnitChosen())
             Else
-                result = ProductRepository.CreateProduct(categoryId, _name.Value, _size.Value, _barcode.Value)
+                result = ProductRepository.CreateProduct(categoryId, _name.Value, _size.Value, _barcode.Value, UnitChosen())
             End If
 
             Select Case result
@@ -179,6 +197,8 @@ Public Class ProductEditForm
                     _barcode.FocusInput()
                 Case SaveResult.NotFound
                     ShowMessage("This product no longer exists.", True)
+                Case SaveResult.UnitLocked
+                    ShowMessage("Per piece / per kilo cannot change: this item already has stock, deliveries or sales.", True)
                 Case SaveResult.Invalid
                     ShowMessage("Enter the product name and its size / measurement.", True)
                 Case Else

@@ -114,6 +114,7 @@ Public Class SuppliersForm
 
         _header.Controls.Add(_title)
         _header.Controls.Add(_subtitle)
+        HeaderLayout.FitSubtitle(_header, _subtitle)
         _header.Controls.Add(_search)
         _header.Controls.Add(_add)
         AddHandler _header.Resize, AddressOf OnHeaderResize

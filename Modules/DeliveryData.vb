@@ -35,7 +35,7 @@ Public Module ProductLookup
     ''' <summary>name, measurement, category, barcode, qty_on_hand, cost_price, selling_price (or Nothing).</summary>
     Public Function GetBrief(productId As Integer) As DataRow
         Dim dt As DataTable = Db.Table(
-            "SELECT p.id, p.name, p.measurement, p.barcode, c.name AS category, p.qty_on_hand, p.cost_price, p.selling_price " &
+            "SELECT p.id, p.name, p.measurement, p.unit, p.barcode, c.name AS category, p.qty_on_hand, p.cost_price, p.selling_price " &
             "FROM products p INNER JOIN categories c ON c.id = p.category_id WHERE p.id = @id", Db.Params("@id", productId))
         If dt.Rows.Count = 0 Then Return Nothing
         Return dt.Rows(0)
@@ -121,7 +121,7 @@ Public Module DeliveryRepository
 
     Public Function GetItems(batchId As Integer) As DataTable
         Return Db.Table(
-            "SELECT i.id, i.product_id, p.name, p.measurement, p.barcode, c.name AS category, i.qty, i.qty_remaining, " &
+            "SELECT i.id, i.product_id, p.name, p.measurement, p.unit, p.barcode, c.name AS category, i.qty, i.qty_remaining, " &
             "i.cost_price, i.cost_mode, i.pack_size, i.entered_cost, i.selling_price, i.line_cost, i.expected_profit " &
             "FROM delivery_items i INNER JOIN products p ON p.id = i.product_id " &
             "INNER JOIN categories c ON c.id = p.category_id WHERE i.delivery_id = @b ORDER BY i.id", Db.Params("@b", batchId))
@@ -205,23 +205,35 @@ Public Module DeliveryRepository
 
     ' ------------------------------------------------------------------ lines
     ''' <summary>Adds the item to the batch, or updates its line when it is already there.</summary>
-    Public Function SaveItem(batchId As Integer, productId As Integer, quantity As Integer, costMode As String,
-                             packSize As Integer, enteredCost As Decimal, price As Decimal,
+    Public Function SaveItem(batchId As Integer, productId As Integer, quantity As Decimal, costMode As String,
+                             packSize As Decimal, enteredCost As Decimal, price As Decimal,
                              costChangeConfirmed As Boolean) As BatchResult
-        ' costMode "piece": quantity is pieces and enteredCost is the cost of ONE piece.
-        ' costMode "pack":  quantity is packs, packSize is the pieces in one pack and enteredCost is the cost of ONE pack.
-        ' The stock always counts pieces; the cost kept per piece can have up to 4 decimals.
+        ' costMode "piece": quantity is pieces (or kilos, for an item sold per kilo) and enteredCost is the cost of ONE piece / kilo.
+        ' costMode "pack":  quantity is whole packs, packSize is the pieces (or kilos) in one pack and enteredCost is the cost of ONE pack.
+        ' The stock counts pieces or kilos (3 decimals); the cost kept per piece / kilo can have up to 4 decimals.
         Dim byPack As Boolean = (costMode = "pack")
-        If Not byPack Then packSize = 1
-        If quantity <= 0 OrElse enteredCost <= 0D OrElse price <= 0D OrElse (byPack AndAlso packSize < 2) Then Return BatchResult.Invalid
-        If CLng(quantity) * CLng(packSize) > 2000000000L Then Return BatchResult.Invalid
+        If Not byPack Then packSize = 1D
+        Dim unitObj As Object = Db.Scalar("SELECT unit FROM products WHERE id = @p", Db.Params("@p", productId))
+        If unitObj Is Nothing OrElse unitObj Is DBNull.Value Then Return BatchResult.Invalid
+        Dim unit As String = Units.Normalize(unitObj)
+        Dim kilo As Boolean = Units.IsKilo(unit)
+        If enteredCost <= 0D OrElse price <= 0D Then Return BatchResult.Invalid
+        If byPack Then
+            ' whole packs; a pack holds at least 2 pieces, or any weight for kilos (a 25 kg sack, a 0.5 kg bag)
+            If quantity <= 0D OrElse quantity <> Math.Truncate(quantity) Then Return BatchResult.Invalid
+            If Units.Problem(packSize, unit).Length > 0 OrElse (Not kilo AndAlso packSize < 2D) Then Return BatchResult.Invalid
+        ElseIf Units.Problem(quantity, unit).Length > 0 Then
+            Return BatchResult.Invalid
+        End If
 
-        Dim pieces As Integer = quantity * packSize
+        Dim total As Decimal = quantity * packSize
+        If total <> Units.Round(total, unit) OrElse Units.Problem(total, unit).Length > 0 Then Return BatchResult.Invalid
         Dim unitCost As Decimal = If(byPack, Math.Round(enteredCost / packSize, 4, MidpointRounding.AwayFromZero), enteredCost)
         If unitCost < 0.0001D Then Return BatchResult.Invalid
-        Dim lineCost As Decimal = Math.Round(If(byPack, quantity * enteredCost, pieces * enteredCost), 2, MidpointRounding.AwayFromZero)
-        Dim profit As Decimal = pieces * price - lineCost
+        Dim lineCost As Decimal = Math.Round(If(byPack, quantity * enteredCost, total * enteredCost), 2, MidpointRounding.AwayFromZero)
+        Dim profit As Decimal = Units.LineTotal(total, price) - lineCost
         Dim modeText As String = If(byPack, "pack", "piece")
+        Dim pieces As Decimal = total
 
         Using conn As MySqlConnection = Db.OpenConnection()
             Using tx As MySqlTransaction = conn.BeginTransaction()
@@ -312,13 +324,13 @@ Public Module DeliveryRepository
 
                     For Each r As DataRow In items.Rows
                         Dim productId As Integer = Convert.ToInt32(r("product_id"))
-                        Dim qty As Integer = Convert.ToInt32(r("qty"))
+                        Dim qty As Decimal = Convert.ToDecimal(r("qty"))
 
                         Run(conn, tx,
                             "UPDATE products SET qty_on_hand = qty_on_hand + @q, cost_price = @c, selling_price = @s WHERE id = @p",
                             "@q", qty, "@c", Convert.ToDecimal(r("cost_price")), "@s", Convert.ToDecimal(r("selling_price")), "@p", productId)
 
-                        Dim balance As Integer = Convert.ToInt32(Scalar(conn, tx, "SELECT qty_on_hand FROM products WHERE id = @p", "@p", productId))
+                        Dim balance As Decimal = Convert.ToDecimal(Scalar(conn, tx, "SELECT qty_on_hand FROM products WHERE id = @p", "@p", productId))
 
                         Run(conn, tx,
                             "INSERT INTO inventory_movements (product_id, movement_type, qty_change, balance_after, reference_type, reference_id, user_id) " &

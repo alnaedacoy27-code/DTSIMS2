@@ -250,14 +250,13 @@ Public MustInherit Class ReportFormBase
     End Sub
 
     Private Sub OnStatsResize(sender As Object, e As EventArgs)
-        Dim visibleCount As Integer = 0
-        For Each c As StatCard In _cards
-            If c.Visible Then visibleCount += 1
-        Next
+        ' counted from the report, not from Visible (which is False for every child until the screen is shown)
+        Dim visibleCount As Integer = If(_doc Is Nothing, 0, Math.Min(_doc.Kpis.Count, _cards.Count))
         If visibleCount = 0 Then Return
         Dim avail As Integer = _stats.ClientSize.Width - Theme.S(32) - Theme.S(32)
         Dim w As Integer = (avail - Theme.S(14) * (visibleCount - 1)) \ visibleCount
-        w = Math.Max(Theme.S(150), Math.Min(Theme.S(260), w))
+        ' all cards stay on screen: with Large text they get narrower and the numbers shrink to fit
+        w = Math.Max(Theme.S(100), Math.Min(Theme.S(260), w))
         For Each c As StatCard In _cards
             c.Width = w
         Next

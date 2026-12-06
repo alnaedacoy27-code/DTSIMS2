@@ -1,6 +1,7 @@
 Option Strict On
 Option Explicit On
 
+Imports System.Collections.Generic
 Imports System.Data
 Imports System.Drawing
 Imports System.Drawing.Drawing2D
@@ -16,6 +17,8 @@ Public Class ChoiceField
     Private _focused As Boolean
 
     Public Sub New(caption As String, Optional fieldWidth As Integer = 228)
+        ' widths are given at the Default text size and grow with Settings > Text Size, like everything else
+        fieldWidth = Theme.S(fieldWidth)
         Size = New Size(fieldWidth, Theme.S(70))
         BackColor = Color.White
 
@@ -72,6 +75,26 @@ Public Class ChoiceField
         End Set
     End Property
 
+    ''' <summary>Position of the chosen item (-1 = none).</summary>
+    Public Property SelectedIndex As Integer
+        Get
+            Return _combo.SelectedIndex
+        End Get
+        Set(v As Integer)
+            If v >= -1 AndAlso v < _combo.Items.Count Then _combo.SelectedIndex = v
+        End Set
+    End Property
+
+    ''' <summary>A screen may narrow the field to fit: the box follows.</summary>
+    Protected Overrides Sub OnResize(e As EventArgs)
+        MyBase.OnResize(e)
+        If _box.Width <> Width Then
+            _box.Width = Width
+            _combo.Width = Math.Max(Theme.S(20), Width - Theme.S(16))
+            _box.Invalidate()
+        End If
+    End Sub
+
     Private Sub OnComboEnter(sender As Object, e As EventArgs)
         _focused = True
         _box.Invalidate()
@@ -100,6 +123,17 @@ Public Class ModalDialog
     Inherits Form
 
     Protected ReadOnly Message As New Label()
+    Private ReadOnly _subtitle As New Label()
+
+    ''' <summary>The grey line under the title (for dialogs that only know it after loading).</summary>
+    Protected Property Subtitle As String
+        Get
+            Return _subtitle.Text
+        End Get
+        Set(v As String)
+            _subtitle.Text = v
+        End Set
+    End Property
 
     ' Visual Studio's designer builds the base class with no arguments; without this constructor it shows
     ' "Constructor on type 'DTSIMS2.ModalDialog' not found". The real dialogs use the one below.
@@ -107,7 +141,10 @@ Public Class ModalDialog
         Me.New("", "", 520, 400)
     End Sub
 
+    ''' <summary>clientWidth / clientHeight are at the Default text size; they grow with Settings > Text Size.</summary>
     Public Sub New(title As String, subtitle As String, clientWidth As Integer, clientHeight As Integer)
+        clientWidth = Theme.S(clientWidth)
+        clientHeight = Theme.S(clientHeight)
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
 
@@ -129,7 +166,7 @@ Public Class ModalDialog
         t.Location = New Point(Theme.S(37), Theme.S(22))
         Controls.Add(t)
 
-        Dim s As New Label()
+        Dim s As Label = _subtitle
         s.AutoSize = False
         s.Size = New Size(clientWidth - Theme.S(80), Theme.S(24))
         s.Font = Theme.FontBase
@@ -147,6 +184,41 @@ Public Class ModalDialog
     Protected Sub ShowMessage(text As String, isError As Boolean)
         Message.ForeColor = If(isError, Theme.AlertRed, Color.FromArgb(22, 130, 60))
         Message.Text = text
+    End Sub
+
+    Protected Overrides Sub OnLoad(e As EventArgs)
+        FitSubtitle()
+        MyBase.OnLoad(e)
+    End Sub
+
+    ''' <summary>
+    ''' A subtitle too long for one line (Large text) wraps onto a second or third line; everything under it moves
+    ''' down and the dialog grows by the same amount, so nothing is cut off or covered.
+    ''' </summary>
+    Private Sub FitSubtitle()
+        Dim s As Label = _subtitle
+        If String.IsNullOrEmpty(s.Text) OrElse s.Width <= 0 Then Return
+        Dim need As Integer = TextRenderer.MeasureText(s.Text, s.Font, New Size(s.Width, Integer.MaxValue),
+                                                       TextFormatFlags.WordBreak Or TextFormatFlags.NoPrefix).Height + Theme.S(4)
+        need = Math.Min(need, s.Height * 3)
+        Dim extra As Integer = need - s.Height
+        If extra <= 0 Then Return
+
+        Dim limit As Integer = s.Bottom - Theme.S(4)
+        Dim anchors As New Dictionary(Of Control, AnchorStyles)()
+        SuspendLayout()
+        For Each c As Control In Controls
+            If c Is s OrElse c.Top < limit Then Continue For
+            anchors(c) = c.Anchor
+            c.Anchor = AnchorStyles.Top Or AnchorStyles.Left
+            c.Top += extra
+        Next
+        s.Height = need
+        ClientSize = New Size(ClientSize.Width, ClientSize.Height + extra)
+        For Each kv As KeyValuePair(Of Control, AnchorStyles) In anchors
+            kv.Key.Anchor = kv.Value
+        Next
+        ResumeLayout()
     End Sub
 
     Protected Overrides Sub OnHandleCreated(e As EventArgs)
@@ -214,8 +286,12 @@ Public Class UserEditForm
         _avatar.Size = New Size(Theme.S(120), Theme.S(120))
         _avatar.Location = New Point(Theme.S(70), Theme.S(126))
 
-        AddLink(_choose, "Choose photo", 62, 260)
-        AddLink(_remove, "Remove", 158, 260)
+        AddLink(_choose, "Choose photo", Theme.S(52), Theme.S(260))
+        AddLink(_remove, "Remove", 0, Theme.S(260))
+        ' side by side under the picture, whatever the text size
+        Dim both As Integer = _choose.PreferredWidth + Theme.S(12) + _remove.PreferredWidth
+        _choose.Left = Math.Max(Theme.S(8), Theme.S(130) - both \ 2)
+        _remove.Left = _choose.Left + _choose.PreferredWidth + Theme.S(12)
         AddHandler _choose.LinkClicked, AddressOf OnChoosePhoto
         AddHandler _remove.LinkClicked, AddressOf OnRemovePhoto
 
@@ -249,7 +325,7 @@ Public Class UserEditForm
             Controls.Add(_password)
             Controls.Add(_confirm)
             Controls.Add(_show)
-            nextY = 510
+            nextY = Theme.S(510)
         End If
 
         Message.Location = New Point(x0, nextY)

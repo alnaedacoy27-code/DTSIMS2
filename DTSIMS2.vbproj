@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
@@ -30,7 +30,7 @@
     <UpdatePeriodically>false</UpdatePeriodically>
     <UpdateRequired>false</UpdateRequired>
     <MapFileExtensions>true</MapFileExtensions>
-    <ApplicationRevision>10</ApplicationRevision>
+    <ApplicationRevision>11</ApplicationRevision>
     <ApplicationVersion>1.0.0.%2a</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -163,6 +163,10 @@
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="Forms\Process\DeliveryForm.vb" />
+    <Compile Include="Forms\Process\SupplierReturnDialogs.vb" />
+    <Compile Include="Forms\Process\SupplierReturnsForm.vb" />
+    <Compile Include="Modules\SupplierReturnData.vb" />
+    <Compile Include="Modules\RefundLetter.vb" />
     <Compile Include="Forms\Reports\InventoryForm.vb" />
     <Compile Include="Forms\Settings\StockThresholdForm.vb" />
     <Compile Include="Modules\SettingsData.vb" />

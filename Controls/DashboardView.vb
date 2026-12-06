@@ -241,7 +241,7 @@ Public Class DashboardView
                     c.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
                     c.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
                 Case "num"
-                    c.DefaultCellStyle.Format = "#,##0"
+                    c.DefaultCellStyle.Format = "#,##0.###"
                     c.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
                     c.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
                 Case "time"
@@ -368,7 +368,8 @@ Public Class DashboardView
             Dim avg As Decimal = If(m.CountToday = 0, 0D, m.SalesToday / m.CountToday)
             AddCard("Transactions").SetValues(ReportFormat.Whole(m.CountToday),
                 If(m.CountToday = 0, "No sales yet today", "Average " & ReportFormat.Peso(avg)), Theme.TextMuted)
-            AddCard("Items sold today").SetValues(ReportFormat.Whole(m.ItemsToday), "pieces", Theme.TextMuted)
+            AddCard("Items sold today").SetValues(ReportFormat.Whole(m.ItemsToday),
+                                                  "pieces" & If(m.KilosToday > 0D, " + " & ReportFormat.Whole(m.KilosToday) & " kg", ""), Theme.TextMuted)
             AddCard(If(m.OwnSalesOnly, "My sales this month", "Sales this month")).SetValues(ReportFormat.Peso(m.SalesMonth),
                 Change(m.SalesMonth, m.SalesLastMonthSoFar, "last month"), ChangeColor(m.SalesMonth, m.SalesLastMonthSoFar))
             If m.ShowCosts AndAlso Not m.OwnSalesOnly Then
@@ -436,7 +437,7 @@ Public Class DashboardView
         End If
         If m.ShowStock Then
             _lists.Add(MakeList("Needs restocking", "inventory",
-                New String(,) {{"PRODUCT", "product", "60", ""}, {"QTY", "qty", "20", "num"}, {"MIN", "min_qty", "20", "num"}},
+                New String(,) {{"PRODUCT", "product", "56", ""}, {"QTY", "qty", "22", ""}, {"MIN", "min_qty", "22", ""}},
                 m.LowStock, "Nothing needs restocking."))
         End If
         If m.ShowDeliveries Then

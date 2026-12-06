@@ -53,6 +53,7 @@ Public Module ModuleCatalog
 
         l.Add(New ModuleInfo("pos", "Transactions", "POS", "Point of sale: ring up customers", Keys.F2))
         l.Add(New ModuleInfo("delivery", "Transactions", "Delivery Management", "Receive supplier deliveries into inventory", Keys.Alt Or Keys.D))
+        l.Add(New ModuleInfo("supplier_returns", "Transactions", "Supplier Returns", "Damaged or rusted items: refund request letters to suppliers", Keys.Alt Or Keys.R))
 
         l.Add(New ModuleInfo("vat", "Settings", "VAT", "VAT name and percentage"))
         l.Add(New ModuleInfo("stock_threshold", "Settings", "Stock Threshold", "Minimum stock warning levels"))

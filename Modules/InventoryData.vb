@@ -29,6 +29,112 @@ Public Module Currency
 
 End Module
 
+''' <summary>
+''' How a product is counted: per piece (whole numbers) or per kilo (up to 3 decimals, e.g. 0.5 kg of nails).
+''' Every screen formats, reads and checks quantities here, so a kilo is a kilo everywhere.
+''' </summary>
+Public Module Units
+
+    Public Const Piece As String = "piece"
+    Public Const Kilo As String = "kilo"
+
+    ''' <summary>The largest quantity on one line or in stock (DECIMAL(12,3)).</summary>
+    Public Const MaxQty As Decimal = 999999D
+
+    Public Function Normalize(unit As Object) As String
+        Dim u As String = If(unit Is Nothing OrElse unit Is DBNull.Value, "", unit.ToString().Trim().ToLowerInvariant())
+        Return If(u = Kilo, Kilo, Piece)
+    End Function
+
+    Public Function IsKilo(unit As Object) As Boolean
+        Return Normalize(unit) = Kilo
+    End Function
+
+    ''' <summary>"kg" or "pc".</summary>
+    Public Function Abbr(unit As Object) As String
+        Return If(IsKilo(unit), "kg", "pc")
+    End Function
+
+    ''' <summary>"per kg" or "per piece".</summary>
+    Public Function Per(unit As Object) As String
+        Return If(IsKilo(unit), "per kg", "per piece")
+    End Function
+
+    ''' <summary>"Per kilo" / "Per piece", for choice lists.</summary>
+    Public Function Title(unit As Object) As String
+        Return If(IsKilo(unit), "Per kilo", "Per piece")
+    End Function
+
+    ''' <summary>Rounds to what the unit can hold: whole pieces, or grams (3 decimals) for kilos.</summary>
+    Public Function Round(qty As Decimal, unit As Object) As Decimal
+        Return If(IsKilo(unit), Math.Round(qty, 3, MidpointRounding.AwayFromZero), Math.Round(qty, 0, MidpointRounding.AwayFromZero))
+    End Function
+
+    ''' <summary>The number alone: "12", "2.5", "0.25", "1,250.125".</summary>
+    Public Function Number(qty As Decimal) As String
+        Return qty.ToString("#,##0.###", CultureInfo.InvariantCulture)
+    End Function
+
+    Public Function Number(qty As Object) As String
+        If qty Is Nothing OrElse qty Is DBNull.Value Then Return "0"
+        Return Number(Convert.ToDecimal(qty))
+    End Function
+
+    ''' <summary>"12 pcs" / "1 pc" / "2.5 kg".</summary>
+    Public Function Format(qty As Decimal, unit As Object) As String
+        If IsKilo(unit) Then Return Number(qty) & " kg"
+        Return Number(qty) & If(qty = 1D, " pc", " pcs")
+    End Function
+
+    Public Function Format(qty As Object, unit As Object) As String
+        If qty Is Nothing OrElse qty Is DBNull.Value Then Return Format(0D, unit)
+        Return Format(Convert.ToDecimal(qty), unit)
+    End Function
+
+    ''' <summary>Price x quantity, rounded to the centavo (0.5 kg at 120.00 = 60.00; 0.333 kg at 100.00 = 33.30).</summary>
+    Public Function LineTotal(qty As Decimal, unitPrice As Decimal) As Decimal
+        Return Math.Round(qty * unitPrice, 2, MidpointRounding.AwayFromZero)
+    End Function
+
+    ''' <summary>
+    ''' Reads a typed quantity. Pieces: a whole number. Kilos: up to 3 decimals ("0.5", ".25", "5").
+    ''' Returns "" when fine, otherwise what is wrong.
+    ''' </summary>
+    Public Function Parse(text As String, unit As Object, ByRef qty As Decimal) As String
+        qty = 0D
+        Dim t As String = If(text, "").Trim().Replace(",", "")
+        If t.Length = 0 Then Return If(IsKilo(unit), "Enter the weight in kilos.", "Enter the quantity.")
+        If Not Decimal.TryParse(t, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, qty) Then
+            Return If(IsKilo(unit), "Enter the weight as a number of kilos, e.g. 0.5 or 2.25.", "Enter the quantity as a whole number.")
+        End If
+        Return Problem(qty, unit)
+    End Function
+
+    ''' <summary>
+    ''' SQL that shows a DECIMAL(12,3) quantity like Format does: "2.5 kg", "12 pcs", "1 pc".
+    ''' qtyExpr and unitExpr are column names written by the code, never typed text.
+    ''' </summary>
+    Public Function SqlFormat(qtyExpr As String, unitExpr As String) As String
+        ' always 3 decimals first ("2.500"), then the zeros and the dot at the end go: "2.5", "12"
+        Dim q As String = "CAST(CAST(ROUND(" & qtyExpr & ", 3) AS DECIMAL(15,3)) AS CHAR)"
+        Return "CONCAT(TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM " & q & ")), " &
+               "IF(" & unitExpr & " = 'kilo', ' kg', IF(" & qtyExpr & " = 1, ' pc', ' pcs')))"
+    End Function
+
+    ''' <summary>"" when the quantity fits the unit; otherwise what is wrong.</summary>
+    Public Function Problem(qty As Decimal, unit As Object) As String
+        If qty <= 0D Then Return If(IsKilo(unit), "The weight must be more than 0 kg.", "The quantity must be at least 1.")
+        If qty > MaxQty Then Return "The quantity can be at most " & Number(MaxQty) & "."
+        If IsKilo(unit) Then
+            If qty <> Math.Round(qty, 3) Then Return "Weigh to the gram at most: 3 decimals (0.125 kg)."
+        ElseIf qty <> Math.Truncate(qty) Then
+            Return "This item is sold per piece: use a whole number."
+        End If
+        Return ""
+    End Function
+
+End Module
+
 ''' <summary>Low-stock warnings (the red moving line) and the threshold setting.</summary>
 Public Module LowStockAlerts
 
@@ -36,7 +142,7 @@ Public Module LowStockAlerts
     Public Function GetMessages() As List(Of String)
         Dim result As New List(Of String)()
         Dim dt As DataTable = Db.Table(
-            "SELECT p.name, p.measurement, p.qty_on_hand, p.low_stock_threshold " &
+            "SELECT p.name, p.measurement, p.unit, p.qty_on_hand, p.low_stock_threshold " &
             "FROM products p WHERE p.low_stock_threshold > 0 AND p.qty_on_hand <= p.low_stock_threshold " &
             "ORDER BY (p.qty_on_hand = 0) DESC, p.name, p.measurement LIMIT 25")
 
@@ -44,22 +150,22 @@ Public Module LowStockAlerts
             Dim label As String = r("name").ToString()
             Dim m As String = r("measurement").ToString()
             If m.Length > 0 Then label &= " " & m
-            Dim qty As Integer = Convert.ToInt32(r("qty_on_hand"))
-            If qty <= 0 Then
+            Dim qty As Decimal = Convert.ToDecimal(r("qty_on_hand"))
+            If qty <= 0D Then
                 result.Add(label & " is OUT of stock - needs restocking")
             Else
-                result.Add(label & " is at its minimum stock (" & qty.ToString() & " left) - needs restocking")
+                result.Add(label & " is at its minimum stock (" & Units.Format(qty, r("unit")) & " left) - needs restocking")
             End If
         Next
         Return result
     End Function
 
     ''' <summary>Sets the alert level. allSizes = every size of the same product name in the same category.</summary>
-    Public Function SetThreshold(productId As Integer, value As Integer, allSizes As Boolean) As Integer
+    Public Function SetThreshold(productId As Integer, value As Decimal, allSizes As Boolean) As Integer
         If allSizes Then
             Return Db.NonQuery(
                 "UPDATE products t INNER JOIN products s ON s.category_id = t.category_id AND s.name = t.name " &
-                "SET t.low_stock_threshold = @v WHERE s.id = @id",
+                "SET t.low_stock_threshold = IF(t.unit = 'kilo', @v, FLOOR(@v)) WHERE s.id = @id",
                 Db.Params("@v", value, "@id", productId))
         End If
         Return Db.NonQuery("UPDATE products SET low_stock_threshold = @v WHERE id = @id", Db.Params("@v", value, "@id", productId))
@@ -103,7 +209,7 @@ Public Module InventoryRepository
         Dim sql As String
 
         If scoped Then
-            sql = "SELECT p.id, p.name, p.measurement, p.barcode, c.name AS category, p.qty_on_hand, p.cost_price, " &
+            sql = "SELECT p.id, p.name, p.measurement, p.unit, p.barcode, c.name AS category, p.qty_on_hand, p.cost_price, " &
                   "p.selling_price, p.low_stock_threshold, SUM(di.qty) AS received, SUM(di.qty_remaining) AS remaining, " &
                   "(SELECT MAX(d2.delivery_date) FROM delivery_items i2 INNER JOIN deliveries d2 ON d2.id = i2.delivery_id AND d2.status = 'sent' WHERE i2.product_id = p.id) AS last_delivery " &
                   "FROM products p INNER JOIN categories c ON c.id = p.category_id " &
@@ -117,7 +223,7 @@ Public Module InventoryRepository
                 prm("@company") = supplierCompany
             End If
         Else
-            sql = "SELECT p.id, p.name, p.measurement, p.barcode, c.name AS category, p.qty_on_hand, p.cost_price, " &
+            sql = "SELECT p.id, p.name, p.measurement, p.unit, p.barcode, c.name AS category, p.qty_on_hand, p.cost_price, " &
                   "p.selling_price, p.low_stock_threshold, NULL AS received, NULL AS remaining, " &
                   "(SELECT MAX(d2.delivery_date) FROM delivery_items i2 INNER JOIN deliveries d2 ON d2.id = i2.delivery_id AND d2.status = 'sent' WHERE i2.product_id = p.id) AS last_delivery " &
                   "FROM products p INNER JOIN categories c ON c.id = p.category_id WHERE 1 = 1 "
@@ -133,26 +239,26 @@ Public Module InventoryRepository
         End If
 
         If scoped Then
-            sql &= "GROUP BY p.id, p.name, p.measurement, p.barcode, c.name, p.qty_on_hand, p.cost_price, p.selling_price, p.low_stock_threshold "
+            sql &= "GROUP BY p.id, p.name, p.measurement, p.unit, p.barcode, c.name, p.qty_on_hand, p.cost_price, p.selling_price, p.low_stock_threshold "
         End If
         sql &= "ORDER BY c.name, p.name, p.measurement"
         Return Db.Table(sql, prm)
     End Function
 
     ''' <summary>"In stock", "Low stock" or "Out of stock".</summary>
-    Public Function StatusOf(qty As Integer, threshold As Integer) As String
-        If qty <= 0 Then Return "Out of stock"
-        If threshold > 0 AndAlso qty <= threshold Then Return "Low stock"
+    Public Function StatusOf(qty As Decimal, threshold As Decimal) As String
+        If qty <= 0D Then Return "Out of stock"
+        If threshold > 0D AndAlso qty <= threshold Then Return "Low stock"
         Return "In stock"
     End Function
 
     Public Function Summarize(dt As DataTable) As InventoryTotals
         Dim t As New InventoryTotals()
         For Each r As DataRow In dt.Rows
-            Dim qty As Integer = Convert.ToInt32(r("qty_on_hand"))
-            Dim limit As Integer = Convert.ToInt32(r("low_stock_threshold"))
+            Dim qty As Decimal = Convert.ToDecimal(r("qty_on_hand"))
+            Dim limit As Decimal = Convert.ToDecimal(r("low_stock_threshold"))
             t.Items += 1
-            t.StockValue += qty * Convert.ToDecimal(r("cost_price"))
+            t.StockValue += Math.Round(qty * Convert.ToDecimal(r("cost_price")), 2, MidpointRounding.AwayFromZero)
             Select Case StatusOf(qty, limit)
                 Case "Out of stock"
                     t.OutOfStock += 1

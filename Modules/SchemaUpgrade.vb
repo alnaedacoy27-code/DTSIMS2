@@ -32,8 +32,65 @@ Public Module SchemaUpgrade
             UpgradeTo10(conn)
             v = 10
         End If
+        If v = 10 Then
+            UpgradeTo11(conn)
+            v = 11
+        End If
         Return v
     End Function
+
+    ' 11: products sold per kilo (quantities with 3 decimals everywhere stock is counted) and
+    ' damaged / rusted items sent back to the supplier (supplier_returns, two new stock movements).
+    Private Sub UpgradeTo11(conn As MySqlConnection)
+        AddColumnIfMissing(conn, "products", "unit", "enum('piece','kilo') NOT NULL DEFAULT 'piece' AFTER `measurement`")
+        Exec(conn, "ALTER TABLE `products` MODIFY `qty_on_hand` decimal(12,3) NOT NULL DEFAULT '0.000', " &
+                   "MODIFY `low_stock_threshold` decimal(12,3) NOT NULL DEFAULT '0.000'")
+        Exec(conn, "ALTER TABLE `delivery_items` MODIFY `qty` decimal(12,3) NOT NULL, MODIFY `qty_remaining` decimal(12,3) NOT NULL DEFAULT '0.000', " &
+                   "MODIFY `pack_size` decimal(12,3) NOT NULL DEFAULT '1.000'")
+        Exec(conn, "ALTER TABLE `sale_items` MODIFY `qty` decimal(12,3) NOT NULL")
+        ' the receipt keeps the unit it was sold in (kg / pcs), like it keeps the name and the size
+        AddColumnIfMissing(conn, "sale_items", "unit", "enum('piece','kilo') NOT NULL DEFAULT 'piece' AFTER `measurement`")
+        Exec(conn, "ALTER TABLE `inventory_movements` MODIFY `qty_change` decimal(12,3) NOT NULL, MODIFY `balance_after` decimal(12,3) NOT NULL, " &
+                   "MODIFY `movement_type` enum('delivery_in','sale_out','loss_out','adjustment','damaged_out','returned_in') NOT NULL")
+        Exec(conn,
+            "CREATE TABLE IF NOT EXISTS `supplier_returns` (" &
+            "`id` int NOT NULL AUTO_INCREMENT, " &
+            "`product_id` int NOT NULL, " &
+            "`supplier_id` int NOT NULL, " &
+            "`delivery_id` int DEFAULT NULL, " &
+            "`delivery_item_id` int DEFAULT NULL, " &
+            "`qty` decimal(12,3) NOT NULL, " &
+            "`unit_cost` decimal(14,4) NOT NULL DEFAULT '0.0000', " &
+            "`reason` enum('damaged','rusted') NOT NULL, " &
+            "`note` varchar(255) DEFAULT NULL, " &
+            "`status` enum('pending','requested','replaced','refunded','cancelled') NOT NULL DEFAULT 'pending', " &
+            "`request_no` varchar(30) DEFAULT NULL, " &
+            "`requested_at` datetime DEFAULT NULL, " &
+            "`refund_amount` decimal(14,2) DEFAULT NULL, " &
+            "`settled_note` varchar(255) DEFAULT NULL, " &
+            "`settled_at` datetime DEFAULT NULL, " &
+            "`settled_by` int DEFAULT NULL, " &
+            "`created_by` int DEFAULT NULL, " &
+            "`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP, " &
+            "`updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, " &
+            "PRIMARY KEY (`id`), " &
+            "KEY `idx_sreturns_supplier` (`supplier_id`,`status`), " &
+            "KEY `idx_sreturns_product` (`product_id`), " &
+            "KEY `idx_sreturns_request` (`request_no`), " &
+            "KEY `fk_sreturns_delivery` (`delivery_id`), " &
+            "KEY `fk_sreturns_ditem` (`delivery_item_id`), " &
+            "KEY `fk_sreturns_settled` (`settled_by`), " &
+            "KEY `fk_sreturns_creator` (`created_by`), " &
+            "CONSTRAINT `fk_sreturns_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`), " &
+            "CONSTRAINT `fk_sreturns_supplier` FOREIGN KEY (`supplier_id`) REFERENCES `suppliers` (`id`), " &
+            "CONSTRAINT `fk_sreturns_delivery` FOREIGN KEY (`delivery_id`) REFERENCES `deliveries` (`id`) ON DELETE SET NULL, " &
+            "CONSTRAINT `fk_sreturns_ditem` FOREIGN KEY (`delivery_item_id`) REFERENCES `delivery_items` (`id`) ON DELETE SET NULL, " &
+            "CONSTRAINT `fk_sreturns_settled` FOREIGN KEY (`settled_by`) REFERENCES `users` (`id`) ON DELETE SET NULL, " &
+            "CONSTRAINT `fk_sreturns_creator` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL, " &
+            "CONSTRAINT `chk_sreturns_qty` CHECK ((`qty` > 0))" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci")
+        Exec(conn, "INSERT IGNORE INTO schema_version (version, description) VALUES (11, 'Products sold per kilo; damaged and rusted items returned to the supplier')")
+    End Sub
 
     ' 10: suppliers unique by company + address, and the unused tables removed (loss_records, product_images,
     ' mobile_devices, mobile_sync_requests). A new version number, so an older copy of the app (whose System Reset

@@ -1,6 +1,7 @@
 Option Strict On
 Option Explicit On
 
+Imports System.Collections.Generic
 Imports System.Drawing
 Imports System.Drawing.Drawing2D
 Imports System.Reflection
@@ -216,6 +217,22 @@ Public Class StatCard
     Inherits Control
 
     Private Shared ReadOnly ValueFont As Font = Theme.MakeFont("Segoe UI Semibold", 16.0F)
+    Private Shared ReadOnly SmallerFonts As New Dictionary(Of Integer, Font)()
+
+    ''' <summary>The value font, or a smaller one (down to 60%) when the number is wider than the card.</summary>
+    Private Shared Function FitValueFont(g As Graphics, text As String, width As Integer) As Font
+        Dim f As Font = ValueFont
+        Dim pct As Integer = 100
+        While pct > 60 AndAlso TextRenderer.MeasureText(g, text, f, New Size(Integer.MaxValue, Integer.MaxValue),
+                                                        TextFormatFlags.NoPadding).Width > width
+            pct -= 8
+            If Not SmallerFonts.TryGetValue(pct, f) Then
+                f = New Font(ValueFont.FontFamily, ValueFont.Size * pct / 100.0F, ValueFont.Style)
+                SmallerFonts(pct) = f
+            End If
+        End While
+        Return f
+    End Function
 
     Private _value As String = "0"
     Private _caption As String = ""
@@ -338,12 +355,15 @@ Public Class StatCard
         End Using
 
         Dim hasHelp As Boolean = Explanation() IsNot Nothing
-        Dim textW As Integer = Width - 24 - If(hasHelp, Theme.S(24), 0)
-        TextRenderer.DrawText(g, _value, ValueFont, New Rectangle(16, 8, textW, 36),
+        Dim pad As Integer = Theme.S(16)
+        Dim textW As Integer = Width - pad - Theme.S(8) - If(hasHelp, Theme.S(24), 0)
+        ' a narrow card (Large text, many cards) shrinks the number instead of cutting it off
+        Dim vf As Font = FitValueFont(g, _value, textW)
+        TextRenderer.DrawText(g, _value, vf, New Rectangle(pad, Theme.S(8), textW, Theme.S(36)),
                               If(_warn, Theme.AlertRed, Theme.Maroon),
                               TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.EndEllipsis)
-        TextRenderer.DrawText(g, _caption, Theme.FontSmall, New Rectangle(16, 44, Width - 24, 22),
-                              Theme.TextMuted, TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix)
+        TextRenderer.DrawText(g, _caption, Theme.FontSmall, New Rectangle(pad, Theme.S(44), Width - pad - Theme.S(8), Theme.S(22)),
+                              Theme.TextMuted, TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix Or TextFormatFlags.EndEllipsis)
 
         If hasHelp Then
             Dim h As Rectangle = HelpRect()
@@ -644,6 +664,18 @@ End Class
 ''' <summary>One modern, minimal look for every list in the system.</summary>
 Public Module GridStyle
 
+    ''' <summary>Raises the column's MinimumWidth so each word of its header fits on a line (headers wrap between words).</summary>
+    Public Sub FitHeader(grid As DataGridView, c As DataGridViewColumn)
+        If c Is Nothing OrElse String.IsNullOrEmpty(c.HeaderText) Then Return
+        Dim f As Font = If(grid.ColumnHeadersDefaultCellStyle.Font, Theme.FontCaption)
+        Dim widest As Integer = 0
+        For Each word As String In c.HeaderText.Split(" "c)
+            widest = Math.Max(widest, TextRenderer.MeasureText(word, f).Width)
+        Next
+        Dim need As Integer = widest + Theme.S(10) + Theme.S(10)
+        If c.MinimumWidth < need Then c.MinimumWidth = need
+    End Sub
+
     Public Sub Apply(grid As DataGridView, Optional rowHeight As Integer = 60)
         grid.AutoGenerateColumns = False
         grid.AllowUserToAddRows = False
@@ -686,9 +718,56 @@ Public Module GridStyle
 
         grid.RowTemplate.Height = Theme.S(rowHeight)
 
+        ' a column is never narrower than the longest word of its header (Large text cut "QUANTITY" to "TITY")
+        AddHandler grid.ColumnAdded, Sub(s, e) FitHeader(grid, e.Column)
+        For Each c As DataGridViewColumn In grid.Columns
+            FitHeader(grid, c)
+        Next
+
         ' smoother scrolling
         Dim pi As PropertyInfo = GetType(DataGridView).GetProperty("DoubleBuffered", BindingFlags.Instance Or BindingFlags.NonPublic)
         If pi IsNot Nothing Then pi.SetValue(grid, True, Nothing)
     End Sub
 
+End Module
+
+''' <summary>
+''' Keeps a screen's grey subtitle clear of the search box and buttons on the right of the header.
+''' With Large text the line can be longer than the room left: it ends with "..." and the full text shows on hover.
+''' </summary>
+Public Module HeaderLayout
+    Private ReadOnly Tips As New ToolTip()
+    Private ReadOnly Busy As New HashSet(Of Label)()
+
+    Public Sub FitSubtitle(header As Control, subtitle As Label)
+        subtitle.AutoSize = False
+        subtitle.AutoEllipsis = True
+        subtitle.Height = TextRenderer.MeasureText("Ag", subtitle.Font).Height + Theme.S(4)
+        AddHandler header.Layout, Sub(s, e) Fit(header, subtitle)
+        AddHandler header.Resize, Sub(s, e) Fit(header, subtitle)
+        AddHandler subtitle.TextChanged, Sub(s, e) Fit(header, subtitle)
+        Fit(header, subtitle)
+    End Sub
+
+    Private Sub Fit(header As Control, subtitle As Label)
+        If Busy.Contains(subtitle) Then Return
+        Busy.Add(subtitle)
+        Try
+            Dim right As Integer = header.ClientSize.Width - Theme.S(32)
+            For Each c As Control In header.Controls
+                If c Is subtitle Then Continue For
+                ' a control the screen hid (once it is on screen) does not take room
+                If header.Visible AndAlso Not c.Visible Then Continue For
+                If c.Left > subtitle.Left + Theme.S(60) AndAlso c.Top < subtitle.Bottom AndAlso c.Bottom > subtitle.Top Then
+                    right = Math.Min(right, c.Left - Theme.S(16))
+                End If
+            Next
+            Dim w As Integer = Math.Max(Theme.S(120), right - subtitle.Left)
+            If subtitle.Width <> w Then subtitle.Width = w
+            Dim full As Integer = TextRenderer.MeasureText(subtitle.Text, subtitle.Font).Width
+            Tips.SetToolTip(subtitle, If(full > w, subtitle.Text, Nothing))
+        Finally
+            Busy.Remove(subtitle)
+        End Try
+    End Sub
 End Module

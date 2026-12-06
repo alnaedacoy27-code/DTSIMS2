@@ -58,7 +58,7 @@ Public Module FigureHelp
             "Counts the receipts made today, since midnight. The average under it = Sales today divided by Transactions." & ownNote,
             "Every receipt saved by the POS.")
         add(db, "Items sold today",
-            "Adds the quantity of every item on today's receipts, in pieces." & ownNote,
+            "Adds the quantity of every item on today's receipts, in pieces. Items sold per kilo are added apart, in kg." & ownNote,
             "The item lines of today's receipts.")
         Dim salesMonth As String =
             "Adds the total of every receipt since the 1st of this month. The line under it compares with last month " &
@@ -167,7 +167,7 @@ Public Module FigureHelp
             "Drafts are not counted.",
             "Delivery Management: deliveries with the status Sent.")
         add(dr, "Units received",
-            "Adds the quantity (in pieces) of every item in those deliveries. Packs are counted as their pieces.",
+            "Adds the quantity (in pieces, or kilos for items sold per kilo) of every item in those deliveries. Packs are counted as their pieces or kilos.",
             "The items of each sent delivery.")
         add(dr, "Total cost",
             "Adds the cost of those deliveries. The cost of a delivery = for every item, quantity x cost price per piece.",

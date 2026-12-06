@@ -21,9 +21,9 @@ Public Class SecurityCheckDialog
     Private ReadOnly _actionText As String
     Private ReadOnly _step As New Label()
     Private ReadOnly _details As New Label()
-    Private ReadOnly _password As New InputField("Superadmin password", True, Theme.S(480))
+    Private ReadOnly _password As New InputField("Superadmin password", True, 480)
     Private ReadOnly _show As New CheckBox()
-    Private ReadOnly _confirm As New InputField("Confirmation", InputKind.Text, Theme.S(480), True)
+    Private ReadOnly _confirm As New InputField("Confirmation", InputKind.Text, 480, True)
     Private ReadOnly _back As New MaroonButton()
     Private ReadOnly _cancel As New MaroonButton()
     Private ReadOnly _next As New MaroonButton()
@@ -34,7 +34,7 @@ Public Class SecurityCheckDialog
     ''' <param name="confirmWord">The word to type in step 2 (capital letters).</param>
     ''' <param name="actionText">Text of the final button, e.g. "Restore".</param>
     Public Sub New(actionName As String, details As String, confirmWord As String, actionText As String)
-        MyBase.New(actionName, "Two steps keep this safe: your password, then a typed confirmation.", Theme.S(560), Theme.S(440))
+        MyBase.New(actionName, "Two steps keep this safe: your password, then a typed confirmation.", 560, 440)
         _actionName = actionName
         _word = confirmWord
         _actionText = actionText
@@ -192,7 +192,7 @@ Public Class NewFolderDialog
     Private ReadOnly _parentCaption As New Label()
     Private ReadOnly _parentPath As New Label()
     Private ReadOnly _browse As New MaroonButton()
-    Private ReadOnly _name As New InputField("New folder name", InputKind.Text, Theme.S(480), True)
+    Private ReadOnly _name As New InputField("New folder name", InputKind.Text, 480, True)
     Private ReadOnly _create As New MaroonButton()
     Private ReadOnly _cancel As New MaroonButton()
     Private _parent As String
@@ -201,7 +201,7 @@ Public Class NewFolderDialog
     Public Property CreatedPath As String = ""
 
     Public Sub New(startParent As String)
-        MyBase.New("New backup folder", "Make a folder for the backups. It becomes the backup folder.", Theme.S(560), Theme.S(380))
+        MyBase.New("New backup folder", "Make a folder for the backups. It becomes the backup folder.", 560, 380)
         _parent = startParent
         Dim x As Integer = Theme.S(40)
         Dim w As Integer = Theme.S(480)
@@ -332,7 +332,7 @@ Public Class ResetOptionsDialog
     End Property
 
     Public Sub New()
-        MyBase.New("Reset the system", "Clear records for a fresh start. A backup of the current system is saved first.", Theme.S(800), Theme.S(640))
+        MyBase.New("Reset the system", "Clear records for a fresh start. A backup of the current system is saved first.", 800, 640)
         Dim x As Integer = Theme.S(40)
         Dim w As Integer = Theme.S(720)
 

@@ -113,6 +113,7 @@ Public Class TextSizeForm
 
         _header.Controls.Add(_title)
         _header.Controls.Add(_subtitle)
+        HeaderLayout.FitSubtitle(_header, _subtitle)
 
         _body.Dock = DockStyle.Fill
         _body.BackColor = Color.White

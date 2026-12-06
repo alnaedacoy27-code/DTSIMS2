@@ -71,8 +71,17 @@ Public Module ReportExport
     ''' Asks which printer to use (never silently the receipt printer), then opens the print preview on full-size paper.
     ''' </summary>
     Public Sub PrintPreview(doc As ReportDoc, owner As IWin32Window)
+        PrintPages(doc.Title, Function(w As Single, h As Single) ReportLayout.Build(doc, w, h), True, owner, "report")
+    End Sub
+
+    ''' <summary>
+    ''' The same printer choice and preview for any page layout: build(widthPt, heightPt) lays the pages out for the
+    ''' paper the printer really has. what = "report" / "letter" (for the messages).
+    ''' </summary>
+    Public Sub PrintPages(title As String, build As Func(Of Single, Single, RecordingCanvas), landscape As Boolean,
+                          owner As IWin32Window, what As String)
         If PrinterSettings.InstalledPrinters.Count = 0 Then
-            MessageBox.Show(owner, "No printer was found on this computer. You can still save the report as a PDF.", "Print",
+            MessageBox.Show(owner, "No printer was found on this computer. You can still save the " & what & " as a PDF.", "Print",
                             MessageBoxButtons.OK, MessageBoxIcon.Information)
             Return
         End If
@@ -92,7 +101,7 @@ Public Module ReportExport
         End Using
 
         Using pd As New PrintDocument()
-            pd.DocumentName = doc.Title
+            pd.DocumentName = title
             pd.PrinterSettings = chosen
             pd.OriginAtMargins = False
 
@@ -101,17 +110,17 @@ Public Module ReportExport
             If Not IsFullSize(paper) Then paper = FindPaper(chosen)
             If paper Is Nothing Then
                 MessageBox.Show(owner, "The printer """ & chosen.PrinterName & """ only has small paper (like a receipt roll)." & vbCrLf & vbCrLf &
-                                "Choose a printer that uses A4 or Letter paper, or save the report as a PDF.", "Print",
+                                "Choose a printer that uses A4 or Letter paper, or save the " & what & " as a PDF.", "Print",
                                 MessageBoxButtons.OK, MessageBoxIcon.Information)
                 Return
             End If
             pd.DefaultPageSettings.PaperSize = paper
-            pd.DefaultPageSettings.Landscape = True
+            pd.DefaultPageSettings.Landscape = landscape
             pd.DefaultPageSettings.Margins = New Margins(0, 0, 0, 0)
 
             Dim wPt As Single = pd.DefaultPageSettings.Bounds.Width * 0.72F      ' 1/100 inch -> points
             Dim hPt As Single = pd.DefaultPageSettings.Bounds.Height * 0.72F
-            Dim pages As RecordingCanvas = ReportLayout.Build(doc, wPt, hPt)
+            Dim pages As RecordingCanvas = build(wPt, hPt)
             Dim index As Integer = 0
 
             AddHandler pd.BeginPrint, Sub(s As Object, e As PrintEventArgs) index = 0
@@ -127,7 +136,7 @@ Public Module ReportExport
             Using dlg As New PrintPreviewDialog()
                 dlg.Document = pd
                 dlg.UseAntiAlias = True
-                dlg.Text = "Print preview - " & doc.Title & "  (" & chosen.PrinterName & ")"
+                dlg.Text = "Print preview - " & title & "  (" & chosen.PrinterName & ")"
                 dlg.StartPosition = FormStartPosition.CenterParent
                 dlg.Size = New Size(Theme.S(1100), Theme.S(760))
                 dlg.ShowDialog(owner)

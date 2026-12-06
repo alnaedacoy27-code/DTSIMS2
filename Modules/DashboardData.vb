@@ -24,7 +24,10 @@ Public Class DashboardModel
     Public SalesYesterday As Decimal
     Public CountToday As Integer
     Public CountYesterday As Integer
+    ''' <summary>Pieces sold today (items sold per piece).</summary>
     Public ItemsToday As Decimal
+    ''' <summary>Kilos sold today (items sold per kilo), kept apart from the pieces.</summary>
+    Public KilosToday As Decimal
     Public SalesMonth As Decimal
     Public SalesLastMonthSoFar As Decimal
     Public Week As ReportChart
@@ -174,8 +177,11 @@ Public Module DashboardData
         m.SalesMonth = Dec(row("sm"))
         m.SalesLastMonthSoFar = Dec(row("slm"))
 
-        m.ItemsToday = Dec(Db.Scalar("SELECT COALESCE(SUM(si.qty), 0) FROM sale_items si JOIN sales s ON s.id = si.sale_id " &
-                                     "WHERE s.created_at >= @today" & own, prm))
+        Dim sold As DataTable = Db.Table("SELECT COALESCE(SUM(IF(si.unit = 'kilo', 0, si.qty)), 0) AS pcs, " &
+                                         "COALESCE(SUM(IF(si.unit = 'kilo', si.qty, 0)), 0) AS kgs " &
+                                         "FROM sale_items si JOIN sales s ON s.id = si.sale_id WHERE s.created_at >= @today" & own, prm)
+        m.ItemsToday = Dec(sold.Rows(0)("pcs"))
+        m.KilosToday = Dec(sold.Rows(0)("kgs"))
 
         ' the last 7 days, today included
         Dim perDay As New Dictionary(Of String, Decimal)()
@@ -218,11 +224,13 @@ Public Module DashboardData
         End If
 
         m.TopProducts = New ReportChart()
-        m.TopProducts.Title = "Top products, last 7 days (pieces)"
+        ' ranked by sales: pieces and kilos cannot be compared, pesos can
+        m.TopProducts.Title = "Top products, last 7 days (sales)"
         m.TopProducts.Horizontal = True
-        Dim top As New ChartSeries("Pieces", Theme.Maroon)
+        m.TopProducts.IsMoney = True
+        Dim top As New ChartSeries("Sales", Theme.Maroon)
         For Each p As DataRow In Db.Table(
-                "SELECT si.product_name AS n, si.measurement AS sz, SUM(si.qty) AS q " &
+                "SELECT si.product_name AS n, si.measurement AS sz, SUM(si.line_total) AS q " &
                 "FROM sale_items si JOIN sales s ON s.id = si.sale_id WHERE s.created_at >= @week" & own &
                 " GROUP BY si.product_name, si.measurement ORDER BY q DESC LIMIT 5", prm).Rows
             Dim sz As String = p("sz").ToString()
@@ -260,7 +268,8 @@ Public Module DashboardData
 
         ' the same rule as the red low-stock line: at or under the minimum, empty ones first
         m.LowStock = Db.Table(
-            "SELECT TRIM(CONCAT(p.name, ' ', p.measurement)) AS product, p.qty_on_hand AS qty, p.low_stock_threshold AS min_qty " &
+            "SELECT TRIM(CONCAT(p.name, ' ', p.measurement)) AS product, " &
+            Units.SqlFormat("p.qty_on_hand", "p.unit") & " AS qty, " & Units.SqlFormat("p.low_stock_threshold", "p.unit") & " AS min_qty " &
             "FROM products p WHERE p.qty_on_hand <= 0 OR (p.low_stock_threshold > 0 AND p.qty_on_hand <= p.low_stock_threshold) " &
             "ORDER BY (p.qty_on_hand <= 0) DESC, p.qty_on_hand / GREATEST(p.low_stock_threshold, 1), p.name LIMIT 6")
     End Sub

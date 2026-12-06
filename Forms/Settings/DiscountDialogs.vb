@@ -57,7 +57,7 @@ Public Class DiscountEditForm
         _hint.Location = New Point(Theme.S(260), Theme.S(208))
         _hint.Font = Theme.FontSmall
         _hint.ForeColor = Theme.TextMuted
-        _hint.Text = "Type 10 for 10% off. The most allowed is 50%, with at most 2 decimals."
+        _hint.Text = "Type 10 for 10% off. At most 50% (2 decimals)."
 
         Message.Location = New Point(Theme.S(40), Theme.S(262))
         Message.Size = New Size(Theme.S(440), Theme.S(34))

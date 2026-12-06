@@ -206,6 +206,7 @@ Public Class ProductPickerDialog
         AddCol("category", "CATEGORY", "category", 20)
         AddCol("barcode", "BARCODE", "barcode", 20)
         AddCol("qty_on_hand", "IN STOCK", "qty_on_hand", 12)
+        AddHandler _grid.CellFormatting, AddressOf OnStockFormatting
         AddHandler _grid.CellDoubleClick, AddressOf OnGridDoubleClick
         AddHandler _grid.KeyDown, AddressOf OnGridKeyDown
 
@@ -248,6 +249,15 @@ Public Class ProductPickerDialog
 
         _search.Value = initialText
         Reload()
+    End Sub
+
+    ' "12 pcs" / "2.5 kg"
+    Private Sub OnStockFormatting(sender As Object, e As DataGridViewCellFormattingEventArgs)
+        If e.RowIndex < 0 OrElse e.ColumnIndex < 0 OrElse _grid.Columns(e.ColumnIndex).Name <> "qty_on_hand" Then Return
+        Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
+        If row Is Nothing Then Return
+        e.Value = Units.Format(e.Value, row("unit"))
+        e.FormattingApplied = True
     End Sub
 
     Private Sub AddCol(name As String, headerText As String, dataProp As String, weight As Single)

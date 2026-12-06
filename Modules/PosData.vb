@@ -63,7 +63,8 @@ End Enum
 
 Public Class SaleLine
     Public Property ProductId As Integer
-    Public Property Qty As Integer
+    ''' <summary>Pieces, or kilos (up to 3 decimals) for an item sold per kilo.</summary>
+    Public Property Qty As Decimal
     Public Property ExpectedPrice As Decimal
 End Class
 
@@ -114,7 +115,7 @@ Public Module PosRepository
     ''' <summary>Items that can be sold right now: in stock and with a price. categoryId 0 = all.</summary>
     Public Function GetSellable(search As String, categoryId As Integer) As DataTable
         Dim sql As String =
-            "SELECT p.id, p.name, p.measurement, p.barcode, c.name AS category, p.qty_on_hand, p.selling_price, p.cost_price " &
+            "SELECT p.id, p.name, p.measurement, p.unit, p.barcode, c.name AS category, p.qty_on_hand, p.selling_price, p.cost_price " &
             "FROM products p INNER JOIN categories c ON c.id = p.category_id " &
             "WHERE p.qty_on_hand > 0 AND p.selling_price > 0 "
         Dim prm As New Dictionary(Of String, Object)()
@@ -133,7 +134,7 @@ Public Module PosRepository
     ''' <summary>One item if it can be sold right now, otherwise Nothing.</summary>
     Public Function GetSellableOne(productId As Integer) As DataRow
         Dim dt As DataTable = Db.Table(
-            "SELECT p.id, p.name, p.measurement, p.barcode, c.name AS category, p.qty_on_hand, p.selling_price, p.cost_price " &
+            "SELECT p.id, p.name, p.measurement, p.unit, p.barcode, c.name AS category, p.qty_on_hand, p.selling_price, p.cost_price " &
             "FROM products p INNER JOIN categories c ON c.id = p.category_id " &
             "WHERE p.id = @id AND p.qty_on_hand > 0 AND p.selling_price > 0", Db.Params("@id", productId))
         If dt.Rows.Count = 0 Then Return Nothing
@@ -205,13 +206,14 @@ Public Module PosRepository
         m.PointsBalance = If(m.HasPointsBalance, Convert.ToDecimal(r("points_balance")), 0D)
 
         Dim items As DataTable = Db.Table(
-            "SELECT product_name, measurement, qty, unit_price, line_total FROM sale_items WHERE sale_id = @id ORDER BY id",
+            "SELECT product_name, measurement, unit, qty, unit_price, line_total FROM sale_items WHERE sale_id = @id ORDER BY id",
             Db.Params("@id", saleId))
         For Each i As DataRow In items.Rows
             Dim l As New ReceiptLine()
             l.Name = i("product_name").ToString()
             l.Size = i("measurement").ToString()
-            l.Qty = Convert.ToInt32(i("qty"))
+            l.Qty = Convert.ToDecimal(i("qty"))
+            l.Unit = Units.Normalize(i("unit"))
             l.UnitPrice = Convert.ToDecimal(i("unit_price"))
             l.LineTotal = Convert.ToDecimal(i("line_total"))
             m.Lines.Add(l)
@@ -272,7 +274,8 @@ Public Module PosRepository
         Public ProductId As Integer
         Public Name As String = ""
         Public Size As String = ""
-        Public Qty As Integer
+        Public Unit As String = Units.Piece
+        Public Qty As Decimal
         Public Price As Decimal
         Public Cost As Decimal
     End Class
@@ -320,17 +323,21 @@ Public Module PosRepository
                     Dim subtotal As Decimal = 0D
                     Dim costTotal As Decimal = 0D
                     For Each line As SaleLine In ordered
-                        If line.Qty <= 0 Then Return Reject(tx, SaleResult.Invalid, "A quantity in the cart is not valid.")
+                        If line.Qty <= 0D Then Return Reject(tx, SaleResult.Invalid, "A quantity in the cart is not valid.")
 
                         Dim p As DataTable = Rows(conn, tx,
-                            "SELECT id, name, measurement, selling_price, cost_price, qty_on_hand FROM products WHERE id = @i FOR UPDATE", "@i", line.ProductId)
+                            "SELECT id, name, measurement, unit, selling_price, cost_price, qty_on_hand FROM products WHERE id = @i FOR UPDATE", "@i", line.ProductId)
                         If p.Rows.Count = 0 Then Return Reject(tx, SaleResult.Invalid, "An item in the cart no longer exists.")
 
                         Dim row As DataRow = p.Rows(0)
                         Dim label As String = row("name").ToString() & " " & row("measurement").ToString()
-                        Dim stock As Integer = Convert.ToInt32(row("qty_on_hand"))
+                        Dim unit As String = Units.Normalize(row("unit"))
+                        ' pieces are whole; kilos are weighed to the gram (3 decimals)
+                        Dim qtyProblem As String = Units.Problem(line.Qty, unit)
+                        If qtyProblem.Length > 0 Then Return Reject(tx, SaleResult.Invalid, label.Trim() & ": " & qtyProblem)
+                        Dim stock As Decimal = Convert.ToDecimal(row("qty_on_hand"))
                         If stock < line.Qty Then
-                            Return Reject(tx, SaleResult.OutOfStock, label.Trim() & ": only " & stock.ToString() & " left in stock.")
+                            Return Reject(tx, SaleResult.OutOfStock, label.Trim() & ": only " & Units.Format(stock, unit) & " left in stock.")
                         End If
 
                         Dim price As Decimal = Convert.ToDecimal(row("selling_price"))
@@ -343,11 +350,13 @@ Public Module PosRepository
                         pl.ProductId = line.ProductId
                         pl.Name = row("name").ToString()
                         pl.Size = row("measurement").ToString()
+                        pl.Unit = unit
                         pl.Qty = line.Qty
                         pl.Price = price
                         pl.Cost = Convert.ToDecimal(row("cost_price"))
                         priced.Add(pl)
-                        subtotal += pl.Qty * pl.Price
+                        ' each line is rounded to the centavo (0.5 kg x 120.00 = 60.00); the subtotal adds the lines
+                        subtotal += Units.LineTotal(pl.Qty, pl.Price)
                         costTotal += pl.Qty * pl.Cost
                     Next
 
@@ -494,28 +503,29 @@ Public Module PosRepository
                     ' ---- items, stock out, movements, oldest delivery first
                     For Each pl As Priced In priced
                         Run(conn, tx,
-                            "INSERT INTO sale_items (sale_id, product_id, product_name, measurement, qty, unit_price, cost_price, line_total) " &
-                            "VALUES (@s, @p, @n, @m, @q, @u, @c, @l)",
-                            "@s", saleId, "@p", pl.ProductId, "@n", pl.Name, "@m", pl.Size, "@q", pl.Qty, "@u", pl.Price, "@c", pl.Cost, "@l", pl.Qty * pl.Price)
+                            "INSERT INTO sale_items (sale_id, product_id, product_name, measurement, unit, qty, unit_price, cost_price, line_total) " &
+                            "VALUES (@s, @p, @n, @m, @un, @q, @u, @c, @l)",
+                            "@s", saleId, "@p", pl.ProductId, "@n", pl.Name, "@m", pl.Size, "@un", pl.Unit, "@q", pl.Qty, "@u", pl.Price, "@c", pl.Cost,
+                            "@l", Units.LineTotal(pl.Qty, pl.Price))
 
                         Dim took As Integer = Run(conn, tx,
                             "UPDATE products SET qty_on_hand = qty_on_hand - @q WHERE id = @p AND qty_on_hand >= @q", "@q", pl.Qty, "@p", pl.ProductId)
                         If took <> 1 Then Return Reject(tx, SaleResult.OutOfStock, pl.Name & " " & pl.Size & ": the stock just changed. Try again.")
 
-                        Dim balance As Integer = Convert.ToInt32(Scalar(conn, tx, "SELECT qty_on_hand FROM products WHERE id = @p", "@p", pl.ProductId))
+                        Dim balance As Decimal = Convert.ToDecimal(Scalar(conn, tx, "SELECT qty_on_hand FROM products WHERE id = @p", "@p", pl.ProductId))
                         Run(conn, tx,
                             "INSERT INTO inventory_movements (product_id, movement_type, qty_change, balance_after, reference_type, reference_id, user_id) " &
                             "VALUES (@p, 'sale_out', @q, @b, 'sale', @s, @u)",
                             "@p", pl.ProductId, "@q", -pl.Qty, "@b", balance, "@s", saleId, "@u", If(req.CashierId > 0, CObj(req.CashierId), Nothing))
 
-                        Dim remaining As Integer = pl.Qty
+                        Dim remaining As Decimal = pl.Qty
                         Dim batches As DataTable = Rows(conn, tx,
                             "SELECT di.id, di.qty_remaining FROM delivery_items di " &
                             "INNER JOIN deliveries d ON d.id = di.delivery_id AND d.status = 'sent' " &
                             "WHERE di.product_id = @p AND di.qty_remaining > 0 ORDER BY d.sent_at, di.id FOR UPDATE", "@p", pl.ProductId)
                         For Each b As DataRow In batches.Rows
-                            If remaining <= 0 Then Exit For
-                            Dim take As Integer = Math.Min(remaining, Convert.ToInt32(b("qty_remaining")))
+                            If remaining <= 0D Then Exit For
+                            Dim take As Decimal = Math.Min(remaining, Convert.ToDecimal(b("qty_remaining")))
                             Run(conn, tx, "UPDATE delivery_items SET qty_remaining = qty_remaining - @t WHERE id = @i", "@t", take, "@i", Convert.ToInt32(b("id")))
                             remaining -= take
                         Next

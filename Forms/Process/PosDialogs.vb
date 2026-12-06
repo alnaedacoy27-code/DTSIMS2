@@ -4,23 +4,47 @@ Option Explicit On
 Imports System.Drawing
 Imports System.Windows.Forms
 
-''' <summary>Type a quantity on the number pad (or the keyboard).</summary>
+''' <summary>
+''' How much to sell, on the number pad (or the keyboard).
+''' Pieces: a whole number. Kilos: a weight (quick 1/4, 1/2, 1, 2, 5 kg or typed to the gram),
+''' or a peso amount that is turned into the weight ("P50 worth" at P120.00 per kg = 0.416 kg).
+''' </summary>
 Public Class QtyDialog
     Inherits ModalDialog
 
-    Private ReadOnly _max As Integer
+    Private ReadOnly _max As Decimal
+    Private ReadOnly _unit As String
+    Private ReadOnly _price As Decimal
     Private ReadOnly _buffer As New AmountBuffer()
     Private ReadOnly _display As New Label()
+    Private ReadOnly _equals As New Label()
     Private ReadOnly _pad As New NumpadPad()
     Private ReadOnly _save As New MaroonButton()
     Private ReadOnly _cancel As New MaroonButton()
+    Private ReadOnly _byKilo As New MaroonButton()
+    Private ReadOnly _byPeso As New MaroonButton()
+    Private _pesoMode As Boolean
 
-    Public Property Quantity As Integer
+    ''' <summary>The chosen pieces, or kilos (3 decimals).</summary>
+    Public Property Quantity As Decimal
 
-    Public Sub New(itemLabel As String, currentQty As Integer, maxQty As Integer)
-        MyBase.New("Quantity", itemLabel & "  -  " & maxQty.ToString() & " in stock", 440, 660)
+    ''' <summary>Pieces.</summary>
+    Public Sub New(itemLabel As String, currentQty As Decimal, maxQty As Decimal)
+        Me.New(itemLabel, currentQty, maxQty, Units.Piece, 0D)
+    End Sub
+
+    Public Sub New(itemLabel As String, currentQty As Decimal, maxQty As Decimal, unit As String, unitPrice As Decimal)
+        MyBase.New(If(Units.IsKilo(unit), "Weight", "Quantity"),
+                   itemLabel & "  -  " & Units.Format(maxQty, unit) & " in stock" &
+                   If(Units.IsKilo(unit), "   |   " & Currency.Format(unitPrice) & " per kg", ""),
+                   If(Units.IsKilo(unit), 640, 440), 660)
         _max = maxQty
-        _buffer.AllowDecimal = False
+        _unit = Units.Normalize(unit)
+        _price = unitPrice
+        Dim kilo As Boolean = Units.IsKilo(_unit)
+
+        _buffer.AllowDecimal = kilo
+        _buffer.MaxDecimals = If(kilo, 3, 0)
         _buffer.MaxIntegerDigits = 6
         _buffer.SetValue(currentQty)
 
@@ -31,37 +55,125 @@ Public Class QtyDialog
         _display.Font = Theme.MakeFont("Segoe UI Semibold", 30.0F)
         _display.ForeColor = Theme.Maroon
         _display.BackColor = Theme.MaroonTint
+        Controls.Add(_display)
 
-        _pad.Location = New Point(Theme.S(40), Theme.S(190))
+        Dim padTop As Integer = Theme.S(190)
+        If kilo Then
+            ' what the weight costs (or what the peso amount weighs), under the display
+            _equals.AutoSize = False
+            _equals.Location = New Point(Theme.S(40), Theme.S(178))
+            _equals.Size = New Size(Theme.S(360), Theme.S(26))
+            _equals.TextAlign = ContentAlignment.MiddleRight
+            _equals.Font = Theme.MakeFont("Segoe UI Semibold", 11.0F)
+            _equals.ForeColor = Theme.TextDark
+            Controls.Add(_equals)
+            padTop = Theme.S(210)
+
+            ' right column: weigh in kilos or in pesos, then the quick weights
+            Dim colX As Integer = Theme.S(420)
+            SetupToggle(_byKilo, "Kilos", New Point(colX, Theme.S(104)))
+            SetupToggle(_byPeso, "Pesos", New Point(colX + Theme.S(94), Theme.S(104)))
+            AddHandler _byKilo.Click, Sub(s, e) SetPesoMode(False)
+            AddHandler _byPeso.Click, Sub(s, e) SetPesoMode(True)
+
+            Dim quick As Decimal() = {0.25D, 0.5D, 1D, 2D, 5D}
+            Dim labels As String() = {"¼ kg", "½ kg", "1 kg", "2 kg", "5 kg"}
+            For i As Integer = 0 To quick.Length - 1
+                Dim b As New MaroonButton()
+                b.Text = labels(i)
+                b.Tag = quick(i)
+                b.MakeSecondary()
+                b.Font = Theme.MakeFont("Segoe UI Semibold", 13.0F)
+                b.Size = New Size(Theme.S(180), Theme.S(54))
+                b.Location = New Point(colX, padTop + i * Theme.S(69))
+                AddHandler b.Click, AddressOf OnQuick
+                Controls.Add(b)
+            Next
+        End If
+
+        _pad.Location = New Point(Theme.S(40), padTop)
         _pad.Size = New Size(Theme.S(360), Theme.S(330))
         AddHandler _pad.KeyPressed, AddressOf OnPadKey
+        Controls.Add(_pad)
 
-        Message.Location = New Point(Theme.S(40), Theme.S(528))
-        Message.Size = New Size(Theme.S(360), Theme.S(26))
+        Dim msgTop As Integer = padTop + Theme.S(338)
+        Dim width As Integer = Theme.S(If(kilo, 640, 440))
+        Message.Location = New Point(Theme.S(40), msgTop)
+        Message.Size = New Size(width - Theme.S(80), Theme.S(26))
 
         _cancel.Text = "Cancel"
         _cancel.MakeSecondary()
         _cancel.Size = New Size(Theme.S(170), Theme.S(54))
-        _cancel.Location = New Point(Theme.S(40), Theme.S(566))
+        _cancel.Location = New Point(Theme.S(40), msgTop + Theme.S(38))
         AddHandler _cancel.Click, AddressOf OnCancel
 
-        _save.Text = "Set quantity"
+        _save.Text = If(kilo, "Set weight", "Set quantity")
         _save.Size = New Size(Theme.S(180), Theme.S(54))
-        _save.Location = New Point(Theme.S(220), Theme.S(566))
+        _save.Location = New Point(width - Theme.S(40) - _save.Width, msgTop + Theme.S(38))
         AddHandler _save.Click, AddressOf OnSave
 
-        Controls.Add(_display)
-        Controls.Add(_pad)
         Controls.Add(_cancel)
         Controls.Add(_save)
-        ClientSize = New Size(Theme.S(440), Theme.S(566) + Theme.S(54) + Theme.S(24))
+        ClientSize = New Size(width, _save.Bottom + Theme.S(24))
         AcceptButton = _save
         CancelButton = _cancel
+        If kilo Then SetPesoMode(False) Else Refresh2()
+    End Sub
+
+    Private Sub SetupToggle(b As MaroonButton, text As String, at As Point)
+        b.Text = text
+        b.Size = New Size(Theme.S(86), Theme.S(44))
+        b.Location = at
+        b.Font = Theme.MakeFont("Segoe UI Semibold", 11.0F)
+        Controls.Add(b)
+    End Sub
+
+    ''' <summary>Pesos: the number typed is money (2 decimals) and the weight is worked out from the price per kg.</summary>
+    Private Sub SetPesoMode(peso As Boolean)
+        If peso AndAlso _price <= 0D Then Return
+        Dim kilos As Decimal = CurrentKilos()
+        _pesoMode = peso
+        _buffer.MaxDecimals = If(peso, 2, 3)
+        ' keep what was typed meaningful when switching: kilos become their price, a price becomes its kilos
+        _buffer.SetValue(If(peso, If(kilos > 0D, Units.LineTotal(kilos, _price), 0D), kilos))
+        If peso Then _byPeso.MakePrimary() Else _byPeso.MakeSecondary()
+        If peso Then _byKilo.MakeSecondary() Else _byKilo.MakePrimary()
+        ShowMessage("", False)
         Refresh2()
     End Sub
 
+    ''' <summary>The weight (or pieces) the screen stands for right now.</summary>
+    Private Function CurrentKilos() As Decimal
+        If Not _pesoMode Then Return _buffer.Value
+        If _price <= 0D Then Return 0D
+        ' never more than the customer asked to pay for: round the weight DOWN to the gram
+        Return Math.Floor(_buffer.Value / _price * 1000D) / 1000D
+    End Function
+
     Private Sub Refresh2()
-        _display.Text = If(_buffer.Text.Length = 0, "0", _buffer.Text)
+        Dim t As String = If(_buffer.Text.Length = 0, "0", _buffer.Text)
+        If Not Units.IsKilo(_unit) Then
+            _display.Text = t
+            Return
+        End If
+        If _pesoMode Then
+            _display.Text = Currency.Peso & " " & t
+            Dim kg As Decimal = CurrentKilos()
+            _equals.Text = If(kg > 0D, "= " & Units.Format(kg, _unit) & "  (charged " & Currency.Format(Units.LineTotal(kg, _price)) & ")", "")
+        Else
+            _display.Text = t & " kg"
+            Dim kg As Decimal = _buffer.Value
+            _equals.Text = If(kg > 0D, "= " & Currency.Format(Units.LineTotal(kg, _price)), "")
+        End If
+    End Sub
+
+    Private Sub OnQuick(sender As Object, e As EventArgs)
+        Dim b As Control = TryCast(sender, Control)
+        If b Is Nothing Then Return
+        If _pesoMode Then SetPesoMode(False)
+        _buffer.SetValue(CDec(b.Tag))
+        ShowMessage("", False)
+        Refresh2()
     End Sub
 
     Private Sub OnPadKey(key As String)
@@ -84,13 +196,18 @@ Public Class QtyDialog
     End Sub
 
     Private Sub OnSave(sender As Object, e As EventArgs)
-        Dim q As Integer = CInt(_buffer.Value)
-        If q <= 0 Then
-            ShowMessage("Enter a quantity of 1 or more.", True)
+        Dim q As Decimal = CurrentKilos()
+        If _pesoMode AndAlso q <= 0D AndAlso _buffer.Value > 0D Then
+            ShowMessage("That amount is less than 1 gram's worth.", True)
+            Return
+        End If
+        Dim problem As String = Units.Problem(q, _unit)
+        If problem.Length > 0 Then
+            ShowMessage(problem, True)
             Return
         End If
         If q > _max Then
-            ShowMessage("Only " & _max.ToString() & " in stock.", True)
+            ShowMessage("Only " & Units.Format(_max, _unit) & " in stock.", True)
             Return
         End If
         Quantity = q

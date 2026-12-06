@@ -757,10 +757,10 @@ Public Module SystemReset
         Dim l As New List(Of ResetSection)()
         l.Add(New ResetSection("sales", "Sales and receipts", "Every sale and receipt. Customer point balances stay."))
         l.Add(New ResetSection("deliveries", "Deliveries", "Every supplier delivery and its items."))
-        l.Add(New ResetSection("stock", "Stock levels", "Sets every product's stock to 0 and clears the stock movement log."))
+        l.Add(New ResetSection("stock", "Stock levels", "Sets every product's stock to 0 and clears the stock movement log and the supplier returns."))
         l.Add(New ResetSection("products", "Products and categories", "Every product and category. Also clears sales, deliveries and stock, which use them.",
                                "sales", "deliveries", "stock"))
-        l.Add(New ResetSection("suppliers", "Suppliers", "Every supplier. Also clears deliveries, which use them.", "deliveries"))
+        l.Add(New ResetSection("suppliers", "Suppliers", "Every supplier. Also clears deliveries and supplier returns, which use them.", "deliveries"))
         l.Add(New ResetSection("customers", "Customers and points", "Every loyalty customer and their points. Past sales keep the customer's name."))
         l.Add(New ResetSection("discounts", "Discounts", "Every discount. Past sales keep the discount's name."))
         l.Add(New ResetSection("payment_methods", "Payment methods", "Every payment method except Cash. Past sales keep the method's name."))
@@ -804,6 +804,11 @@ Public Module SystemReset
                 Dim changeFloor As Long = BackupService.ChangeLogTop(conn)
                 Using tx As MySqlTransaction = conn.BeginTransaction()
                     ' children before parents, so every foreign key stays satisfied
+                    If keys.Contains("stock") OrElse keys.Contains("suppliers") Then
+                        Say(progress, "Clearing supplier returns...")
+                        Run(conn, tx, "DELETE FROM supplier_returns")
+                        emptied.Add("supplier_returns")
+                    End If
                     If keys.Contains("sales") Then
                         Say(progress, "Clearing sales and receipts...")
                         Run(conn, tx, "UPDATE points_ledger SET sale_id = NULL WHERE sale_id IS NOT NULL")

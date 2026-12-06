@@ -20,6 +20,8 @@ Public Enum SaveResult
     Invalid
     ''' <summary>Suppliers: this contact number already belongs to another contact person.</summary>
     NumberTaken
+    ''' <summary>Products: per piece / per kilo cannot change once the item has stock, deliveries or sales.</summary>
+    UnitLocked
 End Enum
 
 ''' <summary>Makes "2 x 2 x 3 MM" and "2X2X3mm" the same thing: 2x2x3mm.</summary>
@@ -128,7 +130,7 @@ Public Module ProductRepository
     ''' <summary>categoryId = 0 means all categories.</summary>
     Public Function GetProducts(search As String, categoryId As Integer) As DataTable
         Dim sql As String =
-            "SELECT p.id, p.category_id, c.name AS category, p.name, p.measurement, p.barcode, " &
+            "SELECT p.id, p.category_id, c.name AS category, p.name, p.measurement, p.unit, p.barcode, " &
             "p.qty_on_hand, p.low_stock_threshold, p.created_at " &
             "FROM products p INNER JOIN categories c ON c.id = p.category_id WHERE 1 = 1 "
 
@@ -147,7 +149,7 @@ Public Module ProductRepository
 
     Public Function GetProduct(id As Integer) As DataRow
         Dim dt As DataTable = Db.Table(
-            "SELECT id, category_id, name, measurement, barcode FROM products WHERE id = @id", Db.Params("@id", id))
+            "SELECT id, category_id, name, measurement, unit, barcode, qty_on_hand FROM products WHERE id = @id", Db.Params("@id", id))
         If dt.Rows.Count = 0 Then Return Nothing
         Return dt.Rows(0)
     End Function
@@ -175,7 +177,8 @@ Public Module ProductRepository
     End Function
 
     ''' <summary>Adds a product size. A blank barcode gets an automatic one (EAN-13).</summary>
-    Public Function CreateProduct(categoryId As Integer, name As String, measurement As String, barcode As String) As SaveResult
+    Public Function CreateProduct(categoryId As Integer, name As String, measurement As String, barcode As String,
+                                  Optional unit As String = Units.Piece) As SaveResult
         If String.IsNullOrWhiteSpace(name) OrElse MeasurementRules.Normalize(measurement).Length = 0 Then Return SaveResult.Invalid
 
         Dim code As String = If(barcode, "").Trim().ToUpperInvariant()
@@ -187,10 +190,11 @@ Public Module ProductRepository
                 Try
                     Dim id As Long
                     Using cmd As New MySqlCommand(
-                        "INSERT INTO products (category_id, name, measurement, barcode) VALUES (@c, @n, @m, @b)", conn, tx)
+                        "INSERT INTO products (category_id, name, measurement, unit, barcode) VALUES (@c, @n, @m, @u, @b)", conn, tx)
                         cmd.Parameters.AddWithValue("@c", categoryId)
                         cmd.Parameters.AddWithValue("@n", name.Trim())
                         cmd.Parameters.AddWithValue("@m", MeasurementRules.Normalize(measurement))
+                        cmd.Parameters.AddWithValue("@u", Units.Normalize(unit))
                         cmd.Parameters.AddWithValue("@b", code)
                         cmd.ExecuteNonQuery()
                         id = cmd.LastInsertedId
@@ -214,17 +218,35 @@ Public Module ProductRepository
         End Using
     End Function
 
-    Public Function UpdateProduct(id As Integer, categoryId As Integer, name As String, measurement As String, barcode As String) As SaveResult
+    ''' <summary>
+    ''' unit = Nothing keeps the current one. The unit can only change while the item has no stock, deliveries or sales
+    ''' (10 pieces must never become 10 kg): then UnitLocked.
+    ''' </summary>
+    Public Function UpdateProduct(id As Integer, categoryId As Integer, name As String, measurement As String, barcode As String,
+                                  Optional unit As String = Nothing) As SaveResult
         If String.IsNullOrWhiteSpace(name) OrElse MeasurementRules.Normalize(measurement).Length = 0 Then Return SaveResult.Invalid
         Try
+            If unit IsNot Nothing AndAlso UnitLocked(id, Units.Normalize(unit)) Then Return SaveResult.UnitLocked
             Dim rows As Integer = Db.NonQuery(
-                "UPDATE products SET category_id = @c, name = @n, measurement = @m, barcode = @b WHERE id = @id",
+                "UPDATE products SET category_id = @c, name = @n, measurement = @m, barcode = @b, unit = COALESCE(@u, unit) WHERE id = @id",
                 Db.Params("@c", categoryId, "@n", name.Trim(), "@m", MeasurementRules.Normalize(measurement),
-                          "@b", If(barcode, "").Trim().ToUpperInvariant(), "@id", id))
+                          "@b", If(barcode, "").Trim().ToUpperInvariant(), "@u", If(unit Is Nothing, Nothing, CObj(Units.Normalize(unit))), "@id", id))
             Return If(rows = 1, SaveResult.Ok, SaveResult.NotFound)
         Catch ex As MySqlException
             Return Classify(ex)
         End Try
+    End Function
+
+    ''' <summary>True when the unit would change but the item already has stock, deliveries, sales or returns.</summary>
+    Public Function UnitLocked(id As Integer, newUnit As String) As Boolean
+        Dim cur As Object = Db.Scalar("SELECT unit FROM products WHERE id = @id", Db.Params("@id", id))
+        If cur Is Nothing OrElse cur Is DBNull.Value OrElse Units.Normalize(cur) = Units.Normalize(newUnit) Then Return False
+        Dim used As Object = Db.Scalar(
+            "SELECT (SELECT qty_on_hand FROM products WHERE id = @id) <> 0 " &
+            "OR EXISTS (SELECT 1 FROM delivery_items WHERE product_id = @id) " &
+            "OR EXISTS (SELECT 1 FROM sale_items WHERE product_id = @id) " &
+            "OR EXISTS (SELECT 1 FROM supplier_returns WHERE product_id = @id)", Db.Params("@id", id))
+        Return Convert.ToInt32(used) <> 0
     End Function
 
     ''' <summary>Products that already have deliveries or sales cannot be deleted (InUse).</summary>

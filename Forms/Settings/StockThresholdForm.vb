@@ -37,7 +37,7 @@ Public Class StockThresholdForm
     Private ReadOnly _dName As New Label()
     Private ReadOnly _dSub As New Label()
     Private ReadOnly _dStock As New Label()
-    Private ReadOnly _value As New InputField("Warn me when stock is this low (0 = no warning)", InputKind.WholeNumber, ContentW, True)
+    Private ReadOnly _value As New InputField("Warn me when stock is this low (0 = no warning)", InputKind.WholeNumber, 268, True)
     Private ReadOnly _allSizes As New CheckBox()
     Private ReadOnly _save As New MaroonButton()
     Private ReadOnly _msg As New Label()
@@ -45,6 +45,7 @@ Public Class StockThresholdForm
     Private ReadOnly _catIds As New List(Of Integer)()
     Private _loading As Boolean
     Private _selectedId As Integer
+    Private _unit As String = Units.Piece
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
@@ -95,6 +96,7 @@ Public Class StockThresholdForm
 
         _header.Controls.Add(_title)
         _header.Controls.Add(_subtitle)
+        HeaderLayout.FitSubtitle(_header, _subtitle)
     End Sub
 
     Private Sub BuildBar()
@@ -325,8 +327,8 @@ Public Class StockThresholdForm
 
         Dim c As Rectangle = e.CellBounds
         Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
-        TextRenderer.DrawText(e.Graphics, row("name").ToString(), NameFont, New Rectangle(c.X + 10, c.Y + 10, c.Width - 14, 20), Theme.TextDark, flags)
-        TextRenderer.DrawText(e.Graphics, row("category").ToString(), Theme.FontSmall, New Rectangle(c.X + 10, c.Y + 31, c.Width - 14, 18), Theme.TextMuted, flags)
+        TextRenderer.DrawText(e.Graphics, row("name").ToString(), NameFont, New Rectangle(c.X + Theme.S(10), c.Y + Theme.S(10), c.Width - Theme.S(14), Theme.S(20)), Theme.TextDark, flags)
+        TextRenderer.DrawText(e.Graphics, row("category").ToString(), Theme.FontSmall, New Rectangle(c.X + Theme.S(10), c.Y + Theme.S(31), c.Width - Theme.S(14), Theme.S(18)), Theme.TextMuted, flags)
         e.Handled = True
     End Sub
 
@@ -338,8 +340,11 @@ Public Class StockThresholdForm
                     e.Value = "-"
                     e.FormattingApplied = True
                 End If
-            Case "alert"
-                e.Value = If(Convert.ToInt32(e.Value) = 0, "not set", e.Value.ToString())
+            Case "alert", "stock"
+                Dim drv As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
+                Dim unit As Object = If(drv Is Nothing, Nothing, drv("unit"))
+                Dim v As Decimal = If(e.Value Is Nothing OrElse e.Value Is DBNull.Value, 0D, Convert.ToDecimal(e.Value))
+                e.Value = If(_grid.Columns(e.ColumnIndex).Name = "alert" AndAlso v = 0D, "not set", Units.Format(v, unit))
                 e.FormattingApplied = True
         End Select
     End Sub
@@ -371,10 +376,14 @@ Public Class StockThresholdForm
         _dName.Text = row("name").ToString()
         Dim m As String = row("measurement").ToString()
         _dSub.Text = row("category").ToString() & If(m.Length > 0, "   |   " & m, "")
-        _dStock.Text = "In stock now: " & Convert.ToInt32(row("qty_on_hand")).ToString()
+        _unit = Units.Normalize(row("unit"))
+        _dStock.Text = "In stock now: " & Units.Format(row("qty_on_hand"), _unit)
+        ' kilos can warn at 2.5 kg; pieces at a whole number
+        _value.Kind = If(Units.IsKilo(_unit), InputKind.Weight, InputKind.WholeNumber)
+        _value.Caption = "Warn me when stock is this low (" & If(Units.IsKilo(_unit), "kg", "pieces") & ", 0 = no warning)"
 
         If changed OrElse resetEditor Then
-            _value.Value = Convert.ToInt32(row("low_stock_threshold")).ToString()
+            _value.Value = Convert.ToDecimal(row("low_stock_threshold")).ToString("0.###", Globalization.CultureInfo.InvariantCulture)
             _allSizes.Checked = False
             _msg.Text = ""
         End If
@@ -395,11 +404,19 @@ Public Class StockThresholdForm
             Return
         End If
 
-        Dim v As Integer = Integer.Parse(_value.Value.Trim())
+        Dim v As Decimal = Decimal.Parse(_value.Value.Trim(), Globalization.CultureInfo.InvariantCulture)
+        If v > 0D Then
+            Dim unitProblem As String = Units.Problem(v, _unit)
+            If unitProblem.Length > 0 Then
+                _msg.ForeColor = Theme.AlertRed
+                _msg.Text = unitProblem
+                Return
+            End If
+        End If
         Try
-            DeliveryHelpers.SaveThreshold(_selectedId, v, _allSizes.Checked, _dName.Text & " " & _dSub.Text)
+            DeliveryHelpers.SaveThreshold(_selectedId, v, _allSizes.Checked, _dName.Text & " " & _dSub.Text, _unit)
             _msg.ForeColor = Color.FromArgb(22, 130, 60)
-            _msg.Text = If(v = 0, "Warning turned off for this item.", "Saved. The warning appears at " & v.ToString() & " or less.")
+            _msg.Text = If(v = 0D, "Warning turned off for this item.", "Saved. The warning appears at " & Units.Format(v, _unit) & " or less.")
             _allSizes.Checked = False
             LoadProducts()
         Catch ex As Exception
@@ -413,10 +430,10 @@ End Class
 ''' <summary>Small shared helper so the threshold write and its audit entry stay together.</summary>
 Public Module DeliveryHelpers
 
-    Public Sub SaveThreshold(productId As Integer, value As Integer, allSizes As Boolean, label As String)
+    Public Sub SaveThreshold(productId As Integer, value As Decimal, allSizes As Boolean, label As String, Optional unit As String = Units.Piece)
         LowStockAlerts.SetThreshold(productId, value, allSizes)
         AuditLog.Write("EDIT", "Stock Threshold",
-                       "Set the low-stock warning of " & label.Trim() & " to " & value.ToString() & If(allSizes, " (all sizes)", ""))
+                       "Set the low-stock warning of " & label.Trim() & " to " & Units.Format(value, unit) & If(allSizes, " (all sizes)", ""))
     End Sub
 
 End Module

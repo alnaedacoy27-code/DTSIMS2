@@ -11,7 +11,9 @@ Imports System.Globalization
 Public Class ReceiptLine
     Public Property Name As String = ""
     Public Property Size As String = ""
-    Public Property Qty As Integer
+    ''' <summary>Pieces, or kilos (3 decimals) when Unit is Units.Kilo.</summary>
+    Public Property Qty As Decimal
+    Public Property Unit As String = Units.Piece
     Public Property UnitPrice As Decimal
     Public Property LineTotal As Decimal
 End Class
@@ -152,7 +154,11 @@ Public Module ReceiptRenderer
 
             For Each l As ReceiptLine In m.Lines
                 p.Wrapped(l.Name & If(l.Size.Length > 0, " " & l.Size, ""), p.Normal)
-                p.Row("   " & l.Qty.ToString() & " x " & Num(l.UnitPrice), Num(l.LineTotal), p.Normal)
+                ' pieces: "3 x 50.00"; kilos: "0.5 kg x 120.00/kg"
+                Dim qtyText As String = If(Units.IsKilo(l.Unit),
+                    Units.Format(l.Qty, l.Unit) & " x " & Num(l.UnitPrice) & "/kg",
+                    Units.Number(l.Qty) & " x " & Num(l.UnitPrice))
+                p.Row("   " & qtyText, Num(l.LineTotal), p.Normal)
             Next
             p.Rule()
 

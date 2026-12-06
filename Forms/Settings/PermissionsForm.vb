@@ -98,11 +98,16 @@ Public Class PermissionsForm
         _title.ForeColor = Theme.Maroon
         _title.Text = "Permission Maintenance"
         _title.Location = New Point(Theme.S(28), Theme.S(10))
-        _subtitle.AutoSize = True
+        _subtitle.AutoSize = False
         _subtitle.Font = Theme.FontBase
         _subtitle.ForeColor = Theme.TextMuted
         _subtitle.Text = "Click a folder to open it. Click a folder's switch to set the whole folder. A setting for one person wins over their role; the Superadmin can always open everything."
         _subtitle.Location = New Point(Theme.S(31), Theme.S(48))
+        ' two lines: the explanation is long and must stay readable at every text size
+        Dim lineH As Integer = TextRenderer.MeasureText("Ag", _subtitle.Font).Height
+        _subtitle.Size = New Size(Theme.S(900), lineH * 2 + Theme.S(2))
+        _header.Height = Theme.S(48) + _subtitle.Height + Theme.S(8)
+        AddHandler _header.Resize, Sub(s, e) _subtitle.Width = Math.Max(Theme.S(300), _header.ClientSize.Width - _subtitle.Left - Theme.S(28))
         _header.Controls.AddRange(New Control() {_title, _subtitle})
 
         ' tabs + actions

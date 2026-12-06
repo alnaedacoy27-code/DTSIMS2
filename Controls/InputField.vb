@@ -31,6 +31,8 @@ Public Enum InputKind
     WholeNumber
     ''' <summary>Money / decimals with up to 2 decimal places.</summary>
     Money
+    ''' <summary>Kilos: up to 3 decimal places (0.5, 2.25, 0.125).</summary>
+    Weight
     ' Size of a product: 2x2x3mm, 10mm x 6m, 4x8 0.4mm ...
     Measurement
     ' Barcode text: letters, numbers and dash (a scanner types it)
@@ -46,6 +48,7 @@ Public Module InputRules
 
     Private ReadOnly MobileLive As New Regex("^(0(9\d{0,9})?)?$")
     Private ReadOnly MoneyLive As New Regex("^\d{0,9}(\.\d{0,2})?$")
+    Private ReadOnly WeightLive As New Regex("^\d{0,6}(\.\d{0,3})?$")
     Private ReadOnly UsernameFull As New Regex("^[A-Za-z0-9._\-]{3,30}$")
     Private ReadOnly MobileFull As New Regex("^09\d{9}$")
     ' name@domain.tld: no leading/trailing/double dots, domain labels that do not start or end with a dash
@@ -78,6 +81,8 @@ Public Module InputRules
                 Return 9
             Case InputKind.Money
                 Return 12
+            Case InputKind.Weight
+                Return 10
             Case InputKind.Measurement
                 Return 60
             Case InputKind.Barcode
@@ -125,7 +130,7 @@ Public Module InputRules
             Case InputKind.Address
                 ' also + : ; for a Google Maps Plus Code (G4J5+WV6) and "Blk 3; Lot 5"
                 Return Char.IsLetterOrDigit(c) OrElse " .,#'/()&-+:;".IndexOf(c) >= 0
-            Case InputKind.Money
+            Case InputKind.Money, InputKind.Weight
                 Return IsDigit(c) OrElse c = "."c
             Case InputKind.Measurement
                 Return Char.IsLetterOrDigit(c) OrElse " .,*/-""'()#".IndexOf(c) >= 0
@@ -149,6 +154,8 @@ Public Module InputRules
                 Return MobileLive.IsMatch(proposed)
             Case InputKind.Money
                 Return MoneyLive.IsMatch(proposed)
+            Case InputKind.Weight
+                Return WeightLive.IsMatch(proposed)
         End Select
         Return True
     End Function
@@ -256,7 +263,7 @@ Public Module InputRules
                 Dim pw As String = PasswordProblem(t)
                 If pw.Length > 0 Then Return pw
 
-            Case InputKind.WholeNumber, InputKind.Money
+            Case InputKind.WholeNumber, InputKind.Money, InputKind.Weight
                 Dim v As Decimal
                 If Not Decimal.TryParse(t, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, v) Then
                     Return name & " must be a number."
@@ -369,6 +376,8 @@ Public Class InputField
     End Sub
 
     Private Sub Setup(caption As String, fieldWidth As Integer)
+        ' widths are given at the Default text size and grow with Settings > Text Size, like everything else
+        fieldWidth = Theme.S(fieldWidth)
         _captionText = caption
         Size = New Size(fieldWidth, Theme.S(70))
         BackColor = Color.White
@@ -400,6 +409,16 @@ Public Class InputField
         _box.Controls.Add(_text)
         Controls.Add(_caption)
         Controls.Add(_box)
+    End Sub
+
+    ''' <summary>A screen may narrow the field to fit (e.g. the POS search with Large text): the box follows.</summary>
+    Protected Overrides Sub OnResize(e As EventArgs)
+        MyBase.OnResize(e)
+        If _box.Width <> Width Then
+            _box.Width = Width
+            _text.Width = Math.Max(Theme.S(20), Width - Theme.S(24))
+            _box.Invalidate()
+        End If
     End Sub
 
     ' ------------------------------------------------------------------ settings

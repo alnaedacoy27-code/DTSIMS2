@@ -20,6 +20,7 @@ Public Class InventoryForm
     Private ReadOnly _header As New Panel()
     Private ReadOnly _title As New Label()
     Private ReadOnly _subtitle As New Label()
+    Private ReadOnly _btnDamaged As New MaroonButton()
 
     Private ReadOnly _stats As New FlowLayoutPanel()
     Private ReadOnly _cardItems As New StatCard()
@@ -90,8 +91,33 @@ Public Class InventoryForm
         _subtitle.Text = "What you have in stock right now. Filter by category, supplier or one delivery"
         _subtitle.Location = New Point(Theme.S(35), Theme.S(50))
 
+        _btnDamaged.Text = "Mark damaged / rusted"
+        _btnDamaged.MakeSecondary()
+        _btnDamaged.Size = New Size(Theme.S(230), Theme.S(40))
+        _btnDamaged.Visible = Permissions.CanAccess(AppSession.Role, "supplier_returns")
+        AddHandler _btnDamaged.Click, AddressOf OnMarkDamaged
+        AddHandler _header.Resize, Sub(s, e) _btnDamaged.Location = New Point(Math.Max(Theme.S(300), _header.ClientSize.Width - Theme.S(32) - _btnDamaged.Width), Theme.S(18))
+
         _header.Controls.Add(_title)
         _header.Controls.Add(_subtitle)
+        HeaderLayout.FitSubtitle(_header, _subtitle)
+        _header.Controls.Add(_btnDamaged)
+    End Sub
+
+    ''' <summary>Takes damaged or rusted stock of the selected item out (it goes to Supplier Returns).</summary>
+    Private Sub OnMarkDamaged(sender As Object, e As EventArgs)
+        Dim productId As Integer = 0
+        If _grid.CurrentRow IsNot Nothing Then
+            Dim row As DataRowView = TryCast(_grid.CurrentRow.DataBoundItem, DataRowView)
+            If row IsNot Nothing Then productId = Convert.ToInt32(row("id"))
+        End If
+        If productId = 0 Then
+            Using pick As New ProductPickerDialog("")
+                If pick.ShowDialog(OwnerOf(Me)) <> DialogResult.OK Then Return
+                productId = pick.SelectedProductId
+            End Using
+        End If
+        If SupplierReturnsForm.MarkDamaged(Me, productId) Then LoadInventory()
     End Sub
 
     Private Sub BuildStats()
@@ -188,7 +214,7 @@ Public Class InventoryForm
         ' keep every column readable: when the window is narrow the list scrolls sideways
         Dim mins As Integer() = {230, 100, 130, 80, 80, 150, 100, 130, 100, 130, 110, 120, 120, 120}
         For i As Integer = 0 To _grid.Columns.Count - 1
-            _grid.Columns(i).MinimumWidth = mins(i)
+            _grid.Columns(i).MinimumWidth = Math.Max(_grid.Columns(i).MinimumWidth, Theme.S(mins(i)))
         Next
         AddHandler _grid.CellPainting, AddressOf OnCellPainting
         AddHandler _grid.CellFormatting, AddressOf OnCellFormatting
@@ -365,8 +391,8 @@ Public Class InventoryForm
         e.Graphics.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
 
         Dim c As Rectangle = e.CellBounds
-        Dim qty As Integer = Convert.ToInt32(row("qty_on_hand"))
-        Dim limit As Integer = Convert.ToInt32(row("low_stock_threshold"))
+        Dim qty As Decimal = Convert.ToDecimal(row("qty_on_hand"))
+        Dim limit As Decimal = Convert.ToDecimal(row("low_stock_threshold"))
         Dim status As String = InventoryRepository.StatusOf(qty, limit)
 
         Select Case colName
@@ -376,13 +402,13 @@ Public Class InventoryForm
                 Avatar.PaintInitials(e.Graphics, circle, nm, 10.0F)
                 Dim textX As Integer = circle.Right + Theme.S(12)
                 Dim textW As Integer = Math.Max(Theme.S(10), c.Right - textX - Theme.S(8))
-                TextRenderer.DrawText(e.Graphics, nm, NameFont, New Rectangle(textX, c.Y + 11, textW, 20), Theme.TextDark,
+                TextRenderer.DrawText(e.Graphics, nm, NameFont, New Rectangle(textX, c.Y + Theme.S(11), textW, Theme.S(20)), Theme.TextDark,
                                       TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
-                TextRenderer.DrawText(e.Graphics, row("category").ToString(), Theme.FontSmall, New Rectangle(textX, c.Y + 32, textW, 18),
+                TextRenderer.DrawText(e.Graphics, row("category").ToString(), Theme.FontSmall, New Rectangle(textX, c.Y + Theme.S(32), textW, Theme.S(18)),
                                       Theme.TextMuted, TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
 
             Case "stock"
-                TextRenderer.DrawText(e.Graphics, qty.ToString(), NameFont, New Rectangle(c.X, c.Y, c.Width - 12, c.Height),
+                TextRenderer.DrawText(e.Graphics, Units.Format(qty, row("unit")), NameFont, New Rectangle(c.X, c.Y, c.Width - Theme.S(12), c.Height),
                                       If(status = "In stock", Theme.TextDark, Theme.AlertRed),
                                       TextFormatFlags.Right Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
 
@@ -410,12 +436,13 @@ Public Class InventoryForm
         Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
         If row Is Nothing Then Return
 
+        Dim perKg As String = If(Units.IsKilo(row("unit")), " /kg", "")
         Select Case _grid.Columns(e.ColumnIndex).Name
             Case "cost"
-                e.Value = Currency.FormatCost(e.Value)
+                e.Value = Currency.FormatCost(e.Value) & perKg
                 e.FormattingApplied = True
             Case "price"
-                e.Value = Currency.Format(e.Value)
+                e.Value = Currency.Format(e.Value) & perKg
                 e.FormattingApplied = True
             Case "vat"
                 ' selling prices already include VAT: the VAT inside a price = price x rate / (100 + rate)
@@ -430,10 +457,11 @@ Public Class InventoryForm
                 e.Value = Currency.FormatCost(Convert.ToDecimal(row("selling_price")) - Convert.ToDecimal(row("cost_price")))
                 e.FormattingApplied = True
             Case "value"
-                e.Value = Currency.Format(Convert.ToInt32(row("qty_on_hand")) * Convert.ToDecimal(row("cost_price")))
+                e.Value = Currency.Format(Math.Round(Convert.ToDecimal(row("qty_on_hand")) * Convert.ToDecimal(row("cost_price")), 2, MidpointRounding.AwayFromZero))
                 e.FormattingApplied = True
             Case "alert"
-                e.Value = If(Convert.ToInt32(row("low_stock_threshold")) = 0, "not set", Convert.ToInt32(row("low_stock_threshold")).ToString())
+                Dim limit As Decimal = Convert.ToDecimal(row("low_stock_threshold"))
+                e.Value = If(limit = 0D, "not set", Units.Format(limit, row("unit")))
                 e.FormattingApplied = True
             Case "last"
                 e.Value = If(row("last_delivery") Is DBNull.Value, "-", Convert.ToDateTime(row("last_delivery")).ToString("MMM d, yyyy"))
@@ -447,7 +475,7 @@ Public Class InventoryForm
                 If row("remaining") Is DBNull.Value Then
                     e.Value = "-"
                 Else
-                    e.Value = Convert.ToInt32(row("remaining")).ToString() & " left of " & Convert.ToInt32(row("received")).ToString()
+                    e.Value = Units.Format(row("remaining"), row("unit")) & " left of " & Units.Number(row("received"))
                 End If
                 e.FormattingApplied = True
         End Select

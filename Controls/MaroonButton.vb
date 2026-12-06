@@ -34,6 +34,19 @@ Public Class MaroonButton
         Outline(Theme.AlertRed, Theme.AlertBack)
     End Sub
 
+    ''' <summary>Back to the filled maroon look (e.g. the chosen side of a two-button switch).</summary>
+    Public Sub MakePrimary()
+        _secondary = False
+        _back = Theme.Maroon
+        _fore = Color.White
+        _border = Theme.Maroon
+        BackColor = _back
+        ForeColor = _fore
+        FlatAppearance.BorderSize = 0
+        FlatAppearance.MouseOverBackColor = Theme.MaroonLight
+        FlatAppearance.MouseDownBackColor = Theme.MaroonDark
+    End Sub
+
     Private Sub Outline(accent As Color, hover As Color)
         _secondary = True
         _back = Color.White
