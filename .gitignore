@@ -361,3 +361,6 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Full database copies hold private records. Never upload them.
+/dtsims2_db*.sql
