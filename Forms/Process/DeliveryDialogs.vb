@@ -221,8 +221,9 @@ Public Class ProductPickerDialog
         _newLink.Location = New Point(Theme.S(40), Theme.S(526))
         AddHandler _newLink.LinkClicked, AddressOf OnNewProduct
 
-        Message.Location = New Point(Theme.S(40), Theme.S(548))
-        Message.Size = New Size(Theme.S(480), Theme.S(22))
+        ' Beside the buttons and ending before Cancel: the message box is never transparent, even when empty
+        Message.Location = New Point(Theme.S(40), Theme.S(560))
+        Message.Size = New Size(Theme.S(424), Theme.S(44))
 
         _cancel.Text = "Cancel"
         _cancel.MakeSecondary()
