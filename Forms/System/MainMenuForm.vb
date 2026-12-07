@@ -452,7 +452,7 @@ Public Class MainMenuForm
                                          "another window on this computer", detail)
                 MessageBox.Show(Me,
                     "Your account was just logged in on " & where & "." & Environment.NewLine &
-                    "One account can only be used on one computer at a time, so you have been logged off here." &
+                    "One account can be used on one computer window and one phone at a time, so you have been logged off here. The mobile app stays logged in." &
                     Environment.NewLine & Environment.NewLine &
                     "If that was not you, log in again and ask the Superadmin to change your password.",
                     "Logged in on another computer", MessageBoxButtons.OK, MessageBoxIcon.Warning)

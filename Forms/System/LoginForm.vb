@@ -102,11 +102,17 @@ Public Class LoginForm
                          "another window on this computer", d))
         Next
         Dim where As String = String.Join(", ", names.ToArray())
+        ' only an old DTSIMS2 window left open on this same PC: say that, not "another computer"
+        Dim sameComputer As Boolean = devices.TrueForAll(Function(d As String) String.Equals(d, Environment.MachineName, StringComparison.OrdinalIgnoreCase))
         Dim answer As DialogResult = MessageBox.Show(Me,
-            "This account is already logged in on " & where & "." & Environment.NewLine & Environment.NewLine &
-            "One account can only be used on one computer at a time. If you continue, it will be logged off there " &
-            "(anything not saved on that computer is lost)." & Environment.NewLine & Environment.NewLine &
-            "Log in here and log off the other computer?",
+            If(sameComputer,
+               "DTSIMS2 is already open on this computer with this account, in another window." & Environment.NewLine & Environment.NewLine &
+               "If you continue, that window will be logged off (anything not saved in it is lost).",
+               "This account is already logged in on another computer: " & where & "." & Environment.NewLine & Environment.NewLine &
+               "One account can be used on one computer and one phone at the same time. If you continue, it will be logged off " &
+               "on the other computer (anything not saved there is lost).") & Environment.NewLine & Environment.NewLine &
+            "The mobile app stays logged in." & Environment.NewLine & Environment.NewLine &
+            If(sameComputer, "Log in here and log off the other window?", "Log in here and log off the other computer?"),
             "Already logged in", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2)
         If answer = DialogResult.Yes Then
             AuditLog.Write("LOGIN", "Login", "'" & AppSession.Username & "' logged in; the account was logged off on " & where)
