@@ -278,7 +278,7 @@ Public Class CartLine
 
     Public Sub New(item As CartItem)
         _item = item
-        Height = Theme.S(96)
+        Height = Theme.S(102)
         BackColor = Color.White
         DoubleBuffered = True
 
@@ -312,7 +312,7 @@ Public Class CartLine
     End Sub
 
     Private Sub PlaceButtons()
-        Dim y As Integer = Theme.S(46)
+        Dim y As Integer = Theme.S(52)
         _minus.Location = New Point(Theme.S(14), y)
         _qty.Location = New Point(Theme.S(14) + Theme.S(48) + Theme.S(6), y)
         _plus.Location = New Point(_qty.Right + Theme.S(6), y)
@@ -338,7 +338,7 @@ Public Class CartLine
             Units.Format(_item.Qty, _item.Unit) & " x " & Currency.Format(_item.UnitPrice) & " per kg",
             Currency.Format(_item.UnitPrice) & " each")
         TextRenderer.DrawText(g, priceText & "   |   " & Units.Format(_item.Stock, _item.Unit) & " in stock", Theme.FontSmall,
-                              New Rectangle(Theme.S(14), Theme.S(30), Width - Theme.S(28), Theme.S(16)), Theme.TextMuted, flags Or TextFormatFlags.Left)
+                              New Rectangle(Theme.S(14), Theme.S(30), Width - Theme.S(28), Theme.S(20)), Theme.TextMuted, flags Or TextFormatFlags.Left)
         Using pen As New Pen(Color.FromArgb(238, 238, 238))
             g.DrawLine(pen, Theme.S(12), Height - 1, Width - Theme.S(12), Height - 1)
         End Using

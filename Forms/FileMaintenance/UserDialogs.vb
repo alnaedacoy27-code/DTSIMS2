@@ -215,7 +215,7 @@ Public Class ModalDialog
     Private Sub FitSubtitle()
         Dim s As Label = _subtitle
         If String.IsNullOrEmpty(s.Text) OrElse s.Width <= 0 Then Return
-        Dim need As Integer = TextRenderer.MeasureText(s.Text, s.Font, New Size(s.Width, Integer.MaxValue),
+        Dim need As Integer = TextRenderer.MeasureText(s.Text, s.Font, New Size(s.Width - Theme.S(10), Integer.MaxValue),
                                                        TextFormatFlags.WordBreak Or TextFormatFlags.NoPrefix).Height + Theme.S(4)
         need = Math.Min(need, s.Height * 3)
         Dim extra As Integer = need - s.Height

@@ -544,13 +544,14 @@ Public Class PosForm
         title.Text = "Payment"
         title.Location = New Point(Theme.S(20), Theme.S(14))
         title.Height = Theme.S(40)
+        title.Width = Theme.S(128)
 
         Dim totCap As Label = _lblPayCap
         totCap.AutoSize = False
         totCap.Font = Theme.FontCaption
         totCap.ForeColor = Theme.TextMuted
         totCap.TextAlign = ContentAlignment.MiddleLeft
-        totCap.Size = New Size(Theme.S(300), Theme.S(20))
+        totCap.Size = New Size(Theme.S(230), Theme.S(20))
         totCap.Text = "TOTAL TO PAY"
         totCap.Location = New Point(Theme.S(20), Theme.S(62))
 
@@ -659,7 +660,7 @@ Public Class PosForm
 
         _lblPayWith.Location = New Point(w - Theme.S(20) - _payMethod.Width, Theme.S(62))
         _payMethod.Location = New Point(w - Theme.S(20) - _payMethod.Width, Theme.S(86))
-        _lblPayTotal.Width = Math.Max(Theme.S(160), w - Theme.S(40) - If(_payMethod.Visible, _payMethod.Width + Theme.S(10), 0))
+        _lblPayTotal.Width = Math.Max(Theme.S(160), w - Theme.S(40) - If(_payMethod.Items.Count > 1, _payMethod.Width + Theme.S(10), 0))
         _lblPayLoy.Width = Math.Max(Theme.S(120), w - Theme.S(170))
         _lblReceived.Width = w - Theme.S(40)
         _lblChange.Width = w - Theme.S(40)
@@ -1299,7 +1300,7 @@ Public Class PosForm
         _payMethod.SelectedIndex = 0
         ' with Cash only there is nothing to choose
         _payMethod.Visible = (_methods.Count > 1)
-        _lblPayWith.Visible = _payMethod.Visible
+        _lblPayWith.Visible = (_methods.Count > 1)     ' not _payMethod.Visible: that reads False while the panel is still hidden
         LayoutPay()
     End Sub
 
