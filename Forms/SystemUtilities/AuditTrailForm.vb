@@ -6,7 +6,7 @@ Imports System.Windows.Forms
 
 ''' <summary>
 ''' Utilities > Audit Trail (Superadmin only). A read-only record of every action in the system: who did what,
-''' where and when. Daily / Weekly / Monthly, search, Save PDF, Save Excel and Print. There is no way to edit or
+''' where and when. Daily / Weekly / Monthly / Yearly, search, Save PDF, Save Excel and Print. There is no way to edit or
 ''' delete an entry here. A new entry shows up by itself within about 10 seconds.
 ''' </summary>
 <System.ComponentModel.DesignerCategory("Code")>

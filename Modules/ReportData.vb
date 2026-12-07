@@ -47,56 +47,23 @@ Public Module ReportData
     End Function
 
     ''' <summary>"Sales are up 12% compared with the day before."</summary>
-    Private Function CompareNote(what As String, current As Decimal, previous As Decimal, p As ReportPeriod) As String
-        Dim prev As String = ReportPeriods.PreviousName(p)
+    Private Function CompareNote(what As String, current As Decimal, previous As Decimal, prev As String) As String
         If current = 0D AndAlso previous = 0D Then Return ""
-        If previous = 0D Then Return what & " had nothing " & prev & "."
+        If previous = 0D Then Return what & " had nothing " & If(prev.StartsWith("the same", StringComparison.Ordinal), "on ", "") & prev & "."
         Dim change As Decimal = Math.Round((current - previous) / previous * 100D, 0)
         If change = 0D Then Return what & " are the same as " & prev & "."
         Return what & " are " & If(change > 0D, "up ", "down ") & Math.Abs(change).ToString("0", Inv) & "% compared with " & prev & "."
     End Function
 
-    ' ---- time buckets for the trend charts: hours of one day, or the days of a week / month
+    ' ---- the bars of the trend charts (see ReportPeriods.TrendBuckets)
     Private Class Buckets
         Public ReadOnly Labels As New List(Of String)()
         Public ReadOnly Keys As New List(Of String)()
     End Class
 
-    Private Function TrendExpr(p As ReportPeriod, column As String) As String
-        If p = ReportPeriod.Daily Then Return "HOUR(" & column & ")"
-        Return "DATE_FORMAT(" & column & ", '%Y-%m-%d')"
-    End Function
-
-    Private Function HourLabel(h As Integer) As String
-        Dim h12 As Integer = h Mod 12
-        If h12 = 0 Then h12 = 12
-        Return h12.ToString(Inv) & If(h < 12, "a", "p")
-    End Function
-
     Private Function MakeBuckets(p As ReportPeriod, r As DateRange, dataKeys As IEnumerable(Of String)) As Buckets
         Dim b As New Buckets()
-        If p = ReportPeriod.Daily Then
-            Dim lo As Integer = 8
-            Dim hi As Integer = 18
-            For Each k As String In dataKeys
-                Dim h As Integer
-                If Integer.TryParse(k, h) Then
-                    If h < lo Then lo = h
-                    If h > hi Then hi = h
-                End If
-            Next
-            For h As Integer = lo To hi
-                b.Keys.Add(h.ToString(Inv))
-                b.Labels.Add(HourLabel(h))
-            Next
-        Else
-            Dim d As DateTime = r.From
-            While d < r.ToExclusive
-                b.Keys.Add(d.ToString("yyyy-MM-dd", Inv))
-                b.Labels.Add(If(p = ReportPeriod.Weekly, d.ToString("ddd d", Inv), d.Day.ToString(Inv)))
-                d = d.AddDays(1)
-            End While
-        End If
+        ReportPeriods.TrendBuckets(p, r, dataKeys, b.Keys, b.Labels)
         Return b
     End Function
 
@@ -142,6 +109,19 @@ Public Module ReportData
         Return Db.Params("@f", r.From, "@t", r.ToExclusive, "@c", cashierId)
     End Function
 
+    ''' <summary>
+    ''' Item lines with "net": what the customer really paid for the line. A receipt's discount and special price are
+    ''' shared over its lines by their price, to the centavo, so the nets of a receipt always add up to its total
+    ''' (each line gets the rounded running total minus the one before it).
+    ''' </summary>
+    Friend Function SoldItemsSql(where As String) As String
+        Return "(SELECT r.product_id, r.unit, r.qty, r.cost_price, " &
+               "COALESCE(ROUND(r.total * r.run / NULLIF(r.subtotal, 0), 2) - ROUND(r.total * (r.run - r.line_total) / NULLIF(r.subtotal, 0), 2), 0) AS net " &
+               "FROM (SELECT si.product_id, si.unit, si.qty, si.cost_price, si.line_total, s.total, s.subtotal, " &
+               "SUM(si.line_total) OVER (PARTITION BY si.sale_id ORDER BY si.id ROWS UNBOUNDED PRECEDING) AS run " &
+               "FROM sale_items si JOIN sales s ON s.id = si.sale_id WHERE " & where & ") r)"
+    End Function
+
     Private Function SalesTotal(r As DateRange, cashierId As Integer) As Decimal
         Return Dec(Db.Scalar("SELECT COALESCE(SUM(s.total), 0) FROM sales s WHERE " & SalesWhere, SalesParams(r, cashierId)))
     End Function
@@ -158,8 +138,7 @@ Public Module ReportData
                                       "MIN(s.receipt_no) AS first_no, MAX(s.receipt_no) AS last_no " &
                                       "FROM sales s WHERE " & SalesWhere, prm)
         Dim it As DataTable = Db.Table("SELECT COALESCE(SUM(IF(si.unit = 'kilo', 0, si.qty)), 0) AS units, " &
-                                       "COALESCE(SUM(IF(si.unit = 'kilo', si.qty, 0)), 0) AS kilos, COALESCE(SUM(si.qty * si.cost_price), 0) AS cost, " &
-                                       "COALESCE(SUM(si.line_total), 0) AS rev " &
+                                       "COALESCE(SUM(IF(si.unit = 'kilo', si.qty, 0)), 0) AS kilos, COALESCE(SUM(si.qty * si.cost_price), 0) AS cost " &
                                        "FROM sale_items si JOIN sales s ON s.id = si.sale_id WHERE " & SalesWhere, prm)
         Dim n As Decimal = Dec(t.Rows(0)("n"))
         Dim sales As Decimal = Dec(t.Rows(0)("sales"))
@@ -167,7 +146,6 @@ Public Module ReportData
         Dim units As Decimal = Dec(it.Rows(0)("units"))
         Dim kilos As Decimal = Dec(it.Rows(0)("kilos"))
         Dim cost As Decimal = Dec(it.Rows(0)("cost"))
-        Dim rev As Decimal = Dec(it.Rows(0)("rev"))
 
         ' ---- live calculations under the "?"
         Dim regular As Decimal = Dec(t.Rows(0)("regular"))
@@ -231,16 +209,17 @@ Public Module ReportData
             ReportCalc.P(d1) & " + " & ReportCalc.P(d2) & " = " & ReportCalc.P(disc),
             "On " & ReportCalc.N(Dec(t.Rows(0)("with_disc"))) & " of " & ReportCalc.Count(n, "receipt", "receipts") & ".")))
 
-        Dim prevRange As DateRange = ReportPeriods.RangeFor(p, ReportPeriods.Shift(p, r.From, -1))
-        doc.Note = CompareNote("Sales", sales, SalesTotal(prevRange, cashierId), p)
+        Dim prevName As String = ""
+        Dim prevRange As DateRange = ReportPeriods.CompareRange(p, r, prevName)
+        doc.Note = CompareNote("Sales", sales, SalesTotal(prevRange, cashierId), prevName)
         If cashierId > 0 Then doc.Note = ("Your sales only. " & doc.Note).Trim()
 
         ' trend chart
-        Dim tr As DataTable = Db.Table("SELECT " & TrendExpr(p, "s.created_at") & " AS k, SUM(s.total) AS v FROM sales s WHERE " & SalesWhere & " GROUP BY 1", prm)
+        Dim tr As DataTable = Db.Table("SELECT " & ReportPeriods.TrendSql(p, "s.created_at") & " AS k, SUM(s.total) AS v FROM sales s WHERE " & SalesWhere & " GROUP BY 1", prm)
         Dim lookup As Dictionary(Of String, Decimal) = ToLookup(tr, "k", "v")
         Dim b As Buckets = MakeBuckets(p, r, Keys(tr, "k"))
         Dim trend As New ReportChart()
-        trend.Title = If(p = ReportPeriod.Daily, "Sales per hour", "Sales per day")
+        trend.Title = "Sales " & ReportPeriods.PerName(p)
         trend.IsMoney = True
         Dim ts As New ChartSeries("Sales", Theme.Maroon)
         For i As Integer = 0 To b.Keys.Count - 1
@@ -253,16 +232,16 @@ Public Module ReportData
         doc.Charts.Add(trend)
 
         ' top 10 products
-        Dim top As DataTable = Db.Table("SELECT si.product_id, MAX(si.product_name) AS product, MAX(si.measurement) AS size, " &
-                                        "IF(MAX(si.unit) = 'kilo', 'kg', 'pcs') AS unit_txt, " &
-                                        "SUM(si.qty) AS qty, SUM(si.line_total) AS sales, SUM(si.line_total - si.qty * si.cost_price) AS profit " &
-                                        "FROM sale_items si JOIN sales s ON s.id = si.sale_id WHERE " & SalesWhere &
-                                        " GROUP BY si.product_id ORDER BY sales DESC, qty DESC LIMIT 10", prm)
+        Dim top As DataTable = Db.Table("SELECT x.product_id, p.name AS product, p.measurement AS size, " &
+                                        "IF(p.unit = 'kilo', 'kg', 'pcs') AS unit_txt, " &
+                                        "SUM(x.qty) AS qty, SUM(x.net) AS sales, SUM(x.net - x.qty * x.cost_price) AS profit " &
+                                        "FROM " & SoldItemsSql(SalesWhere) & " x JOIN products p ON p.id = x.product_id" &
+                                        " GROUP BY x.product_id, p.name, p.measurement, p.unit ORDER BY sales DESC, qty DESC LIMIT 10", prm)
         top.Columns.Add("rank", GetType(Integer))
         top.Columns.Add("share", GetType(Decimal))
         For i As Integer = 0 To top.Rows.Count - 1
             top.Rows(i)("rank") = i + 1
-            top.Rows(i)("share") = Pct(Dec(top.Rows(i)("sales")), rev)
+            top.Rows(i)("share") = Pct(Dec(top.Rows(i)("sales")), sales)
         Next
         doc.Charts.Add(TopChart("Top 10 products by sales", top, "product", "size", "sales", True))
 
@@ -346,17 +325,18 @@ Public Module ReportData
         Dim prm As Dictionary(Of String, Object) = SalesParams(r, cashierId)
         If cashierId > 0 Then doc.Note = "Your sales only"
 
-        Dim dt As DataTable = Db.Table("SELECT COALESCE(c.name, 'Uncategorized') AS category, SUM(si.qty) AS qty, SUM(si.line_total) AS sales, " &
-                                       "SUM(si.line_total - si.qty * si.cost_price) AS profit " &
-                                       "FROM sale_items si JOIN sales s ON s.id = si.sale_id " &
-                                       "LEFT JOIN products p ON p.id = si.product_id LEFT JOIN categories c ON c.id = p.category_id " &
-                                       "WHERE " & SalesWhere & " GROUP BY c.id, c.name ORDER BY sales DESC", prm)
+        Dim dt As DataTable = Db.Table("SELECT COALESCE(c.name, 'Uncategorized') AS category, SUM(IF(x.unit = 'kilo', 0, x.qty)) AS pieces, " &
+                                       "SUM(IF(x.unit = 'kilo', x.qty, 0)) AS kilos, SUM(x.net) AS sales, SUM(x.net - x.qty * x.cost_price) AS profit " &
+                                       "FROM " & SoldItemsSql(SalesWhere) & " x " &
+                                       "LEFT JOIN products p ON p.id = x.product_id LEFT JOIN categories c ON c.id = p.category_id " &
+                                       "GROUP BY c.id, c.name ORDER BY sales DESC", prm)
         dt.Columns.Add("share", GetType(Decimal))
         Dim total As Decimal = 0D
-        Dim units As Decimal = 0D
+        Dim pieces As Decimal = 0D, kilos As Decimal = 0D
         For Each row As DataRow In dt.Rows
             total += Dec(row("sales"))
-            units += Dec(row("qty"))
+            pieces += Dec(row("pieces"))
+            kilos += Dec(row("kilos"))
         Next
         For Each row As DataRow In dt.Rows
             row("share") = Pct(Dec(row("sales")), total)
@@ -369,10 +349,10 @@ Public Module ReportData
             If i >= ReportCalc.MaxLines Then catRest += Dec(dt.Rows(i)("sales"))
         Next
         doc.Kpis.Add(New ReportKpi("Sales in these categories", ReportFormat.Peso(total)).WithCalc(ReportCalc.Lines(
-            "Sales in these categories = item lines sold, added up per category",
+            "Sales in these categories = what was paid for the items (after discounts), added up per category",
             ReportCalc.Bullets(catLines, If(catRest > 0D, ": " & ReportCalc.P(catRest), "")), "Total = " & ReportCalc.P(total))))
         doc.Kpis.Add(New ReportKpi("Categories sold", ReportFormat.Whole(dt.Rows.Count)))
-        doc.Kpis.Add(New ReportKpi("Units sold", ReportFormat.Whole(units)))
+        doc.Kpis.Add(New ReportKpi("Units sold", ReportFormat.PiecesAndKilos(pieces, kilos)))
         If dt.Rows.Count > 0 Then
             Dim best As Decimal = Dec(dt.Rows(0)("sales"))
             doc.Kpis.Add(New ReportKpi("Best category", Txt(dt.Rows(0)("category"))).WithCalc(ReportCalc.Lines(
@@ -385,7 +365,8 @@ Public Module ReportData
         doc.Charts.Add(TopChart("Sales by category", dt, "category", "", "sales", True))
         doc.TableTitle = "Sales by category"
         doc.Columns.Add(New ReportColumn("CATEGORY", "category", ColKind.Text, 30, 180))
-        doc.Columns.Add(New ReportColumn("UNITS SOLD", "qty", ColKind.Number, 14, 100))
+        doc.Columns.Add(New ReportColumn("PIECES SOLD", "pieces", ColKind.Number, 13, 100))
+        doc.Columns.Add(New ReportColumn("KILOS SOLD", "kilos", ColKind.Number, 13, 100))
         doc.Columns.Add(New ReportColumn("SALES", "sales", ColKind.Money, 18, 120))
         doc.Columns.Add(New ReportColumn("PROFIT", "profit", ColKind.Money, 18, 120))
         doc.Columns.Add(New ReportColumn("SHARE", "share", ColKind.Percent, 12, 80))
@@ -423,25 +404,39 @@ Public Module ReportData
     End Function
 
     Private Sub AddMovementKpis(doc As ReportDoc, r As DateRange)
-        Dim t As DataTable = Db.Table("SELECT m.movement_type AS t, COALESCE(SUM(m.qty_change), 0) AS net FROM inventory_movements m WHERE " & MoveWhere & " GROUP BY m.movement_type", MoveParams(r))
-        Dim received As Decimal = 0D, sold As Decimal = 0D, adj As Decimal = 0D
+        Dim t As DataTable = Db.Table("SELECT m.movement_type AS t, COALESCE(SUM(IF(p.unit = 'kilo', 0, m.qty_change)), 0) AS pcs, " &
+                                      "COALESCE(SUM(IF(p.unit = 'kilo', m.qty_change, 0)), 0) AS kgs " &
+                                      "FROM inventory_movements m JOIN products p ON p.id = m.product_id WHERE " & MoveWhere & " GROUP BY m.movement_type", MoveParams(r))
+        ' (0) = pieces, (1) = kilos
+        Dim received(1) As Decimal, sold(1) As Decimal, adj(1) As Decimal, damaged(1) As Decimal, net(1) As Decimal
         For Each row As DataRow In t.Rows
-            Select Case Txt(row("t"))
-                Case "delivery_in"
-                    received = Dec(row("net"))
-                Case "sale_out"
-                    sold = -Dec(row("net"))
-                Case "adjustment"
-                    adj = Dec(row("net"))
-            End Select
+            For i As Integer = 0 To 1
+                Dim q As Decimal = Dec(row(If(i = 0, "pcs", "kgs")))
+                net(i) += q
+                Select Case Txt(row("t"))
+                    Case "delivery_in"
+                        received(i) += q
+                    Case "sale_out"
+                        sold(i) -= q
+                    Case "adjustment"
+                        adj(i) += q
+                    Case Else                       ' damaged / rusted, lost, and back from the supplier
+                        damaged(i) += q
+                End Select
+            Next
         Next
+        Dim line As Func(Of Integer, String) =
+            Function(i As Integer) If(i = 0, "Pieces: ", "Kilos: ") & ReportCalc.N(received(i)) & " - " & ReportCalc.N(sold(i)) & " + (" &
+                                   ReportCalc.N(damaged(i)) & ") + (" & ReportCalc.N(adj(i)) & ") = " & ReportCalc.N(net(i))
+        Dim hasKilos As Boolean = received(1) <> 0D OrElse sold(1) <> 0D OrElse damaged(1) <> 0D OrElse adj(1) <> 0D
         Dim moved As Decimal = Dec(Db.Scalar("SELECT COUNT(DISTINCT m.product_id) FROM inventory_movements m WHERE " & MoveWhere, MoveParams(r)))
-        doc.Kpis.Add(New ReportKpi("Stock received", ReportFormat.Whole(received)))
-        doc.Kpis.Add(New ReportKpi("Units sold", ReportFormat.Whole(sold)))
-        doc.Kpis.Add(New ReportKpi("Adjustments (net)", ReportFormat.Whole(adj)))
-        doc.Kpis.Add(New ReportKpi("Net stock change", ReportFormat.Whole(received - sold + adj)).WithCalc(ReportCalc.Lines(
-            "Net stock change = received - sold + adjustments",
-            ReportCalc.N(received) & " - " & ReportCalc.N(sold) & " + " & ReportCalc.N(adj) & " = " & ReportCalc.N(received - sold + adj) & " (pieces and kilos)")))
+        doc.Kpis.Add(New ReportKpi("Stock received", ReportFormat.NetPiecesAndKilos(received(0), received(1))))
+        doc.Kpis.Add(New ReportKpi("Units sold", ReportFormat.NetPiecesAndKilos(sold(0), sold(1))))
+        doc.Kpis.Add(New ReportKpi("Damaged / returned", ReportFormat.NetPiecesAndKilos(damaged(0), damaged(1))))
+        doc.Kpis.Add(New ReportKpi("Adjustments (net)", ReportFormat.NetPiecesAndKilos(adj(0), adj(1))))
+        doc.Kpis.Add(New ReportKpi("Net stock change", ReportFormat.NetPiecesAndKilos(net(0), net(1))).WithCalc(ReportCalc.Lines(
+            "Net stock change = received - sold + damaged / returned + adjustments",
+            line(0), If(hasKilos, line(1), ""))))
         doc.Kpis.Add(New ReportKpi("Products moved", ReportFormat.Whole(moved)))
     End Sub
 
@@ -451,7 +446,7 @@ Public Module ReportData
         AddMovementKpis(doc, r)
 
         ' stock in vs stock out, per hour / per day
-        Dim tr As DataTable = Db.Table("SELECT " & TrendExpr(p, "m.created_at") & " AS k, " &
+        Dim tr As DataTable = Db.Table("SELECT " & ReportPeriods.TrendSql(p, "m.created_at") & " AS k, " &
                                        "SUM(CASE WHEN m.qty_change > 0 THEN m.qty_change ELSE 0 END) AS i, " &
                                        "SUM(CASE WHEN m.qty_change < 0 THEN -m.qty_change ELSE 0 END) AS o " &
                                        "FROM inventory_movements m WHERE " & MoveWhere & " GROUP BY 1", prm)
@@ -459,7 +454,7 @@ Public Module ReportData
         Dim lout As Dictionary(Of String, Decimal) = ToLookup(tr, "k", "o")
         Dim b As Buckets = MakeBuckets(p, r, Keys(tr, "k"))
         Dim ch As New ReportChart()
-        ch.Title = If(p = ReportPeriod.Daily, "Stock in and out per hour (units)", "Stock in and out per day (units)")
+        ch.Title = "Stock in and out " & ReportPeriods.PerName(p) & " (units)"
         Dim sIn As New ChartSeries("Stock in", PaleBar)
         Dim sOut As New ChartSeries("Stock out", Theme.Maroon)
         For i As Integer = 0 To b.Keys.Count - 1
@@ -480,7 +475,11 @@ Public Module ReportData
                                        "SUM(CASE WHEN m.qty_change < 0 THEN -m.qty_change ELSE 0 END) AS qty_out, " &
                                        "SUM(m.qty_change) AS net, p.qty_on_hand AS on_hand " &
                                        "FROM inventory_movements m JOIN products p ON p.id = m.product_id WHERE " & MoveWhere &
-                                       " GROUP BY p.id, p.name, p.measurement, p.unit, p.qty_on_hand ORDER BY qty_out DESC, qty_in DESC LIMIT 500", prm)
+                                       " GROUP BY p.id, p.name, p.measurement, p.unit, p.qty_on_hand ORDER BY qty_out DESC, qty_in DESC LIMIT " & (MaxRows + 1), prm)
+        If dt.Rows.Count > MaxRows Then
+            dt.Rows.RemoveAt(dt.Rows.Count - 1)
+            doc.TruncatedNote = "Showing the " & MaxRows.ToString("N0", Inv) & " products that moved the most. Choose a shorter period to see the rest."
+        End If
         Dim topOut As New ReportChart()
         topOut.Title = "Top 10 products moved out (units)"
         topOut.Horizontal = True
@@ -560,8 +559,9 @@ Public Module ReportData
         Dim prm As Dictionary(Of String, Object) = DelParams(r)
         Dim t As DataTable = Db.Table("SELECT COUNT(*) AS n, COALESCE(SUM(d.total_cost), 0) AS cost, COALESCE(SUM(d.expected_profit), 0) AS prof, " &
                                       "COUNT(DISTINCT d.supplier_id) AS sup FROM deliveries d WHERE d.status = 'sent' AND " & DelWhere, prm)
-        Dim units As Decimal = Dec(Db.Scalar("SELECT COALESCE(SUM(di.qty), 0) FROM delivery_items di JOIN deliveries d ON d.id = di.delivery_id " &
-                                             "WHERE d.status = 'sent' AND " & DelWhere, prm))
+        Dim units As DataTable = Db.Table("SELECT COALESCE(SUM(IF(p.unit = 'kilo', 0, di.qty)), 0) AS pcs, COALESCE(SUM(IF(p.unit = 'kilo', di.qty, 0)), 0) AS kgs " &
+                                          "FROM delivery_items di JOIN deliveries d ON d.id = di.delivery_id JOIN products p ON p.id = di.product_id " &
+                                          "WHERE d.status = 'sent' AND " & DelWhere, prm)
         Dim drafts As Decimal = Dec(Db.Scalar("SELECT COUNT(*) FROM deliveries WHERE status = 'draft'"))
 
         ' live calculations: each delivery's cost and expected profit
@@ -585,7 +585,7 @@ Public Module ReportData
         Dim prof As Decimal = Dec(t.Rows(0)("prof"))
 
         doc.Kpis.Add(New ReportKpi("Deliveries received", ReportFormat.Whole(Dec(t.Rows(0)("n")))))
-        doc.Kpis.Add(New ReportKpi("Units received", ReportFormat.Whole(units)))
+        doc.Kpis.Add(New ReportKpi("Units received", ReportFormat.PiecesAndKilos(Dec(units.Rows(0)("pcs")), Dec(units.Rows(0)("kgs")))))
         doc.Kpis.Add(New ReportKpi("Total cost", ReportFormat.Peso(cost)).WithCalc(ReportCalc.Lines(
             "Total cost = each delivery's cost (quantity x cost per piece), added up",
             ReportCalc.Bullets(costLines, If(costRest > 0D, ": " & ReportCalc.P(costRest), "")), "Total = " & ReportCalc.P(cost))))
@@ -619,12 +619,12 @@ Public Module ReportData
         doc.Charts.Add(bySupplier)
 
         If p <> ReportPeriod.Daily Then
-            Dim tr As DataTable = Db.Table("SELECT DATE_FORMAT(d.delivery_date, '%Y-%m-%d') AS k, SUM(d.total_cost) AS v FROM deliveries d " &
+            Dim tr As DataTable = Db.Table("SELECT " & ReportPeriods.TrendSql(p, "d.delivery_date") & " AS k, SUM(d.total_cost) AS v FROM deliveries d " &
                                            "WHERE d.status = 'sent' AND " & DelWhere & " GROUP BY 1", prm)
             Dim lookup As Dictionary(Of String, Decimal) = ToLookup(tr, "k", "v")
             Dim b As Buckets = MakeBuckets(p, r, Keys(tr, "k"))
             Dim trend As New ReportChart()
-            trend.Title = "Delivery cost per day"
+            trend.Title = "Delivery cost " & ReportPeriods.PerName(p)
             trend.IsMoney = True
             Dim s As New ChartSeries("Cost", Theme.Maroon)
             For i As Integer = 0 To b.Keys.Count - 1
@@ -798,7 +798,8 @@ Public Module LossData
         doc.Kpis.Add(New ReportKpi("Sold below cost (" & ReportFormat.Whole(belowN) & ")", ReportFormat.Peso(belowLoss), belowN > 0D).WithCalc(
             BelowCostCalc(q)))
 
-        Dim prevRange As DateRange = ReportPeriods.RangeFor(p, ReportPeriods.Shift(p, r.From, -1))
+        Dim prevName As String = ""
+        Dim prevRange As DateRange = ReportPeriods.CompareRange(p, r, prevName)
         Dim prev As Decimal = Dec(Db.Scalar("SELECT COALESCE(SUM" & GivenUp & ", 0) FROM sales s WHERE " & InRange, Prm(prevRange)))
         Dim note As String = ""
         If fullPrice > 0D Then note = Pct(given, fullPrice).ToString("0.0", Inv) & "% of full-price sales was given up."
@@ -806,13 +807,13 @@ Public Module LossData
         If given = 0D AndAlso prev = 0D Then
             cmp = ""
         ElseIf prev = 0D Then
-            cmp = "Nothing was given up " & ReportPeriods.PreviousName(p) & "."
+            cmp = "Nothing was given up " & If(prevName.StartsWith("the same", StringComparison.Ordinal), "on ", "") & prevName & "."
         Else
             Dim ch As Decimal = Math.Round((given - prev) / prev * 100D, 0)
             If ch = 0D Then
-                cmp = "Same as " & ReportPeriods.PreviousName(p) & "."
+                cmp = "Same as " & prevName & "."
             Else
-                cmp = "That is " & If(ch > 0D, "up ", "down ") & Math.Abs(ch).ToString("0", Inv) & "% compared with " & ReportPeriods.PreviousName(p) & "."
+                cmp = "That is " & If(ch > 0D, "up ", "down ") & Math.Abs(ch).ToString("0", Inv) & "% compared with " & prevName & "."
             End If
         End If
         doc.Note = (note & " " & cmp).Trim()
@@ -842,7 +843,7 @@ Public Module LossData
         AddKpis(doc, p, r)
 
         ' given up per hour / day, by kind
-        Dim expr As String = If(p = ReportPeriod.Daily, "HOUR(s.created_at)", "DATE_FORMAT(s.created_at, '%Y-%m-%d')")
+        Dim expr As String = ReportPeriods.TrendSql(p, "s.created_at")
         Dim tr As DataTable = Db.Table("SELECT " & expr & " AS k, SUM(s.discount_amount) AS d, SUM(s.special_discount_amount) AS sp, SUM(s.points_value) AS pv " &
                                        "FROM sales s WHERE " & InRange & " AND " & AnyConcession & " GROUP BY 1", q)
         Dim ld As New Dictionary(Of String, Decimal)()
@@ -858,32 +859,9 @@ Public Module LossData
         Next
         Dim labels As New List(Of String)()
         Dim bucketKeys As New List(Of String)()
-        If p = ReportPeriod.Daily Then
-            Dim lo As Integer = 8
-            Dim hi As Integer = 18
-            For Each k As String In keys
-                Dim h As Integer
-                If Integer.TryParse(k, h) Then
-                    If h < lo Then lo = h
-                    If h > hi Then hi = h
-                End If
-            Next
-            For h As Integer = lo To hi
-                bucketKeys.Add(h.ToString(Inv))
-                Dim h12 As Integer = h Mod 12
-                If h12 = 0 Then h12 = 12
-                labels.Add(h12.ToString(Inv) & If(h < 12, "a", "p"))
-            Next
-        Else
-            Dim d As DateTime = r.From
-            While d < r.ToExclusive
-                bucketKeys.Add(d.ToString("yyyy-MM-dd", Inv))
-                labels.Add(If(p = ReportPeriod.Weekly, d.ToString("ddd d", Inv), d.Day.ToString(Inv)))
-                d = d.AddDays(1)
-            End While
-        End If
+        ReportPeriods.TrendBuckets(p, r, keys, bucketKeys, labels)
         Dim trend As New ReportChart()
-        trend.Title = If(p = ReportPeriod.Daily, "Given up per hour", "Given up per day")
+        trend.Title = "Given up " & ReportPeriods.PerName(p)
         trend.IsMoney = True
         Dim sd As New ChartSeries("Discounts", Theme.Maroon)
         Dim ss As New ChartSeries("Special prices", PaleBar)

@@ -10,6 +10,7 @@ Public Enum ReportPeriod
     Daily = 0
     Weekly = 1
     Monthly = 2
+    Yearly = 3
 End Enum
 
 ''' <summary>A report period: From (inclusive) to ToExclusive, with a readable label.</summary>
@@ -42,6 +43,10 @@ Public Module ReportPeriods
                 r.ToExclusive = r.From.AddDays(7)
                 Dim last As DateTime = r.ToExclusive.AddDays(-1)
                 r.Label = r.From.ToString("MMM d", Inv) & " - " & last.ToString("MMM d, yyyy", Inv)
+            Case ReportPeriod.Yearly
+                r.From = New DateTime(d.Year, 1, 1)
+                r.ToExclusive = r.From.AddYears(1)
+                r.Label = "Year " & d.Year.ToString(Inv)
             Case Else
                 r.From = New DateTime(d.Year, d.Month, 1)
                 r.ToExclusive = r.From.AddMonths(1)
@@ -50,7 +55,7 @@ Public Module ReportPeriods
         Return r
     End Function
 
-    ''' <summary>Short text for the date button: "Fri, Nov 13, 2026" / "Nov 9 - Nov 15, 2026" / "November 2026".</summary>
+    ''' <summary>Short text for the date button: "Fri, Nov 13, 2026" / "Nov 9 - Nov 15, 2026" / "November 2026" / "Year 2026".</summary>
     Public Function ShortLabel(p As ReportPeriod, anchor As DateTime) As String
         Dim r As DateRange = RangeFor(p, anchor)
         Select Case p
@@ -58,6 +63,8 @@ Public Module ReportPeriods
                 Return r.From.ToString("ddd, MMM d, yyyy", Inv)
             Case ReportPeriod.Weekly
                 Return r.From.ToString("MMM d", Inv) & " - " & r.ToExclusive.AddDays(-1).ToString("MMM d, yyyy", Inv)
+            Case ReportPeriod.Yearly
+                Return r.Label
             Case Else
                 Return r.From.ToString("MMMM yyyy", Inv)
         End Select
@@ -69,6 +76,8 @@ Public Module ReportPeriods
                 Return anchor.AddDays(direction)
             Case ReportPeriod.Weekly
                 Return anchor.AddDays(7 * direction)
+            Case ReportPeriod.Yearly
+                Return anchor.AddYears(direction)
             Case Else
                 Return anchor.AddMonths(direction)
         End Select
@@ -80,6 +89,8 @@ Public Module ReportPeriods
                 Return "Daily"
             Case ReportPeriod.Weekly
                 Return "Weekly"
+            Case ReportPeriod.Yearly
+                Return "Yearly"
             Case Else
                 Return "Monthly"
         End Select
@@ -92,10 +103,82 @@ Public Module ReportPeriods
                 Return "the day before"
             Case ReportPeriod.Weekly
                 Return "the week before"
+            Case ReportPeriod.Yearly
+                Return "the year before"
             Case Else
                 Return "the month before"
         End Select
     End Function
+
+    ''' <summary>
+    ''' The period to compare with. A week, month or year that is not over yet is compared with the same days of the one before
+    ''' (Monday to today, the 1st to today, January 1 to today), as the dashboard does: a half week against a whole week always looks "down".
+    ''' </summary>
+    Public Function CompareRange(p As ReportPeriod, r As DateRange, ByRef name As String) As DateRange
+        Dim prev As DateRange = RangeFor(p, Shift(p, r.From, -1))
+        name = PreviousName(p)
+        Dim nextDay As DateTime = DateTime.Today.AddDays(1)
+        If p <> ReportPeriod.Daily AndAlso nextDay > r.From AndAlso nextDay < r.ToExclusive Then
+            Dim upTo As DateTime = prev.From.AddDays((nextDay - r.From).TotalDays)
+            If p = ReportPeriod.Yearly Then upTo = DateTime.Today.AddYears(-1).AddDays(1)       ' by date, so a leap year does not shift it
+            If upTo < prev.ToExclusive Then prev.ToExclusive = upTo
+            name = "the same days of " & name
+        End If
+        Return prev
+    End Function
+
+    ' ---- the bars of the trend charts: hours of a day, days of a week or month, months of a year
+
+    ''' <summary>The SQL that puts a row in its bar; its values are the keys of TrendBuckets.</summary>
+    Public Function TrendSql(p As ReportPeriod, column As String) As String
+        Select Case p
+            Case ReportPeriod.Daily
+                Return "HOUR(" & column & ")"
+            Case ReportPeriod.Yearly
+                Return "DATE_FORMAT(" & column & ", '%Y-%m')"
+            Case Else
+                Return "DATE_FORMAT(" & column & ", '%Y-%m-%d')"
+        End Select
+    End Function
+
+    ''' <summary>"per hour", "per day" or "per month", for the chart titles.</summary>
+    Public Function PerName(p As ReportPeriod) As String
+        Return If(p = ReportPeriod.Daily, "per hour", If(p = ReportPeriod.Yearly, "per month", "per day"))
+    End Function
+
+    ''' <summary>Every bar of the period, also the empty ones. A day shows 8 AM to 6 PM, or more when dataKeys has other hours.</summary>
+    Public Sub TrendBuckets(p As ReportPeriod, r As DateRange, dataKeys As IEnumerable(Of String), keys As List(Of String), labels As List(Of String))
+        If p = ReportPeriod.Daily Then
+            Dim lo As Integer = 8
+            Dim hi As Integer = 18
+            For Each k As String In dataKeys
+                Dim h As Integer
+                If Integer.TryParse(k, h) Then
+                    If h < lo Then lo = h
+                    If h > hi Then hi = h
+                End If
+            Next
+            For h As Integer = lo To hi
+                Dim h12 As Integer = h Mod 12
+                If h12 = 0 Then h12 = 12
+                keys.Add(h.ToString(Inv))
+                labels.Add(h12.ToString(Inv) & If(h < 12, "a", "p"))
+            Next
+            Return
+        End If
+        Dim d As DateTime = r.From
+        While d < r.ToExclusive
+            If p = ReportPeriod.Yearly Then
+                keys.Add(d.ToString("yyyy-MM", Inv))
+                labels.Add(d.ToString("MMM", Inv))
+                d = d.AddMonths(1)
+            Else
+                keys.Add(d.ToString("yyyy-MM-dd", Inv))
+                labels.Add(If(p = ReportPeriod.Weekly, d.ToString("ddd d", Inv), d.Day.ToString(Inv)))
+                d = d.AddDays(1)
+            End If
+        End While
+    End Sub
 
 End Module
 
@@ -247,6 +330,13 @@ Public Module ReportFormat
         Return Whole(pieces) & " + " & Whole(kilos) & " kg"
     End Function
 
+    ''' <summary>The same for a change that can go up or down: "-5", "-7.5 kg", "12 + 3.5 kg", "-5, -2 kg".</summary>
+    Public Function NetPiecesAndKilos(pieces As Decimal, kilos As Decimal) As String
+        If kilos = 0D Then Return Whole(pieces)
+        If pieces = 0D Then Return Whole(kilos) & " kg"
+        Return Whole(pieces) & If(pieces < 0D OrElse kilos < 0D, ", ", " + ") & Whole(kilos) & " kg"
+    End Function
+
     ''' <summary>A cell as plain text for the PDF / printout.</summary>
     Public Function Cell(v As Object, kind As ColKind) As String
         If v Is Nothing OrElse v Is DBNull.Value Then Return ""
@@ -312,5 +402,27 @@ Public Module ReportFormat
         End If
         Return CDec(f * mag)
     End Function
+
+    ''' <summary>
+    ''' The scale of an upright chart: the step, how many steps go up from 0 and how many go down.
+    ''' Without a value below 0 it is always 4 steps up; a loss gets room under the 0 line.
+    ''' </summary>
+    Public Sub AxisScale(ch As ReportChart, ByRef stepV As Decimal, ByRef up As Integer, ByRef down As Integer)
+        Dim hi As Decimal = 0D
+        Dim lo As Decimal = 0D
+        For Each s As ChartSeries In ch.Series
+            For Each v As Decimal In s.Values
+                If v > hi Then hi = v
+                If v < lo Then lo = v
+            Next
+        Next
+        stepV = NiceStep(Math.Max(hi, -lo))
+        up = 4
+        down = 0
+        If lo < 0D Then
+            up = Math.Max(1, CInt(Math.Ceiling(hi / stepV)))
+            down = CInt(Math.Ceiling(-lo / stepV))
+        End If
+    End Sub
 
 End Module

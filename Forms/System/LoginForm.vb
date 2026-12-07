@@ -89,9 +89,12 @@ Public Class LoginForm
         Try
             devices = SessionTracker.LiveDevicesOf(AppSession.UserId)
         Catch
-            Return True                     ' cannot check: do not block the log-in
+            devices = New System.Collections.Generic.List(Of String)()      ' cannot check: do not block the log-in
         End Try
-        If devices.Count = 0 Then Return True
+        If devices.Count = 0 Then
+            AuditLog.Write("LOGIN", "Login", "'" & AppSession.Username & "' logged in")
+            Return True
+        End If
 
         Dim names As New System.Collections.Generic.List(Of String)()
         For Each d As String In devices
@@ -106,7 +109,7 @@ Public Class LoginForm
             "Log in here and log off the other computer?",
             "Already logged in", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2)
         If answer = DialogResult.Yes Then
-            AuditLog.Write("LOGIN", "Login", "'" & AppSession.Username & "' logged in here and logged off " & where)
+            AuditLog.Write("LOGIN", "Login", "'" & AppSession.Username & "' logged in; the account was logged off on " & where)
             Return True
         End If
         AuditLog.Write("LOGIN_CANCELLED", "Login", "'" & AppSession.Username & "' did not log in: already logged in on " & where)

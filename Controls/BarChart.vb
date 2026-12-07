@@ -80,12 +80,10 @@ Public Class BarChart
         DrawLegend(g)
 
         Dim plot As Rectangle = PlotRect()
-        Dim stepV As Decimal = ReportFormat.NiceStep(MaxValue())
-        Dim topV As Decimal = stepV * 4D
         If _chart.Horizontal Then
-            DrawHorizontal(g, plot, topV)
+            DrawHorizontal(g, plot, ReportFormat.NiceStep(MaxValue()) * 4D)
         Else
-            DrawVertical(g, plot, stepV, topV)
+            DrawVertical(g, plot)
         End If
         DrawTooltip(g)
     End Sub
@@ -106,22 +104,31 @@ Public Class BarChart
         Next
     End Sub
 
-    Private Sub DrawVertical(g As Graphics, plot As Rectangle, stepV As Decimal, topV As Decimal)
+    Private Sub DrawVertical(g As Graphics, plot As Rectangle)
         Dim n As Integer = _chart.Labels.Count
         Dim sc As Integer = _chart.Series.Count
+        Dim stepV As Decimal, up As Integer, down As Integer
+        ReportFormat.AxisScale(_chart, stepV, up, down)
+        Dim span As Decimal = stepV * (up + down)
+        Dim zeroY As Integer = plot.Bottom - CInt(plot.Height * down / CDbl(up + down))      ' a loss is drawn under this line
 
-        For i As Integer = 0 To 4
-            Dim gy As Integer = plot.Bottom - CInt(plot.Height * i / 4.0R)
-            Using p As New Pen(Color.FromArgb(235, 235, 235), 1.0F)
+        For i As Integer = 0 To up + down
+            Dim gy As Integer = plot.Bottom - CInt(plot.Height * i / CDbl(up + down))
+            Using p As New Pen(If(down > 0 AndAlso i = down, Color.FromArgb(170, 170, 170), Color.FromArgb(235, 235, 235)), 1.0F)
                 g.DrawLine(p, plot.Left, gy, plot.Right, gy)
             End Using
-            TextRenderer.DrawText(g, ReportFormat.AxisLabel(stepV * i), SmallFont, New Rectangle(0, gy - Theme.S(8), plot.Left - Theme.S(6), Theme.S(16)),
+            TextRenderer.DrawText(g, ReportFormat.AxisLabel(stepV * (i - down)), SmallFont, New Rectangle(0, gy - Theme.S(8), plot.Left - Theme.S(6), Theme.S(16)),
                                   Theme.TextMuted, TextFormatFlags.Right Or TextFormatFlags.NoPadding)
         Next
 
         Dim groupW As Single = plot.Width / CSng(n)
         Dim barW As Single = Math.Max(2.0F, groupW * 0.66F / sc)
-        Dim every As Integer = Math.Max(1, CInt(Math.Ceiling(n / Math.Max(1.0R, plot.Width / (Theme.S(38) * 1.0R)))))
+        ' every label when they fit side by side (all 12 months), otherwise every 2nd, 3rd ...
+        Dim labelW As Integer = 1
+        For Each s As String In _chart.Labels
+            labelW = Math.Max(labelW, TextRenderer.MeasureText(g, s, SmallFont, New Size(Integer.MaxValue, Integer.MaxValue), TextFormatFlags.NoPadding).Width)
+        Next
+        Dim every As Integer = Math.Max(1, CInt(Math.Ceiling((labelW + Theme.S(3)) / groupW)))
 
         For i As Integer = 0 To n - 1
             Dim gx As Single = plot.Left + i * groupW
@@ -133,14 +140,14 @@ Public Class BarChart
             Dim startX As Single = gx + (groupW - barW * sc) / 2.0F
             For s As Integer = 0 To sc - 1
                 Dim v As Decimal = _chart.Series(s).Values(i)
-                Dim bh As Single = CSng(If(topV > 0D, v / topV, 0D)) * plot.Height
+                Dim bh As Single = CSng(Math.Abs(v) / span) * plot.Height
                 If bh > 0.5F Then
                     Using b As New SolidBrush(_chart.Series(s).Color)
-                        g.FillRectangle(b, startX + s * barW, plot.Bottom - bh, barW, bh)
+                        g.FillRectangle(b, startX + s * barW, If(v < 0D, zeroY, zeroY - bh), barW, bh)
                     End Using
-                    If n <= 12 AndAlso sc = 1 AndAlso v <> 0D Then
+                    If n <= 12 AndAlso sc = 1 AndAlso v > 0D Then
                         TextRenderer.DrawText(g, ReportFormat.AxisLabel(v), SmallFont,
-                                              New Rectangle(CInt(gx), CInt(plot.Bottom - bh) - Theme.S(16), CInt(groupW), Theme.S(15)),
+                                              New Rectangle(CInt(gx), CInt(zeroY - bh) - Theme.S(16), CInt(groupW), Theme.S(15)),
                                               Theme.TextMuted, TextFormatFlags.HorizontalCenter Or TextFormatFlags.NoPadding)
                     End If
                 End If
@@ -158,6 +165,11 @@ Public Class BarChart
         Dim rowH As Single = plot.Height / CSng(n)
         Dim lw As Integer = LabelWidth()
         Dim s0 As ChartSeries = _chart.Series(0)
+        ' ten rows in a low window: smaller letters instead of names cut in half
+        Dim small As Font = Nothing
+        If rowH < SmallFont.Height Then small = New Font(SmallFont.FontFamily, Math.Max(5.5F, SmallFont.SizeInPoints * rowH / SmallFont.Height))
+        Dim rowFont As Font = If(small, SmallFont)
+        Dim textH As Integer = Math.Max(CInt(rowH), rowFont.Height)
 
         For i As Integer = 0 To n - 1
             Dim ry As Single = plot.Top + i * rowH
@@ -166,7 +178,8 @@ Public Class BarChart
                     g.FillRectangle(b, 0.0F, ry, CSng(Width), rowH)
                 End Using
             End If
-            TextRenderer.DrawText(g, _chart.Labels(i), SmallFont, New Rectangle(Theme.S(4), CInt(ry), lw, CInt(rowH)),
+            Dim ty As Integer = CInt(ry + (rowH - textH) / 2.0F)
+            TextRenderer.DrawText(g, _chart.Labels(i), rowFont, New Rectangle(Theme.S(4), ty, lw, textH),
                                   Theme.TextDark, TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
             Dim v As Decimal = s0.Values(i)
             Dim bw As Single = CSng(If(topV > 0D, v / topV, 0D)) * plot.Width
@@ -176,10 +189,11 @@ Public Class BarChart
                     g.FillRectangle(b, plot.Left, ry + (rowH - bh) / 2.0F, bw, bh)
                 End Using
             End If
-            TextRenderer.DrawText(g, ReportFormat.AxisLabel(v), SmallFont,
-                                  New Rectangle(CInt(plot.Left + bw) + Theme.S(4), CInt(ry), Theme.S(60), CInt(rowH)),
+            TextRenderer.DrawText(g, ReportFormat.AxisLabel(v), rowFont,
+                                  New Rectangle(CInt(plot.Left + bw) + Theme.S(4), ty, Theme.S(60), textH),
                                   Theme.TextMuted, TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
         Next
+        If small IsNot Nothing Then small.Dispose()
     End Sub
 
     Private Sub DrawTooltip(g As Graphics)
@@ -210,11 +224,11 @@ Public Class BarChart
         MyBase.OnMouseMove(e)
         If _chart Is Nothing OrElse _chart.Labels.Count = 0 Then Return
         Dim plot As Rectangle = PlotRect()
-        Dim idx As Integer = -1
+        Dim idx As Integer = -1          ' Floor, not CInt alone: CInt rounds up and would pick the next bar
         If _chart.Horizontal Then
-            If e.Y >= plot.Top AndAlso e.Y < plot.Bottom Then idx = CInt((e.Y - plot.Top) / (plot.Height / CSng(_chart.Labels.Count)))
+            If e.Y >= plot.Top AndAlso e.Y < plot.Bottom Then idx = CInt(Math.Floor((e.Y - plot.Top) / (plot.Height / CSng(_chart.Labels.Count))))
         Else
-            If e.X >= plot.Left AndAlso e.X < plot.Right AndAlso e.Y >= plot.Top - Theme.S(10) Then idx = CInt((e.X - plot.Left) / (plot.Width / CSng(_chart.Labels.Count)))
+            If e.X >= plot.Left AndAlso e.X < plot.Right AndAlso e.Y >= plot.Top - Theme.S(10) Then idx = CInt(Math.Floor((e.X - plot.Left) / (plot.Width / CSng(_chart.Labels.Count))))
         End If
         If idx >= _chart.Labels.Count Then idx = -1
         _mouse = e.Location

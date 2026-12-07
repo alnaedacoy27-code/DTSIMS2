@@ -10,7 +10,7 @@ Imports System.Threading.Tasks
 Imports System.Windows.Forms
 
 ''' <summary>
-''' The shared screen of every report: Daily / Weekly / Monthly tabs with date arrows, status figures on top,
+''' The shared screen of every report: Daily / Weekly / Monthly / Yearly tabs with date arrows, status figures on top,
 ''' charts beside the table, search, and Save PDF / Save Excel / Print. A report only supplies its views and
 ''' the ReportDoc for each (see ReportData). Data loads on a background thread so the screen never freezes.
 ''' </summary>
@@ -211,7 +211,7 @@ Public MustInherit Class ReportFormBase
         _periodBar.BackColor = Color.White
 
         _periods.Location = New Point(Theme.S(32), Theme.S(9))
-        _periods.SetItems("Daily", "Weekly", "Monthly")
+        _periods.SetItems("Daily", "Weekly", "Monthly", "Yearly")
 
         _dateChip.Location = New Point(Theme.S(300), Theme.S(9))
         _dateChip.SetValue(_anchor, ReportPeriods.ShortLabel(_period, _anchor))
@@ -428,6 +428,7 @@ Public MustInherit Class ReportFormBase
     ' ------------------------------------------------------------------ navigation
     Private Sub OnPeriodChanged(sender As Object, e As EventArgs)
         _period = CType(_periods.SelectedIndex, ReportPeriod)
+        _dateChip.PickYear = (_period = ReportPeriod.Yearly)
         UpdateChip()
         LoadAsync(True)
     End Sub

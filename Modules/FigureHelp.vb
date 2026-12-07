@@ -36,7 +36,7 @@ Public Module FigureHelp
         Return Nothing
     End Function
 
-    Private Const Period As String = "the chosen period (the day, week or month at the top)"
+    Private Const Period As String = "the chosen period (the day, week, month or year at the top)"
     Private Const CashierNote As String = " A cashier sees only their own sales."
 
     Private Function Build() As Dictionary(Of String, FigureExplanation)
@@ -125,14 +125,14 @@ Public Module FigureHelp
             "The highest receipt total in " & Period & ".",
             "Every receipt saved by the POS.")
         add(sa, "Sales in these categories",
-            "Adds every item line sold in " & Period & ", grouped by the product's category. It can differ a little from " &
-            "Total sales, because a discount on the whole receipt is not split over the categories.",
+            "Adds what was paid for every item sold in " & Period & ", grouped by the product's category. A discount or special price " &
+            "on a receipt is shared over its items by their price, so this is the same as Total sales.",
             "Item lines of every receipt, matched to the product and its category (Products).")
         add(sa, "Categories sold",
             "How many different categories had at least one item sold in " & Period & ".",
             "Item lines of every receipt, matched to Products > Categories.")
         add(sa, "Units sold",
-            "Adds the quantity of every item sold in " & Period & ", in all categories.",
+            "Adds the quantity of every item sold in " & Period & ", in all categories. Kilos are kept apart from pieces.",
             "The item lines of every receipt in the period.")
         add(sa, "Best category",
             "The category with the highest sales in " & Period & ".",
@@ -144,16 +144,20 @@ Public Module FigureHelp
         ' ============================================================ Inventory Report
         Dim ir As String = "Inventory Report"
         add(ir, "Stock received",
-            "Adds every piece that came into stock from deliveries sent in " & Period & ".",
+            "Adds everything that came into stock from deliveries sent in " & Period & ". Kilos are kept apart from pieces.",
             "The stock movement log: one 'Delivery received' line per item when a delivery is sent (Delivery Management).")
         add(ir, "Units sold",
-            "Adds every piece that left stock through a sale in " & Period & ".",
+            "Adds everything that left stock through a sale in " & Period & ". Kilos are kept apart from pieces.",
             "The stock movement log: one 'Sale' line per item on each receipt (POS).")
+        add(ir, "Damaged / returned",
+            "Items back from the supplier minus items taken out of stock as damaged, rusted or lost in " & Period & ". " &
+            "Below 0 means more was taken out than came back.",
+            "The stock movement log: the 'Damaged / rusted', 'Loss' and 'Back from supplier' lines.")
         add(ir, "Adjustments (net)",
             "Manual stock corrections in " & Period & ": pieces added minus pieces removed.",
             "The stock movement log: the 'Adjustment' lines.")
         add(ir, "Net stock change",
-            "Stock received - Units sold + Adjustments. Above 0 means there is more stock than at the " &
+            "Stock received - Units sold + Damaged / returned + Adjustments. Above 0 means there is more stock than at the " &
             "start of the period; below 0 means less.",
             "The other figures on this screen.")
         add(ir, "Products moved",
@@ -250,7 +254,7 @@ Public Module FigureHelp
             "How many different accounts have at least one entry in " & Period & ".",
             "The audit trail.")
         add(au, "Logins",
-            "Counts the successful log-ins in " & Period & ".",
+            "Counts the successful log-ins in " & Period & ". Logging in while the account is open on another computer counts once.",
             "The audit trail: 'Logged in' entries.")
         add(au, "Failed logins",
             "Counts the log-ins refused because of a wrong username or password in " & Period & ". " &

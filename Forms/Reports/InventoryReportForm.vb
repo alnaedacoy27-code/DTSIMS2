@@ -2,7 +2,7 @@ Option Strict On
 Option Explicit On
 
 ''' <summary>
-''' Reports > Inventory Report. Stock received, sold, lost and adjusted for a day, week or month:
+''' Reports > Inventory Report. Stock received, sold, lost and adjusted for a day, week, month or year:
 ''' a summary with charts and a full movement log. (Current stock levels are in Reports > Inventory.)
 ''' </summary>
 Public Class InventoryReportForm

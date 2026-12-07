@@ -6,7 +6,7 @@ Imports System.Drawing
 Imports System.Drawing.Drawing2D
 Imports System.Windows.Forms
 
-''' <summary>A row of pill buttons where one is selected (Daily | Weekly | Monthly, or report views).</summary>
+''' <summary>A row of pill buttons where one is selected (Daily | Weekly | Monthly | Yearly, or report views).</summary>
 Public Class PillTabs
     Inherits Control
 

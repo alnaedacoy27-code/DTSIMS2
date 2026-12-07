@@ -296,7 +296,7 @@ Public Module DutyData
         Return ch
     End Function
 
-    ''' <summary>Daily: how many people were logged in during each hour. Weekly / monthly: hours logged in per day.</summary>
+    ''' <summary>Daily: how many people were logged in during each hour. Weekly / monthly: hours logged in per day. Yearly: per month.</summary>
     Private Function TrendChart(p As ReportPeriod, r As DateRange, recs As List(Of DayRec)) As ReportChart
         Dim ch As New ReportChart()
         If p = ReportPeriod.Daily Then
@@ -324,22 +324,23 @@ Public Module DutyData
             Next
             ch.Series.Add(s)
         Else
-            ch.Title = "Hours logged in per day"
-            Dim perDay As New Dictionary(Of DateTime, Long)()
+            ch.Title = "Hours logged in " & ReportPeriods.PerName(p)
+            Dim keyFormat As String = If(p = ReportPeriod.Yearly, "yyyy-MM", "yyyy-MM-dd")
+            Dim perBar As New Dictionary(Of String, Long)()
             For Each rec As DayRec In recs
+                Dim k As String = rec.Day.ToString(keyFormat, Inv)
                 Dim cur As Long = 0
-                perDay.TryGetValue(rec.Day, cur)
-                perDay(rec.Day) = cur + rec.Seconds
+                perBar.TryGetValue(k, cur)
+                perBar(k) = cur + rec.Seconds
             Next
             Dim s As New ChartSeries("Hours", Theme.Maroon)
-            Dim d As DateTime = r.From
-            While d < r.ToExclusive
-                ch.Labels.Add(If(p = ReportPeriod.Weekly, d.ToString("ddd d", Inv), d.Day.ToString(Inv)))
+            Dim keys As New List(Of String)()
+            ReportPeriods.TrendBuckets(p, r, perBar.Keys, keys, ch.Labels)
+            For Each k As String In keys
                 Dim v As Long = 0
-                perDay.TryGetValue(d, v)
+                perBar.TryGetValue(k, v)
                 s.Values.Add(Hours(v))
-                d = d.AddDays(1)
-            End While
+            Next
             ch.Series.Add(s)
         End If
         Return ch

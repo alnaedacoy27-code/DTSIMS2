@@ -514,10 +514,14 @@ Public Module ReportLayout
             Dim pw As Single = w - 36.0F - 10.0F
             Dim py As Single = y + 28.0F
             Dim ph As Single = h - 28.0F - 20.0F
-            For g As Integer = 0 To 4
-                Dim gy As Single = py + ph - ph * g / 4.0F
-                c.DrawLine(px, gy, px + pw, gy, Color.FromArgb(232, 232, 232), 0.4F)
-                c.Text(x + 2.0F, gy - 4.5F, 32.0F, ReportFormat.AxisLabel(stepV * g), 7.0F, False, Muted, 2)
+            Dim up As Integer, down As Integer
+            ReportFormat.AxisScale(ch, stepV, up, down)
+            Dim span As Decimal = stepV * (up + down)
+            Dim zeroY As Single = py + ph - ph * down / CSng(up + down)          ' a loss is drawn under this line
+            For g As Integer = 0 To up + down
+                Dim gy As Single = py + ph - ph * g / CSng(up + down)
+                c.DrawLine(px, gy, px + pw, gy, If(down > 0 AndAlso g = down, Color.FromArgb(170, 170, 170), Color.FromArgb(232, 232, 232)), 0.4F)
+                c.Text(x + 2.0F, gy - 4.5F, 32.0F, ReportFormat.AxisLabel(stepV * (g - down)), 7.0F, False, Muted, 2)
             Next
             Dim groupW As Single = pw / n
             Dim sc As Integer = ch.Series.Count
@@ -527,8 +531,8 @@ Public Module ReportLayout
                 Dim gx As Single = px + i * groupW + (groupW - barW * sc) / 2.0F
                 For s As Integer = 0 To sc - 1
                     Dim v As Decimal = ch.Series(s).Values(i)
-                    Dim bh As Single = CSng(If(top > 0D, v / top, 0D)) * ph
-                    If bh > 0.3F Then c.FillRect(gx + s * barW, py + ph - bh, barW, bh, ch.Series(s).Color)
+                    Dim bh As Single = CSng(Math.Abs(v) / span) * ph
+                    If bh > 0.3F Then c.FillRect(gx + s * barW, If(v < 0D, zeroY, zeroY - bh), barW, bh, ch.Series(s).Color)
                 Next
                 If i Mod every = 0 Then c.Text(px + i * groupW - 4.0F, py + ph + 4.0F, groupW + 8.0F, ch.Labels(i), 7.0F, False, Muted, 1)
             Next

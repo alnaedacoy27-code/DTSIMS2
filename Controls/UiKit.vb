@@ -376,7 +376,7 @@ Public Class StatCard
         Dim pad As Integer = Theme.S(16)
         Dim textW As Integer = Width - pad - Theme.S(8) - If(hasHelp, Theme.S(24), 0)
         ' a narrow card (Large text, many cards) shrinks the number instead of cutting it off
-        Dim vf As Font = FitFont(g, _value, textW, ValueFont, 60)
+        Dim vf As Font = FitFont(g, _value, textW, ValueFont, 45)
         Dim capW As Integer = Width - pad - Theme.S(8)
         TextRenderer.DrawText(g, _value, vf, New Rectangle(pad, Theme.S(8), textW, Theme.S(36)),
                               If(_warn, Theme.AlertRed, Theme.Maroon),

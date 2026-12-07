@@ -157,8 +157,7 @@ Public Module AuthService
         AppSession.Username = realName
         AppSession.FullName = row("full_name").ToString()
         AppSession.Role = row("role").ToString()
-        AuditLog.Write("LOGIN", "Login", "'" & realName & "' logged in")
-        Return True
+        Return True          ' the log-in screen records the LOGIN once it really goes through
     End Function
 
 End Module

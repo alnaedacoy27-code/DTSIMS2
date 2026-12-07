@@ -215,7 +215,7 @@ Public Module DashboardData
             series.Values.Add(v)
             Dim c As Decimal = 0D
             costPerDay.TryGetValue(key, c)
-            profit.Values.Add(If(v > 0D, v - c, 0D))
+            profit.Values.Add(v - c)          ' below 0 on a day that lost money
         Next
         m.Week.Series.Add(series)
         If m.ShowCosts AndAlso Not m.OwnSalesOnly Then
@@ -230,9 +230,9 @@ Public Module DashboardData
         m.TopProducts.IsMoney = True
         Dim top As New ChartSeries("Sales", Theme.Maroon)
         For Each p As DataRow In Db.Table(
-                "SELECT si.product_name AS n, si.measurement AS sz, SUM(si.line_total) AS q " &
-                "FROM sale_items si JOIN sales s ON s.id = si.sale_id WHERE s.created_at >= @week" & own &
-                " GROUP BY si.product_name, si.measurement ORDER BY q DESC LIMIT 5", prm).Rows
+                "SELECT p.name AS n, p.measurement AS sz, SUM(x.net) AS q " &
+                "FROM " & ReportData.SoldItemsSql("s.created_at >= @week" & own) & " x JOIN products p ON p.id = x.product_id" &
+                " GROUP BY p.id, p.name, p.measurement ORDER BY q DESC LIMIT 5", prm).Rows
             Dim sz As String = p("sz").ToString()
             m.TopProducts.Labels.Add(p("n").ToString() & If(sz.Length > 0 AndAlso sz <> "-", " " & sz, ""))
             top.Values.Add(Dec(p("q")))

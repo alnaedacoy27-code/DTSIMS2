@@ -3,7 +3,7 @@ Option Explicit On
 
 ''' <summary>
 ''' The "Duty records" tab of User Monitoring: a daily time record (DTR) for every person, with the same
-''' Daily / Weekly / Monthly tabs, charts, Save PDF, Save Excel and Print as the other reports.
+''' Daily / Weekly / Monthly / Yearly tabs, charts, Save PDF, Save Excel and Print as the other reports.
 ''' </summary>
 Public Class DutyRecordsForm
     Inherits ReportFormBase

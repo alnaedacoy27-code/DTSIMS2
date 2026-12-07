@@ -15,25 +15,28 @@ Public Module AuditData
     Private ReadOnly Inv As CultureInfo = CultureInfo.InvariantCulture
     Private Const MaxRows As Integer = 3000
     Private Const InRange As String = "a.created_at >= @f AND a.created_at < @t"
+    ' Before Dec 7, 2026, logging in while the account was open elsewhere wrote two LOGIN rows for one log-in.
+    ' The second one is read as LOGIN_SWITCH, so a log-in counts once.
+    Private Const ActionSql As String = "IF(a.action = 'LOGIN' AND a.description LIKE '%'' logged in here and logged off %', 'LOGIN_SWITCH', a.action)"
 
     ' action code -> readable text
     Private ReadOnly Labels As New Dictionary(Of String, String)() From {
-        {"LOGIN", "Logged in"}, {"LOGOUT", "Logged out"}, {"LOGIN_FAILED", "Failed login"}, {"UNLOCK", "Unlocked account"},
+        {"LOGIN", "Logged in"}, {"LOGOUT", "Logged out"}, {"LOGIN_FAILED", "Failed login"}, {"LOGIN_SWITCH", "Switched computer"}, {"LOGIN_CANCELLED", "Login cancelled"}, {"UNLOCK", "Unlocked account"},
         {"RESET_PASSWORD", "Reset password"}, {"ENABLE", "Enabled user"}, {"DISABLE", "Disabled user"}, {"CREATE", "Created"},
         {"SALE", "Sale"}, {"LOYALTY", "Loyalty points"}, {"REPRINT", "Receipt reprint"}, {"CARD_SAVED", "Card saved"}, {"CARD_PRINTED", "Card printed"},
         {"SPECIAL_PRICE", "Special price"}, {"OVERRIDE_FAILED", "Failed override"}, {"PRICE_CHANGE", "Price change"},
-        {"ADD", "Added"}, {"EDIT", "Edited"}, {"DELETE", "Deleted"}, {"ACTIVATE", "Activated"}, {"DEACTIVATE", "Deactivated"}, {"SEND", "Delivery sent"},
+        {"ADD", "Added"}, {"EDIT", "Edited"}, {"UPDATE", "Updated"}, {"DELETE", "Deleted"}, {"ACTIVATE", "Activated"}, {"DEACTIVATE", "Deactivated"}, {"SEND", "Delivery sent"},
         {"EXPORT", "Exported report"}, {"PRINT", "Printed report"}, {"PRINT_BARCODE", "Printed barcode"}, {"DEVICE_TEST", "Device test"},
         {"OPEN", "Opened a screen"}, {"PERMISSION", "Permission changed"}, {"VERIFY_FAILED", "Wrong password check"},
         {"BACKUP", "Backup made"}, {"RESTORE", "Backup restored"}, {"RESET", "System reset"}}
 
-    ' action code -> group, so the list can be searched by "Access", "Sales", "Prices", "Changes", "Reports"
+    ' action code -> group, so the list can be searched by "Access", "Sales", "Prices", "Changes", "Screens", "Reports"
     Private ReadOnly Groups As New Dictionary(Of String, String)() From {
-        {"LOGIN", "Access"}, {"LOGOUT", "Access"}, {"LOGIN_FAILED", "Access"}, {"UNLOCK", "Access"}, {"RESET_PASSWORD", "Access"},
+        {"LOGIN", "Access"}, {"LOGOUT", "Access"}, {"LOGIN_FAILED", "Access"}, {"LOGIN_SWITCH", "Access"}, {"LOGIN_CANCELLED", "Access"}, {"UNLOCK", "Access"}, {"RESET_PASSWORD", "Access"},
         {"ENABLE", "Access"}, {"DISABLE", "Access"}, {"CREATE", "Access"},
         {"SALE", "Sales"}, {"LOYALTY", "Sales"}, {"REPRINT", "Sales"}, {"CARD_SAVED", "Sales"}, {"CARD_PRINTED", "Sales"},
         {"SPECIAL_PRICE", "Prices"}, {"OVERRIDE_FAILED", "Prices"}, {"PRICE_CHANGE", "Prices"},
-        {"ADD", "Changes"}, {"EDIT", "Changes"}, {"DELETE", "Changes"}, {"ACTIVATE", "Changes"}, {"DEACTIVATE", "Changes"}, {"SEND", "Changes"},
+        {"ADD", "Changes"}, {"EDIT", "Changes"}, {"UPDATE", "Changes"}, {"OPEN", "Screens"}, {"DELETE", "Changes"}, {"ACTIVATE", "Changes"}, {"DEACTIVATE", "Changes"}, {"SEND", "Changes"},
         {"EXPORT", "Reports"}, {"PRINT", "Reports"}, {"PRINT_BARCODE", "Reports"}, {"DEVICE_TEST", "System"},
         {"PERMISSION", "Access"}, {"VERIFY_FAILED", "Access"},
         {"BACKUP", "System"}, {"RESTORE", "System"}, {"RESET", "System"}}
@@ -95,7 +98,7 @@ Public Module AuditData
 
     Private Sub AddKpis(doc As ReportDoc, r As DateRange)
         Dim t As DataTable = Db.Table("SELECT COUNT(*) AS n, COUNT(DISTINCT a.user_id) AS people, " &
-                                      "COALESCE(SUM(a.action = 'LOGIN'), 0) AS logins, COALESCE(SUM(a.action = 'LOGIN_FAILED'), 0) AS failed, " &
+                                      "COALESCE(SUM(" & ActionSql & " = 'LOGIN'), 0) AS logins, COALESCE(SUM(a.action = 'LOGIN_FAILED'), 0) AS failed, " &
                                       "COALESCE(SUM(a.action = 'DELETE'), 0) AS deletions, " &
                                       "COALESCE(SUM(a.action IN ('SPECIAL_PRICE', 'PRICE_CHANGE', 'OVERRIDE_FAILED')), 0) AS prices " &
                                       "FROM audit_trail a WHERE " & InRange, Prm(r))
@@ -118,7 +121,7 @@ Public Module AuditData
 
         Dim dt As DataTable = Db.Table(
             "SELECT a.id, a.created_at, COALESCE(NULLIF(u.full_name, ''), NULLIF(a.username, ''), '(system)') AS person, " &
-            "COALESCE(u.role, '') AS role, a.action, a.module, COALESCE(a.description, '') AS description, COALESCE(a.device_name, '') AS device " &
+            "COALESCE(u.role, '') AS role, " & ActionSql & " AS action, a.module, COALESCE(a.description, '') AS description, COALESCE(a.device_name, '') AS device " &
             "FROM audit_trail a LEFT JOIN users u ON u.id = a.user_id WHERE " & InRange &
             " ORDER BY a.created_at DESC, a.id DESC LIMIT " & (MaxRows + 1), Prm(r))
         If dt.Rows.Count > MaxRows Then
@@ -158,7 +161,7 @@ Public Module AuditData
         AddKpis(doc, r)
 
         ' activity per hour / per day
-        Dim expr As String = If(p = ReportPeriod.Daily, "HOUR(a.created_at)", "DATE_FORMAT(a.created_at, '%Y-%m-%d')")
+        Dim expr As String = ReportPeriods.TrendSql(p, "a.created_at")
         Dim tr As DataTable = Db.Table("SELECT " & expr & " AS k, COUNT(*) AS v FROM audit_trail a WHERE " & InRange & " GROUP BY 1", q)
         Dim counts As New Dictionary(Of String, Decimal)()
         Dim keys As New List(Of String)()
@@ -168,32 +171,9 @@ Public Module AuditData
         Next
         Dim labels As New List(Of String)()
         Dim bucketKeys As New List(Of String)()
-        If p = ReportPeriod.Daily Then
-            Dim lo As Integer = 8
-            Dim hi As Integer = 18
-            For Each k As String In keys
-                Dim hh As Integer
-                If Integer.TryParse(k, hh) Then
-                    If hh < lo Then lo = hh
-                    If hh > hi Then hi = hh
-                End If
-            Next
-            For h As Integer = lo To hi
-                bucketKeys.Add(h.ToString(Inv))
-                Dim h12 As Integer = h Mod 12
-                If h12 = 0 Then h12 = 12
-                labels.Add(h12.ToString(Inv) & If(h < 12, "a", "p"))
-            Next
-        Else
-            Dim d As DateTime = r.From
-            While d < r.ToExclusive
-                bucketKeys.Add(d.ToString("yyyy-MM-dd", Inv))
-                labels.Add(If(p = ReportPeriod.Weekly, d.ToString("ddd d", Inv), d.Day.ToString(Inv)))
-                d = d.AddDays(1)
-            End While
-        End If
+        ReportPeriods.TrendBuckets(p, r, keys, bucketKeys, labels)
         Dim trend As New ReportChart()
-        trend.Title = If(p = ReportPeriod.Daily, "Actions per hour", "Actions per day")
+        trend.Title = "Actions " & ReportPeriods.PerName(p)
         Dim ts As New ChartSeries("Actions", Theme.Maroon)
         For i As Integer = 0 To bucketKeys.Count - 1
             trend.Labels.Add(labels(i))
@@ -205,8 +185,8 @@ Public Module AuditData
         doc.Charts.Add(trend)
 
         ' by action and module
-        Dim dt As DataTable = Db.Table("SELECT a.action, a.module, COUNT(*) AS n, MAX(a.created_at) AS last_at FROM audit_trail a WHERE " & InRange &
-                                       " GROUP BY a.action, a.module ORDER BY n DESC, a.module", q)
+        Dim dt As DataTable = Db.Table("SELECT " & ActionSql & " AS act, a.module, COUNT(*) AS n, MAX(a.created_at) AS last_at FROM audit_trail a WHERE " & InRange &
+                                       " GROUP BY act, a.module ORDER BY n DESC, a.module", q)
         dt.Columns.Add("label", GetType(String))
         dt.Columns.Add("category", GetType(String))
         dt.Columns.Add("share", GetType(Decimal))
@@ -216,7 +196,7 @@ Public Module AuditData
         Next
         Dim byGroup As New Dictionary(Of String, Decimal)()
         For Each row As DataRow In dt.Rows
-            Dim code As String = Txt(row("action"))
+            Dim code As String = Txt(row("act"))
             row("label") = ActionLabel(code)
             row("category") = ActionGroup(code)
             row("share") = Pct(Dec(row("n")), total)
@@ -259,13 +239,13 @@ Public Module AuditData
         AddKpis(doc, r)
 
         Dim dt As DataTable = Db.Table(
-            "SELECT COALESCE(a.username, '') AS username, MAX(u.full_name) AS full_name, MAX(u.role) AS role, COUNT(*) AS n, " &
-            "COALESCE(SUM(a.action = 'LOGIN'), 0) AS logins, COALESCE(SUM(a.action = 'SALE'), 0) AS sales, " &
-            "COALESCE(SUM(a.action IN ('ADD', 'EDIT', 'DELETE', 'ACTIVATE', 'DEACTIVATE', 'SEND', 'ENABLE', 'DISABLE')), 0) AS changes, " &
+            "SELECT COALESCE(MAX(a.username), '') AS username, MAX(u.full_name) AS full_name, MAX(u.role) AS role, COUNT(*) AS n, " &
+            "COALESCE(SUM(" & ActionSql & " = 'LOGIN'), 0) AS logins, COALESCE(SUM(a.action = 'SALE'), 0) AS sales, " &
+            "COALESCE(SUM(a.action IN ('ADD', 'EDIT', 'UPDATE', 'DELETE', 'ACTIVATE', 'DEACTIVATE', 'SEND', 'ENABLE', 'DISABLE')), 0) AS changes, " &
             "COALESCE(SUM(a.action = 'DELETE'), 0) AS deletions, COALESCE(SUM(a.action = 'LOGIN_FAILED'), 0) AS failed, " &
             "MAX(a.created_at) AS last_at " &
             "FROM audit_trail a LEFT JOIN users u ON u.id = a.user_id WHERE " & InRange &
-            " GROUP BY COALESCE(a.username, '') ORDER BY n DESC", Prm(r))
+            " GROUP BY COALESCE(CONCAT('#', a.user_id), a.username, '') ORDER BY n DESC", Prm(r))
         dt.Columns.Add("person", GetType(String))
         dt.Columns.Add("role_text", GetType(String))
         For Each row As DataRow In dt.Rows

@@ -7,7 +7,8 @@ Imports System.Windows.Forms
 
 ''' <summary>
 ''' A compact date button for the report screens: a small calendar icon and the period text
-''' ("Fri, Nov 13, 2026" / "Nov 9 - Nov 15, 2026" / "November 2026"). Click it to open a month calendar and pick any date.
+''' ("Fri, Nov 13, 2026" / "Nov 9 - Nov 15, 2026" / "November 2026" / "Year 2026"). Click it to open a month calendar and pick any date,
+''' or a list of years when PickYear is on.
 ''' </summary>
 Public Class DateChip
     Inherits Control
@@ -19,6 +20,9 @@ Public Class DateChip
     Private _value As DateTime = DateTime.Today
     Private _label As String = ""
     Private _hover As Boolean
+
+    ''' <summary>A click lists the last 10 years instead of the calendar (the Yearly tab).</summary>
+    Public Property PickYear As Boolean
 
     Public Sub New()
         SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or
@@ -94,7 +98,28 @@ Public Class DateChip
 
     Protected Overrides Sub OnClick(e As EventArgs)
         MyBase.OnClick(e)
-        ShowCalendar()
+        If PickYear Then
+            ShowYears()
+        Else
+            ShowCalendar()
+        End If
+    End Sub
+
+    Private Sub ShowYears()
+        Dim menu As New ContextMenuStrip()
+        menu.Font = Theme.FontBase
+        menu.ShowImageMargin = False
+        menu.ShowCheckMargin = True
+        Dim newest As Integer = Math.Max(DateTime.Today.Year, _value.Year)
+        For y As Integer = newest To Math.Min(DateTime.Today.Year - 9, _value.Year) Step -1
+            Dim item As New ToolStripMenuItem(y.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            item.Checked = (y = _value.Year)
+            Dim diff As Integer = y - _value.Year
+            AddHandler item.Click, Sub(sender As Object, e As EventArgs) RaiseEvent DateChosen(_value.AddYears(diff))
+            menu.Items.Add(item)
+        Next
+        AddHandler menu.Closed, Sub(sender As Object, e As ToolStripDropDownClosedEventArgs) BeginInvoke(New MethodInvoker(AddressOf menu.Dispose))
+        menu.Show(Me, New Point(0, Height + Theme.S(4)))
     End Sub
 
     Private Sub ShowCalendar()

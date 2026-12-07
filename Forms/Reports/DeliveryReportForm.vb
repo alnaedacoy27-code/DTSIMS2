@@ -6,7 +6,7 @@ Imports System.Drawing
 Imports System.Windows.Forms
 
 ''' <summary>
-''' Reports > Delivery Report. What was received from suppliers in a day, week or month: totals, cost by supplier,
+''' Reports > Delivery Report. What was received from suppliers in a day, week, month or year: totals, cost by supplier,
 ''' and every delivery (double-click to see its items and how much of it is still in stock).
 ''' </summary>
 Public Class DeliveryReportForm
