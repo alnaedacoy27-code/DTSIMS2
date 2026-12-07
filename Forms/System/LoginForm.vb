@@ -81,7 +81,7 @@ Public Class LoginForm
     End Sub
 
     ''' <summary>
-    ''' One account, one computer: when this account is logged in somewhere else right now, say so and ask.
+    ''' One account, one computer (plus one phone): when this account is logged in on another computer right now, say so and ask.
     ''' Continuing logs the other computer off (it shows why). False = the person chose not to continue.
     ''' </summary>
     Private Function ConfirmOneComputer() As Boolean

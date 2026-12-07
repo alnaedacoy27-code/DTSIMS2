@@ -202,7 +202,9 @@ Public Class LiveSync
         Try
             Db.NonQuery("DELETE FROM change_log WHERE changed_at < DATE_SUB(NOW(), INTERVAL 1 DAY)")
             ' sessions that never logged out (crash, power cut): close them at their last heartbeat
-            Db.NonQuery("UPDATE user_sessions SET is_active = 0, logout_at = last_seen " &
+            ' (a phone that only went quiet is marked 'Connection lost', so it stays logged in when it wakes up)
+            Db.NonQuery("UPDATE user_sessions SET is_active = 0, logout_at = last_seen, " &
+                        "end_reason = IF(session_id LIKE 'mobile-%' AND end_reason IS NULL, 'Connection lost', end_reason) " &
                         "WHERE is_active = 1 AND last_seen < DATE_SUB(NOW(), INTERVAL 2 MINUTE)")
             Db.NonQuery("DELETE FROM user_sessions WHERE login_at < DATE_SUB(NOW(), INTERVAL 60 DAY)")
         Catch

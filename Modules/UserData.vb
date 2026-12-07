@@ -104,7 +104,7 @@ Public Module UserRepository
     ' Who is logged in right now, as a short text. When it changes, the Users list refreshes.
     Public Function GetPresenceSignature() As String
         Dim o As Object = Db.Scalar(
-            "SELECT COALESCE(GROUP_CONCAT(DISTINCT user_id ORDER BY user_id SEPARATOR ','), '') " &
+            "SELECT COALESCE(GROUP_CONCAT(DISTINCT CONCAT(user_id, IF(session_id LIKE 'mobile-%', 'm', '')) SEPARATOR ','), '') " &
             "FROM user_sessions WHERE is_active = 1 AND last_seen >= DATE_SUB(NOW(), INTERVAL 30 SECOND)")
         If o Is Nothing OrElse o Is DBNull.Value Then Return ""
         Return o.ToString()
@@ -124,8 +124,8 @@ Public Module UserRepository
             "WHEN u.is_active = 0 THEN 'Disabled' " &
             "WHEN EXISTS (" & OnlineSession("u.id") & ") THEN 'Active' " &
             "ELSE 'Inactive' END AS status, " &
-            "(SELECT s.device_name FROM user_sessions s WHERE s.user_id = u.id AND s.is_active = 1 " &
-            "AND s.last_seen >= DATE_SUB(NOW(), INTERVAL 30 SECOND) ORDER BY s.last_seen DESC LIMIT 1) AS device " &
+            "(SELECT GROUP_CONCAT(s.device_name ORDER BY s.session_id LIKE 'mobile-%', s.id SEPARATOR ' + ') FROM user_sessions s WHERE s.user_id = u.id AND s.is_active = 1 " &
+            "AND s.last_seen >= DATE_SUB(NOW(), INTERVAL 30 SECOND)) AS device " &
             "FROM users u WHERE 1 = 1 "
 
         If Permissions.NormalizeRole(viewerRole) <> "superadmin" Then

@@ -79,7 +79,7 @@ Public Class UsersForm
         _vContact = BuildDetails("CONTACT NUMBER", 24)
         _vAddress = BuildDetailsRow("ADDRESS", 44)
         _vLogin = BuildDetailsRow("LAST LOGIN", 24)
-        _vDevice = BuildDetailsRow("LOGGED IN ON", 24)
+        _vDevice = BuildDetailsRow("LOGGED IN ON", 44)
         _vCreated = BuildDetailsRow("ACCOUNT CREATED", 24)
         BuildActions()
 

@@ -74,6 +74,11 @@ For a fresh database: import `dtsims2_db.sql`, then run `Database/06_sms_queue.s
   Delivery (total cost, expected profit), Loss (total given up, share with a concession, below cost), Duty Records
   (total time, average), Dashboard (sales today / month, average, gross profit and margin, given away, stock, points).
 
+### One computer and one phone per account
+- An account can be logged in on one computer and on one phone at the same time. They no longer log each other off.
+- A second computer still asks first and logs the first computer off. A second phone logs the first phone off.
+- Every computer and the mobile server need this version: an older copy still logs itself off when the phone logs in.
+
 ### One computer per account
 - Logging in while the same account is logged in on another computer (or window) asks first:
   "Already logged in on PC-2 ... it will be logged off there". Continuing logs the other computer off within about

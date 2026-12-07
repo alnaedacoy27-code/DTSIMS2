@@ -358,7 +358,7 @@ Public Class UserMonitoringForm
         For Each r As DataRow In dt.Rows
             Dim uid As Integer = Convert.ToInt32(r("user_id"))
             users.Add(uid)
-            pcs.Add(r("device_name").ToString())
+            If Not r("session_id").ToString().StartsWith("mobile-", StringComparison.Ordinal) Then pcs.Add(r("device_name").ToString())
             Select Case Permissions.NormalizeRole(r("role").ToString())
                 Case "admin"
                     admins.Add(uid)

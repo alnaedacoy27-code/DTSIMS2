@@ -53,19 +53,27 @@ Public Module SessionTracker
         End Try
     End Sub
 
-    ' ------------------------------------------------------------------ one computer per account
+    ' ------------------------------------------------------------------ one computer and one phone per account
+    ''' <summary>
+    ''' SQL: only sessions on a computer. The phone app's sessions start with 'mobile-' (see SessionService in the mobile API):
+    ''' an account may be on one computer AND one phone, so the two never log each other off.
+    ''' </summary>
+    Private Function OnComputer(sessionIdColumn As String) As String
+        Return sessionIdColumn & " NOT LIKE 'mobile-%' "
+    End Function
+
     ''' <summary>Written in end_reason when a session was closed because the same account logged in elsewhere.</summary>
     Public Const OtherLoginReason As String = "other_login"
 
     ''' <summary>
     ''' Computers where this account is logged in right now (fresh heartbeat, not ended).
-    ''' Asked before a log-in finishes: one account works on one computer at a time.
+    ''' Asked before a log-in finishes: one account works on one computer at a time (its phone does not count).
     ''' </summary>
     Public Function LiveDevicesOf(userId As Integer) As List(Of String)
         Dim result As New List(Of String)()
         Dim dt As System.Data.DataTable = Db.Table(
             "SELECT DISTINCT COALESCE(device_name, '') AS d FROM user_sessions " &
-            "WHERE user_id = @u AND is_active = 1 AND end_reason IS NULL " &
+            "WHERE user_id = @u AND is_active = 1 AND end_reason IS NULL AND " & OnComputer("session_id") &
             "AND last_seen >= DATE_SUB(NOW(), INTERVAL 30 SECOND)",
             Db.Params("@u", userId))
         For Each r As System.Data.DataRow In dt.Rows
@@ -75,7 +83,7 @@ Public Module SessionTracker
     End Function
 
     ''' <summary>
-    ''' After this computer's session started: every other open session of the same account is ended
+    ''' After this computer's session started: every other open computer session of the same account is ended
     ''' (those computers notice within about a second and go back to the login screen).
     ''' A session that was already silent keeps its last report as its log-out time, so duty records stay right.
     ''' </summary>
@@ -83,7 +91,7 @@ Public Module SessionTracker
         Dim n As Integer = Db.NonQuery(
             "UPDATE user_sessions SET is_active = 0, end_reason = @r, " &
             "logout_at = COALESCE(logout_at, IF(last_seen >= DATE_SUB(NOW(), INTERVAL 30 SECOND), NOW(), last_seen)) " &
-            "WHERE user_id = @u AND session_id <> @s AND end_reason IS NULL AND (is_active = 1 OR logout_at IS NULL)",
+            "WHERE user_id = @u AND session_id <> @s AND end_reason IS NULL AND (is_active = 1 OR logout_at IS NULL) AND " & OnComputer("session_id"),
             Db.Params("@r", OtherLoginReason & "|" & Left(Environment.MachineName, 80), "@u", AppSession.UserId, "@s", sid))
         ' (StartSession signals the change for the other laptops afterwards)
     End Sub
@@ -113,7 +121,7 @@ Public Module SessionTracker
         If sid.Length = 0 Then Return Nothing
         Dim o As Object = Db.Scalar(
             "SELECT COALESCE(o.device_name, '') FROM user_sessions o JOIN user_sessions me ON me.session_id = @s " &
-            "WHERE o.user_id = me.user_id AND o.id > me.id AND o.is_active = 1 AND o.end_reason IS NULL " &
+            "WHERE o.user_id = me.user_id AND o.id > me.id AND o.is_active = 1 AND o.end_reason IS NULL AND " & OnComputer("o.session_id") &
             "AND o.last_seen >= DATE_SUB(NOW(), INTERVAL 30 SECOND) ORDER BY o.id DESC LIMIT 1",
             Db.Params("@s", sid))
         If o Is Nothing OrElse o Is DBNull.Value Then Return Nothing
