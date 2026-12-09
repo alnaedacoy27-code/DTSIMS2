@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Sandbox only. Compiles the WHOLE desktop app (every window too) on Linux against .NET 10's Windows Forms
+    reference assemblies, to catch typos and type errors before a change goes to the PC. It does not run.
+    It is close to, not the same as, the real .NET Framework 4.8 build: verify.ps1 on the PC is still the final word.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <RootNamespace>DTSIMS2</RootNamespace>
+    <MyType>Empty</MyType>
+    <OptionStrict>On</OptionStrict>
+    <OptionExplicit>On</OptionExplicit>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>$(NoWarn);SYSLIB0014;SYSLIB0023;SYSLIB0041;SYSLIB0060;CA1416;BC42016;BC42353;BC42354;BC42355</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- the real project imports only these two namespaces: anything else must be in the file's Imports -->
+    <Import Remove="@(Import)" />
+    <Import Include="Microsoft.VisualBasic" />
+    <Import Include="System" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../Program.vb" />
+    <Compile Include="../../Modules/*.vb" />
+    <Compile Include="../../Controls/*.vb" />
+    <Compile Include="../../Forms/**/*.vb" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MySql.Data" Version="9.*" />
+    <PackageReference Include="System.Drawing.Common" Version="10.*" />
+    <PackageReference Include="System.IO.Ports" Version="10.*" />
+    <PackageReference Include="System.Management" Version="10.*" />
+    <PackageDownload Include="Microsoft.WindowsDesktop.App.Ref" Version="[10.0.0]" />
+    <Reference Include="$(NuGetPackageRoot)microsoft.windowsdesktop.app.ref/10.0.0/ref/net10.0/*.dll" Private="false" />
+  </ItemGroup>
+</Project>

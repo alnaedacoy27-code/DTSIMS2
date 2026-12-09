@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Sandbox only. Runs the desktop app's own tests (DTSIMS2.Tests/*.vb) on Linux by compiling the
+    pure-logic modules they test for .NET 10 instead of .NET Framework 4.8. The real check is still
+    verify.ps1 on the PC (it builds the whole WinForms app); this one catches math and rule mistakes early.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>DTSIMS2</RootNamespace>
+    <OptionStrict>On</OptionStrict>
+    <OptionExplicit>On</OptionExplicit>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>$(NoWarn);SYSLIB0023;SYSLIB0041;SYSLIB0060;BC42016;BC42353;BC42354;BC42355;CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- the whole app except its windows (Forms/), so the tests see the same code the app runs -->
+    <Compile Include="../../Modules/*.vb" />
+    <Compile Include="../../Controls/*.vb" />
+    <Compile Include="../../DTSIMS2.Tests/*.vb" />
+  </ItemGroup>
+  <!-- Windows Forms reference assemblies, to compile on Linux only; the tests never open a window -->
+  <ItemGroup>
+    <PackageDownload Include="Microsoft.WindowsDesktop.App.Ref" Version="[10.0.0]" />
+    <Reference Include="$(NuGetPackageRoot)microsoft.windowsdesktop.app.ref/10.0.0/ref/net10.0/*.dll" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />
+    <PackageReference Include="MSTest.TestAdapter" Version="3.*" />
+    <PackageReference Include="MSTest.TestFramework" Version="3.*" />
+    <PackageReference Include="MySql.Data" Version="9.*" />
+    <PackageReference Include="System.Drawing.Common" Version="10.*" />
+    <PackageReference Include="System.IO.Ports" Version="10.*" />
+    <PackageReference Include="System.Management" Version="10.*" />
+  </ItemGroup>
+</Project>
