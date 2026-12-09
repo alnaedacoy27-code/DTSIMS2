@@ -72,6 +72,10 @@ Public Class DeliveryForm
     Private _loading As Boolean
     Private _batchId As Integer
     Private _isDraft As Boolean
+    ' a batch made from a purchase order that is being checked (status 'checking')
+    Private _isChecking As Boolean
+    ' "" or the purchase order number of the open batch
+    Private _poNo As String = ""
     Private _productId As Integer
     Private _productName As String = ""
     Private _company As String = ""
@@ -122,7 +126,7 @@ Public Class DeliveryForm
 
     Public ReadOnly Property WatchedTables As String() Implements ILiveForm.WatchedTables
         Get
-            Return New String() {"deliveries", "delivery_items", "suppliers"}
+            Return New String() {"deliveries", "delivery_items", "suppliers", "purchase_orders"}
         End Get
     End Property
 
@@ -379,7 +383,10 @@ Public Class DeliveryForm
         GridStyle.Apply(_grid, 56)
         AddGridColumn("item", "ITEM", "name", 30, False)
         AddGridColumn("size", "SIZE", "measurement", 13, False)
+        AddGridColumn("owed", "EXPECTED", "owed_before", 9, True)
         AddGridColumn("qty", "QUANTITY", "qty", 9, True)
+        AddGridColumn("back", "BACK TO SUPPLIER", "back", 11, True)
+        AddGridColumn("good", "INTO STOCK", "good", 9, True)
         AddGridColumn("cost", "COST EACH", "cost_price", 12, True)
         AddGridColumn("price", "SELLING PRICE", "selling_price", 13, True)
         AddGridColumn("line", "LINE COST", "line_cost", 13, True)
@@ -679,17 +686,25 @@ Public Class DeliveryForm
 
         _placeholder.Visible = False
         _batchPanel.Visible = True
-        _isDraft = (hdr("status").ToString() = "draft")
+        Dim status As String = hdr("status").ToString()
+        _isDraft = DeliveryRepository.IsOpenStatus(status)
+        _isChecking = (status = "checking")
+        _poNo = hdr("po_no").ToString()
+        If _items IsNot Nothing AndAlso Not _items.Columns.Contains("back") Then
+            _items.Columns.Add("back", GetType(Decimal))
+            For Each r As DataRow In _items.Rows
+                r("back") = Convert.ToDecimal(r("qty_over")) + Convert.ToDecimal(r("qty_damaged")) + Convert.ToDecimal(r("qty_wrong"))
+            Next
+        End If
 
         _lblBatchNo.Text = hdr("batch_no").ToString()
-        _pillStatus.SetPill(If(_isDraft, "Draft", "Delivered"),
-                            If(_isDraft, Color.FromArgb(255, 243, 219), Color.FromArgb(226, 246, 234)),
-                            If(_isDraft, Color.FromArgb(160, 100, 10), Color.FromArgb(22, 130, 60)))
+        _pillStatus.SetPill(StatusText(status), StatusBack(status), StatusFore(status))
         _pillStatus.Location = New Point(_lblBatchNo.Right + Theme.S(14), _lblBatchNo.Top + Theme.S(12))
         _lblSupplier.Text = hdr("company_name").ToString() & "   -   " & hdr("company_address").ToString()
         _company = hdr("company_name").ToString()
 
-        Dim meta As String = "Contact: " & hdr("contact").ToString() & "   |   Delivery date: " &
+        Dim meta As String = If(_poNo.Length > 0, "From order " & _poNo & "   |   ", "") &
+                             "Contact: " & hdr("contact").ToString() & "   |   Delivery date: " &
                              Convert.ToDateTime(hdr("delivery_date")).ToString("MMM d, yyyy")
         If _isDraft Then
             If hdr("created_by_name") IsNot DBNull.Value Then meta &= "   |   Started by " & hdr("created_by_name").ToString()
@@ -702,6 +717,15 @@ Public Class DeliveryForm
         _grid.DataSource = _items
         _grid.ClearSelection()
         _grid.Columns("remaining").Visible = Not _isDraft
+        ' a batch from a purchase order also shows what was expected, what goes back and what goes into stock
+        Dim fromOrder As Boolean = (_poNo.Length > 0)
+        _grid.Columns("owed").Visible = fromOrder
+        _grid.Columns("owed").HeaderText = If(_isChecking, "EXPECTED", "STILL OWED")
+        _grid.Columns("back").Visible = fromOrder
+        _grid.Columns("good").Visible = fromOrder
+        _grid.Columns("profit").Visible = Not fromOrder
+        _grid.Columns("qty").HeaderText = If(fromOrder, "ARRIVED", "QUANTITY")
+        _btnAdd.Text = If(_isChecking, "Add extra item", "Add to batch")
 
         _entry.Visible = _isDraft
         _btnEditBatch.Visible = _isDraft
@@ -713,6 +737,55 @@ Public Class DeliveryForm
         OnEntryResize(Me, EventArgs.Empty)
         OnTotalsResize(Me, EventArgs.Empty)
     End Sub
+
+    Private Shared Function StatusText(status As String) As String
+        Select Case status
+            Case "draft"
+                Return "Draft"
+            Case "checking"
+                Return "Checking"
+            Case Else
+                Return "Delivered"
+        End Select
+    End Function
+
+    Private Shared Function StatusBack(status As String) As Color
+        Select Case status
+            Case "draft"
+                Return Color.FromArgb(255, 243, 219)
+            Case "checking"
+                Return Color.FromArgb(225, 236, 250)
+            Case Else
+                Return Color.FromArgb(226, 246, 234)
+        End Select
+    End Function
+
+    Private Shared Function StatusFore(status As String) As Color
+        Select Case status
+            Case "draft"
+                Return Color.FromArgb(160, 100, 10)
+            Case "checking"
+                Return Color.FromArgb(30, 80, 160)
+            Case Else
+                Return Color.FromArgb(22, 130, 60)
+        End Select
+    End Function
+
+    ' pieces and kilos going back to the supplier from this batch (over, damaged, wrong item)
+    Private Function BackText() As String
+        Dim pcs As Decimal = 0D
+        Dim kgs As Decimal = 0D
+        If _items IsNot Nothing AndAlso _items.Columns.Contains("back") Then
+            For Each r As DataRow In _items.Rows
+                Dim b As Decimal = Convert.ToDecimal(r("back"))
+                If Units.IsKilo(r("unit")) Then kgs += b Else pcs += b
+            Next
+        End If
+        If pcs = 0D AndAlso kgs = 0D Then Return ""
+        Dim t As String = If(pcs > 0D, Units.Format(pcs, Units.Piece), "")
+        If kgs > 0D Then t = If(t.Length > 0, t & ", ", "") & Units.Format(kgs, Units.Kilo)
+        Return t
+    End Function
 
     Private Sub UpdateSummary()
         Dim lines As Integer = 0
@@ -735,6 +808,8 @@ Public Class DeliveryForm
         Dim amounts As String = Units.Format(pcs, Units.Piece)
         If kgs > 0D Then amounts = If(pcs > 0D, amounts & ", ", "") & Units.Format(kgs, Units.Kilo)
         _summaryA = lines.ToString() & If(lines = 1, " item", " items") & " (" & amounts & ")    |    Total cost " & Currency.Format(cost)
+        Dim back As String = BackText()
+        If back.Length > 0 Then _summaryA &= "    |    Back to supplier " & back
         _summaryB = "Expected sales " & Currency.Format(sales) & "    |    Expected profit " & Currency.Format(profit) & "  (" & margin & ")"
         FitSummary()
     End Sub
@@ -774,13 +849,12 @@ Public Class DeliveryForm
 
         Dim c As Rectangle = e.CellBounds
         Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
-        Dim draft As Boolean = (row("status").ToString() = "draft")
+        Dim status As String = row("status").ToString()
 
-        Dim pillText As String = If(draft, "Draft", "Delivered")
+        Dim pillText As String = StatusText(status)
         Dim pillW As Integer = Pills.Measure(pillText)
         Pills.PaintPill(e.Graphics, New Rectangle(c.Right - pillW - Theme.S(14), c.Y + Theme.S(10), pillW, Theme.S(24)), pillText,
-                        If(draft, Color.FromArgb(255, 243, 219), Color.FromArgb(226, 246, 234)),
-                        If(draft, Color.FromArgb(160, 100, 10), Color.FromArgb(22, 130, 60)))
+                        StatusBack(status), StatusFore(status))
 
         ' three lines stacked by their font heights, so they never overlap whatever the text size
         Dim x As Integer = c.X + Theme.S(14)
@@ -794,6 +868,7 @@ Public Class DeliveryForm
         y += h2
         Dim line3 As String = Convert.ToDateTime(row("delivery_date")).ToString("MMM d, yyyy") & "  |  " &
                               row("item_count").ToString() & " items  |  " & Currency.Format(row("total_cost"))
+        If row("po_no").ToString().Length > 0 Then line3 = row("po_no").ToString() & "  |  " & line3
         TextRenderer.DrawText(e.Graphics, line3, Theme.FontSmall, New Rectangle(x, y, w, Theme.FontSmall.Height), Theme.TextMuted, flags)
         e.Handled = True
     End Sub
@@ -813,13 +888,30 @@ Public Class DeliveryForm
         Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
         TextRenderer.DrawText(e.Graphics, row("name").ToString(), NameFont, New Rectangle(c.X + Theme.S(10), c.Y + Theme.S(10), c.Width - Theme.S(14), Theme.S(20)), Theme.TextDark, flags)
         Dim sub2 As String = row("category").ToString() & "   |   " & row("barcode").ToString()
+        Dim subColor As Color = Theme.TextMuted
         If row("cost_mode").ToString() = "pack" Then
             Dim pk As Decimal = Math.Max(0.001D, Convert.ToDecimal(row("pack_size")))
             Dim packs As Decimal = Math.Round(Convert.ToDecimal(row("qty")) / pk, 0)
             sub2 = Units.Number(packs) & " pack(s) x " & Units.Format(pk, row("unit")) & " @ " & Currency.Format(row("entered_cost")) & " per pack"
         End If
+        If _poNo.Length > 0 Then
+            ' what the check found, against the order
+            If Convert.ToInt64(row("on_order")) <> 0 Then
+                Dim note As String = PurchaseOrderMath.CheckNote(
+                    If(_isChecking, Convert.ToDecimal(row("owed_before")), Convert.ToDecimal(row("qty"))),
+                    Convert.ToDecimal(row("qty")), Convert.ToDecimal(row("qty_over")), Convert.ToDecimal(row("qty_damaged")),
+                    Convert.ToDecimal(row("qty_wrong")), Convert.ToDecimal(row("ordered_cost")), Convert.ToDecimal(row("cost_price")), row("unit"))
+                If _isChecking OrElse note <> "Matches the order" Then
+                    sub2 = note
+                    If note <> "Matches the order" Then subColor = Color.FromArgb(176, 96, 0)
+                End If
+            Else
+                sub2 = "Not on the order   |   " & sub2
+                subColor = Color.FromArgb(176, 96, 0)
+            End If
+        End If
         TextRenderer.DrawText(e.Graphics, sub2, Theme.FontSmall,
-                              New Rectangle(c.X + Theme.S(10), c.Y + Theme.S(31), c.Width - Theme.S(14), Theme.S(18)), Theme.TextMuted, flags)
+                              New Rectangle(c.X + Theme.S(10), c.Y + Theme.S(31), c.Width - Theme.S(14), Theme.S(18)), subColor, flags)
         e.Handled = True
     End Sub
 
@@ -828,8 +920,18 @@ Public Class DeliveryForm
         Dim item As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
         Dim unit As Object = If(item Is Nothing, Nothing, item("unit"))
         Select Case _grid.Columns(e.ColumnIndex).Name
-            Case "qty", "remaining"
+            Case "qty", "remaining", "good"
                 e.Value = Units.Format(e.Value, unit)
+                e.FormattingApplied = True
+            Case "owed"
+                If item IsNot Nothing AndAlso Convert.ToInt64(item("on_order")) = 0 Then
+                    e.Value = "-"
+                Else
+                    e.Value = Units.Format(e.Value, unit)
+                End If
+                e.FormattingApplied = True
+            Case "back"
+                e.Value = If(e.Value Is Nothing OrElse e.Value Is DBNull.Value OrElse Convert.ToDecimal(e.Value) = 0D, "-", Units.Format(e.Value, unit))
                 e.FormattingApplied = True
             Case "cost"
                 e.Value = Currency.FormatCost(e.Value) & If(Units.IsKilo(unit), " /kg", "")
@@ -850,6 +952,23 @@ Public Class DeliveryForm
 
     ' ------------------------------------------------------------------ batches: new / edit / delete
     Private Sub OnNewBatch(sender As Object, e As EventArgs)
+        ' when purchase orders are waiting for a delivery, ask first whether this delivery is for one of them
+        Dim orders As DataTable = Nothing
+        Try
+            orders = PurchaseOrderRepository.GetOrdersToReceive()
+        Catch ex As Exception
+            orders = Nothing
+        End Try
+        If orders IsNot Nothing AndAlso orders.Rows.Count > 0 Then
+            Using choice As New NewDeliveryChoiceDialog(orders)
+                If choice.ShowDialog(OwnerOf(Me)) <> DialogResult.OK Then Return
+                If choice.UseOrder Then
+                    NewBatchFromOrder(choice.PoId, choice.DeliveryDate)
+                    Return
+                End If
+            End Using
+        End If
+
         Using dlg As New DeliveryBatchDialog()
             If dlg.ShowDialog(OwnerOf(Me)) <> DialogResult.OK Then Return
 
@@ -876,6 +995,53 @@ Public Class DeliveryForm
         End Using
     End Sub
 
+    Private Sub NewBatchFromOrder(poId As Integer, deliveryDate As Date)
+        Dim newId As Integer = 0
+        Dim busy As String = ""
+        Dim result As BatchResult
+        Try
+            result = DeliveryRepository.CreateBatchFromOrder(poId, deliveryDate, AppSession.UserId, newId, busy)
+        Catch ex As Exception
+            Notify(Me, "Delivery", "Could not create the batch: " & ex.Message, MessageBoxIcon.Error)
+            Return
+        End Try
+        Select Case result
+            Case BatchResult.Ok
+                Dim hdr As DataRow = DeliveryRepository.GetBatch(newId)
+                Dim label As String = If(hdr Is Nothing, "id " & newId.ToString(), hdr("batch_no").ToString() & " from order " & hdr("po_no").ToString())
+                AuditLog.Write("ADD", "Delivery", "Started delivery batch " & label)
+                _filter.SelectedIndex = 0
+                _batchId = newId
+                ClearEntry()
+                LoadBatches()
+                Notify(Me, "Delivery", "The ordered items are in the batch with the quantities still owed." & Environment.NewLine &
+                       "Double-click a line (or scan its barcode) when what arrived is different: less, over, damaged, the wrong item, or another cost.",
+                       MessageBoxIcon.Information)
+            Case BatchResult.AlreadyChecking
+                Notify(Me, "Delivery", "A delivery from this order is already being checked: " & busy & "." & Environment.NewLine &
+                       "Finish it (Send to inventory) or delete it first.", MessageBoxIcon.Information)
+                For Each r As DataGridViewRow In _batchGrid.Rows
+                    Dim drv As DataRowView = TryCast(r.DataBoundItem, DataRowView)
+                    If drv IsNot Nothing AndAlso drv("batch_no").ToString() = busy Then
+                        _batchId = Convert.ToInt32(drv("id"))
+                        ClearEntry()
+                        LoadBatches()
+                        Exit For
+                    End If
+                Next
+            Case BatchResult.OrderClosed
+                Notify(Me, "Delivery", "This order is not open for deliveries any more (it was closed, cancelled or made a draft again).", MessageBoxIcon.Information)
+            Case BatchResult.Empty
+                Notify(Me, "Delivery", "Everything on this order has already arrived. Nothing is owed.", MessageBoxIcon.Information)
+            Case BatchResult.BadDate
+                Notify(Me, "Delivery", "The delivery date cannot be in the future.", MessageBoxIcon.Warning)
+            Case BatchResult.NotFound
+                Notify(Me, "Delivery", "This order no longer exists.", MessageBoxIcon.Information)
+            Case Else
+                Notify(Me, "Delivery", "Could not create the batch. Try again.", MessageBoxIcon.Warning)
+        End Select
+    End Sub
+
     Private Sub OnEditBatch(sender As Object, e As EventArgs)
         If _batchId = 0 OrElse Not _isDraft Then Return
         Dim hdr As DataRow = DeliveryRepository.GetBatch(_batchId)
@@ -883,7 +1049,13 @@ Public Class DeliveryForm
 
         Using dlg As New DeliveryBatchDialog(Convert.ToInt32(hdr("supplier_id")), Convert.ToDateTime(hdr("delivery_date")))
             If dlg.ShowDialog(OwnerOf(Me)) <> DialogResult.OK Then Return
-            If DeliveryRepository.UpdateBatch(_batchId, dlg.SupplierId, dlg.DeliveryDate) = BatchResult.Ok Then
+            Dim supplierId As Integer = dlg.SupplierId
+            If _isChecking AndAlso supplierId <> Convert.ToInt32(hdr("supplier_id")) Then
+                ' the supplier comes from the purchase order
+                supplierId = Convert.ToInt32(hdr("supplier_id"))
+                Notify(Me, "Delivery", "This batch is for order " & _poNo & ", so its supplier stays. Only the date is changed.", MessageBoxIcon.Information)
+            End If
+            If DeliveryRepository.UpdateBatch(_batchId, supplierId, dlg.DeliveryDate) = BatchResult.Ok Then
                 AuditLog.Write("EDIT", "Delivery", "Changed details of batch " & hdr("batch_no").ToString())
             Else
                 Notify(Me, "Delivery", "This batch can no longer be changed.", MessageBoxIcon.Information)
@@ -896,7 +1068,8 @@ Public Class DeliveryForm
         If _batchId = 0 OrElse Not _isDraft Then Return
         Dim no As String = _lblBatchNo.Text
         If Not Confirm(Me, "Delivery", "Delete the draft batch " & no & " and everything in it?" & Environment.NewLine &
-                       "Nothing has been added to inventory yet.", MessageBoxIcon.Warning) Then Return
+                       "Nothing has been added to inventory yet." &
+                       If(_isChecking, Environment.NewLine & "Order " & _poNo & " stays open: its items are still owed.", ""), MessageBoxIcon.Warning) Then Return
 
         If DeliveryRepository.DeleteBatch(_batchId) = BatchResult.Ok Then
             AuditLog.Write("DELETE", "Delivery", "Deleted draft batch " & no)
@@ -982,6 +1155,7 @@ Public Class DeliveryForm
 
     ''' <summary>Loads the item into the entry bar. If it is already in the batch, its line is loaded for editing.</summary>
     Private Sub ChooseProduct(productId As Integer)
+        If _isChecking AndAlso OpenCheckFor(productId) Then Return
         Dim brief As DataRow = Nothing
         Try
             brief = ProductLookup.GetBrief(productId)
@@ -1206,6 +1380,11 @@ Public Class DeliveryForm
                 Case BatchResult.NotFound
                     Notify(Me, "Delivery", "This batch no longer exists.", MessageBoxIcon.Information)
                     LoadBatches()
+                Case BatchResult.OnOrder
+                    Notify(Me, "Delivery", "This item is already on the delivery from the order." & Environment.NewLine &
+                           "Double-click its line to check it.", MessageBoxIcon.Information)
+                    ClearEntry()
+                    ShowBatch()
                 Case BatchResult.PriceLocked
                     Notify(Me, "Delivery", _company & "'s cost price for this item is locked." & Environment.NewLine &
                            "If the supplier really changed its price, click 'Supplier's price changed' first.", MessageBoxIcon.Warning)
@@ -1230,7 +1409,52 @@ Public Class DeliveryForm
         If e.RowIndex < 0 OrElse Not _isDraft Then Return
         Dim row As DataRowView = SelectedItem()
         If row Is Nothing Then Return
+        If _isChecking Then
+            OpenCheck(row)
+            Return
+        End If
         ChooseProduct(Convert.ToInt32(row("product_id")))
+    End Sub
+
+    ' a line of this checking batch for the product: open its check and return True
+    Private Function OpenCheckFor(productId As Integer) As Boolean
+        If _items Is Nothing Then Return False
+        Dim view As New DataView(_items)
+        For Each drv As DataRowView In view
+            If Convert.ToInt32(drv("product_id")) = productId Then
+                ClearEntry()
+                OpenCheck(drv)
+                Return True
+            End If
+        Next
+        Return False
+    End Function
+
+    Private Sub OpenCheck(row As DataRowView)
+        Dim no As String = _lblBatchNo.Text
+        Dim itemId As Integer = Convert.ToInt32(row("id"))
+        Using dlg As New CheckLineDialog(_batchId, row, _company)
+            If dlg.ShowDialog(OwnerOf(Me)) <> DialogResult.OK Then
+                ShowBatch()
+                Return
+            End If
+            If dlg.RemoveLine Then
+                Try
+                    If DeliveryRepository.RemoveItem(_batchId, itemId) = BatchResult.Ok Then
+                        AuditLog.Write("EDIT", "Delivery", dlg.Summary & " (batch " & no & ")")
+                    Else
+                        Notify(Me, "Delivery", "This batch was already sent to inventory.", MessageBoxIcon.Information)
+                    End If
+                Catch ex As Exception
+                    Notify(Me, "Delivery", "Could not remove the line: " & ex.Message, MessageBoxIcon.Error)
+                End Try
+            Else
+                AuditLog.Write("EDIT", "Delivery", "Checked " & dlg.Summary & " (batch " & no & ")")
+                If dlg.CostChange.Length > 0 Then AuditLog.Write("PRICE_CHANGE", "Delivery", dlg.CostChange & " (batch " & no & ")")
+            End If
+        End Using
+        ShowBatch()
+        LoadBatches()
     End Sub
 
     Private Sub OnRemove(sender As Object, e As EventArgs)
@@ -1265,19 +1489,31 @@ Public Class DeliveryForm
         End If
 
         Dim no As String = _lblBatchNo.Text
+        Dim back As String = BackText()
+        Dim backNote As String = If(back.Length = 0, "",
+            Environment.NewLine & Environment.NewLine & back & " (over, damaged or wrong item) go to Supplier Returns, to send back to " & _company & ".")
         If Not Confirm(Me, "Send to inventory", "Send " & no & " to inventory?" & Environment.NewLine & Environment.NewLine &
-                       _lblSummary.Text & Environment.NewLine & Environment.NewLine &
+                       _lblSummary.Text & backNote & Environment.NewLine & Environment.NewLine &
                        "Stock goes up and the cost and selling prices are updated. After this the batch is locked and cannot be edited.",
                        MessageBoxIcon.Question) Then Return
 
         Try
             Select Case DeliveryRepository.SendToInventory(_batchId, AppSession.UserId)
                 Case BatchResult.Ok
-                    AuditLog.Write("SEND", "Delivery", "Sent batch " & no & " to inventory: " & _lblSummary.Text)
+                    AuditLog.Write("SEND", "Delivery", "Sent batch " & no & " to inventory: " & _lblSummary.Text &
+                                   If(_poNo.Length > 0, " (order " & _poNo & ")", ""))
                     ClearEntry()
                     ShowBatch()
                     LoadBatches()
-                    Notify(Me, "Delivery", no & " is now in inventory.", MessageBoxIcon.Information)
+                    Notify(Me, "Delivery", no & " is now in inventory." &
+                           If(back.Length > 0, Environment.NewLine & back & " went to Supplier Returns.", ""), MessageBoxIcon.Information)
+                Case BatchResult.OrderClosed
+                    Notify(Me, "Delivery", "Order " & _poNo & " was closed, cancelled or made a draft again, so this delivery cannot be sent." & Environment.NewLine &
+                           "Nothing was changed. Open the order in Purchase Orders, or delete this batch.", MessageBoxIcon.Warning)
+                    LoadBatches()
+                Case BatchResult.NoPrice
+                    Notify(Me, "Delivery", "A line has no selling price yet. Double-click it and type the selling price first." & Environment.NewLine &
+                           "Nothing was changed.", MessageBoxIcon.Warning)
                 Case BatchResult.Empty
                     Notify(Me, "Delivery", "The batch is empty.", MessageBoxIcon.Information)
                 Case BatchResult.NotDraft

@@ -476,6 +476,8 @@ Public Class SupplierReturnsForm
                 back = Color.FromArgb(225, 236, 252) : fore = Color.FromArgb(30, 80, 160)
             Case "replaced", "refunded"
                 back = Color.FromArgb(226, 246, 234) : fore = Color.FromArgb(22, 130, 60)
+            Case "taken_back"
+                back = Color.FromArgb(225, 236, 252) : fore = Color.FromArgb(30, 80, 160)
             Case Else
                 back = Color.FromArgb(238, 238, 238) : fore = Theme.TextMuted
         End Select

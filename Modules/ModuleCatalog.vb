@@ -52,6 +52,7 @@ Public Module ModuleCatalog
         l.Add(New ModuleInfo("user_monitoring", "Reports", "User Monitoring", "Who is logged in now, and duty records (DTR)", Keys.Alt Or Keys.M))
 
         l.Add(New ModuleInfo("pos", "Transactions", "POS", "Point of sale: ring up customers", Keys.F2))
+        l.Add(New ModuleInfo("purchase_orders", "Transactions", "Purchase Orders", "Order items from suppliers: print, text or email the order", Keys.Alt Or Keys.O))
         l.Add(New ModuleInfo("delivery", "Transactions", "Delivery Management", "Receive supplier deliveries into inventory", Keys.Alt Or Keys.D))
         l.Add(New ModuleInfo("supplier_returns", "Transactions", "Supplier Returns", "Damaged or rusted items: refund request letters to suppliers", Keys.Alt Or Keys.R))
 
@@ -78,4 +79,4 @@ Public Module ModuleCatalog
         Return result
     End Function
 
-End Module
+End Module

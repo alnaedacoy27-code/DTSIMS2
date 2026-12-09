@@ -1,5 +1,33 @@
 # Changes added to DTSIMS2
 
+## Purchase orders (database change: version 13)
+
+**Update every laptop and the phone server together.** The database moves to version 13, and an older
+version of the program refuses to open a version 13 database.
+
+- New menu item **Transactions > Purchase Orders** (Alt+O). Make an order for a supplier: add the items with the
+  quantity and cost (per piece, or per pack / box), then **Mark as sent**. A sent order can be printed (A4 with a
+  barcode of the order number), saved as PDF, texted or emailed to the supplier. A sent order's supplier and
+  items can no longer be changed; only its expected date and note. "Change the order" makes it a draft again, as
+  long as nothing has arrived.
+- **Delivery Management > New batch** now asks first: "from a purchase order" or "without an order". From an order,
+  the batch loads the items still owed with their quantities and ordered costs. Scan the printed order's barcode
+  to pick it. Each line is then checked (double-click it, or scan its barcode): how much arrived, how much is over,
+  damaged or the wrong item, the invoice cost and the selling price. Nothing arrived: "Remove" leaves the item owed.
+- When the batch is sent, the arrived good items go into stock. Over, damaged and wrong items go to **Supplier
+  Returns** (as "Waiting for a letter") to send back. Damaged and wrong items stay owed on the order until the
+  supplier replaces or refunds them; over items never count toward the order.
+- A cost different from the ordered cost is shown and needs a confirmation; it is written to the audit trail.
+  For a line that is not on the order, a cost different from the supplier company's last price needs the same
+  confirmation, as with an ordinary batch.
+- Supplier Returns has a new outcome **Taken back by the supplier** (no money, the items stay out of stock), for
+  over deliveries and wrong items the supplier collects.
+- An order is "sent", "partly received" or "received", from what has arrived. Only one delivery from an order can
+  be checked at a time. A batch from an order is "Checking" until it is sent.
+- Batches made from an order are not shown on the phone app (it only lists drafts and sent batches).
+- Unchanged: a batch started without an order works as before, and so do the sending, deleting, reports and
+  supplier returns for it. Existing data is not changed by the upgrade; the new tables start empty.
+
 ## A new look for the dashboard and the menu bar (no database change)
 
 - Dashboard: a soft off-white page with white cards (slightly rounded corners, a light shadow), set closer

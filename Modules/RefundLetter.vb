@@ -139,15 +139,27 @@ Public Module RefundLetter
             y += 15.0F
         End If
         y += 10.0F
-        c.Text(x, y, w, "Subject: Refund or replacement of damaged / rusted items", 10.5F, True, Ink)
+        ' only damaged / rusted items: the wording the letter always had; over or wrong items (from checking a
+        ' delivery against its purchase order) get a wording that covers them too
+        Dim onlyDefects As Boolean = True
+        For Each r As DataRow In m.Lines.Rows
+            Dim why As String = r("reason").ToString()
+            If why <> SupplierReturnRepository.Damaged AndAlso why <> SupplierReturnRepository.Rusted Then onlyDefects = False
+        Next
+        c.Text(x, y, w, If(onlyDefects, "Subject: Refund or replacement of damaged / rusted items",
+                                         "Subject: Return of items from your delivery"), 10.5F, True, Ink)
         y += 22.0F
 
         Dim dear As String = If(m.SupplierContact.Length > 0, "Dear " & m.SupplierContact & ",", "Dear Sir / Madam,")
         c.Text(x, y, w, dear, 10.0F, False, Ink) : y += 20.0F
-        y = Paragraph(c, x, y, w,
+        y = Paragraph(c, x, y, w, If(onlyDefects,
             "We would like to request a refund, or a replacement with items in good condition, for the items below. " &
             "They were delivered by " & m.SupplierCompany & " and were found damaged or rusted. We have taken them out of " &
-            "our stock and are keeping them aside for you.", 10.0F, Ink)
+            "our stock and are keeping them aside for you.",
+            "The items below were delivered by " & m.SupplierCompany & " but cannot be kept: they are damaged or rusted, " &
+            "more than we ordered (over delivery), or not the item we ordered. We have taken them out of our stock and are " &
+            "keeping them aside for you to collect. For damaged and wrong items we ask for a replacement with the right items " &
+            "in good condition, or a refund."), 10.0F, Ink)
         y += 12.0F
 
         ' ---- the items

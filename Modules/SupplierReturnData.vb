@@ -31,10 +31,22 @@ Public Module SupplierReturnRepository
 
     Public Const Damaged As String = "damaged"
     Public Const Rusted As String = "rusted"
+    ' found when checking a delivery against its purchase order
+    Public Const Over As String = "over"
+    Public Const WrongItem As String = "wrong_item"
 
-    ''' <summary>"Damaged" / "Rusted".</summary>
+    ''' <summary>"Damaged" / "Rusted" / "Over delivery" / "Wrong item".</summary>
     Public Function ReasonText(reason As Object) As String
-        Return If(Convert.ToString(reason) = Rusted, "Rusted", "Damaged")
+        Select Case Convert.ToString(reason)
+            Case Rusted
+                Return "Rusted"
+            Case Over
+                Return "Over delivery"
+            Case WrongItem
+                Return "Wrong item"
+            Case Else
+                Return "Damaged"
+        End Select
     End Function
 
     Public Function StatusText(status As Object) As String
@@ -47,6 +59,8 @@ Public Module SupplierReturnRepository
                 Return "Replaced"
             Case "refunded"
                 Return "Refunded"
+            Case "taken_back"
+                Return "Taken back"
             Case "cancelled"
                 Return "Cancelled"
             Case Else
@@ -135,7 +149,7 @@ Public Module SupplierReturnRepository
     Public Function GetList(filter As String) As DataTable
         Dim sql As String = ListSql & "WHERE 1 = 1 "
         If filter = "open" Then sql &= "AND r.status IN ('pending', 'requested') "
-        If filter = "settled" Then sql &= "AND r.status IN ('replaced', 'refunded', 'cancelled') "
+        If filter = "settled" Then sql &= "AND r.status IN ('replaced', 'refunded', 'taken_back', 'cancelled') "
         sql &= "ORDER BY s.company_name, s.company_address, (r.status = 'pending') DESC, r.created_at DESC, r.id DESC LIMIT 2000"
         Return Db.Table(sql)
     End Function
@@ -322,11 +336,14 @@ Public Module SupplierReturnRepository
     ''' <summary>
     ''' outcome "replaced": the supplier gave good items back, the quantity returns to the stock.
     ''' outcome "refunded": the supplier paid; refundTotal is shared over the lines by their value. The stock stays out.
+    ''' outcome "taken_back": the supplier took the items back and no money changed hands (over deliveries). The stock stays out.
     ''' outcome "cancelled": marked by mistake (only before it is settled); the quantity returns to the stock.
+    ''' A line from a purchase order counts toward it again when replaced or cancelled, and is no longer owed when refunded
+    ''' (worked out from these rows: PurchaseOrderRepository.ReceivedSql).
     ''' </summary>
     Public Function Settle(returnIds As IList(Of Integer), outcome As String, refundTotal As Decimal, note As String, userId As Integer) As ReturnResult
         If returnIds Is Nothing OrElse returnIds.Count = 0 Then Return ReturnResult.Invalid
-        If outcome <> "replaced" AndAlso outcome <> "refunded" AndAlso outcome <> "cancelled" Then Return ReturnResult.Invalid
+        If outcome <> "replaced" AndAlso outcome <> "refunded" AndAlso outcome <> "taken_back" AndAlso outcome <> "cancelled" Then Return ReturnResult.Invalid
         If outcome = "refunded" AndAlso (refundTotal <= 0D OrElse refundTotal > 999999999D OrElse refundTotal <> Math.Round(refundTotal, 2)) Then Return ReturnResult.Invalid
         note = If(note, "").Trim()
         If note.Length > 255 Then note = note.Substring(0, 255)
@@ -372,6 +389,8 @@ Public Module SupplierReturnRepository
 
                         If outcome = "refunded" Then
                             refund = shares(k)
+                        ElseIf outcome = "taken_back" Then
+                            ' the supplier has them: the stock stays out, nothing to record but the outcome
                         Else
                             ' the items are back on the shelf: stock, and what is left of the delivery they came from
                             Run(conn, tx, "UPDATE products SET qty_on_hand = qty_on_hand + @q WHERE id = @p", "@q", qty, "@p", productId)
@@ -393,6 +412,8 @@ Public Module SupplierReturnRepository
                     Next
 
                     Signal(conn, tx)
+                    ' an order line may now be received or no longer owed
+                    Run(conn, tx, "INSERT INTO change_log (module) VALUES ('purchase_orders')")
                     tx.Commit()
                     Return ReturnResult.Ok
                 Catch ex As MySqlException

@@ -562,7 +562,7 @@ Public Module ReportData
         Dim units As DataTable = Db.Table("SELECT COALESCE(SUM(IF(p.unit = 'kilo', 0, di.qty)), 0) AS pcs, COALESCE(SUM(IF(p.unit = 'kilo', di.qty, 0)), 0) AS kgs " &
                                           "FROM delivery_items di JOIN deliveries d ON d.id = di.delivery_id JOIN products p ON p.id = di.product_id " &
                                           "WHERE d.status = 'sent' AND " & DelWhere, prm)
-        Dim drafts As Decimal = Dec(Db.Scalar("SELECT COUNT(*) FROM deliveries WHERE status = 'draft'"))
+        Dim drafts As Decimal = Dec(Db.Scalar("SELECT COUNT(*) FROM deliveries WHERE status IN ('draft', 'checking')"))
 
         ' live calculations: each delivery's cost and expected profit
         Dim per As DataTable = Db.Table("SELECT d.batch_no, sp.company_name AS supplier, d.total_cost, d.expected_profit " &

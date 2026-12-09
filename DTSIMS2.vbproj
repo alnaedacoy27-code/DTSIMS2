@@ -165,6 +165,11 @@
     <Compile Include="Forms\FileMaintenance\ProductsForm.vb" />
     <Compile Include="Forms\FileMaintenance\ProductDialogs.vb" />
     <Compile Include="Modules\InventoryData.vb" />
+    <Compile Include="Modules\PurchaseOrderData.vb" />
+    <Compile Include="Modules\PurchaseOrderMath.vb" />
+    <Compile Include="Modules\PurchaseOrderSheet.vb" />
+    <Compile Include="Forms\Process\PurchaseOrdersForm.vb" />
+    <Compile Include="Forms\Process\PurchaseOrderDialogs.vb" />
     <Compile Include="Modules\DeliveryData.vb" />
     <Compile Include="Forms\Process\DeliveryDialogs.vb">
       <SubType>Component</SubType>
@@ -251,4 +256,4 @@
   </ItemGroup>
   <ItemGroup />
   <Import Project="$(MSBuildToolsPath)\Microsoft.VisualBasic.targets" />
-</Project>
+</Project>

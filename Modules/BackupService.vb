@@ -911,7 +911,7 @@ Public Module SystemReset
     Private Function Build() As List(Of ResetSection)
         Dim l As New List(Of ResetSection)()
         l.Add(New ResetSection("sales", "Sales and receipts", "Every sale and receipt. Customer point balances stay."))
-        l.Add(New ResetSection("deliveries", "Deliveries", "Every supplier delivery and its items."))
+        l.Add(New ResetSection("deliveries", "Deliveries", "Every supplier delivery and its items, and every purchase order."))
         l.Add(New ResetSection("stock", "Stock levels", "Sets every product's stock to 0 and clears the stock movement log and the supplier returns."))
         l.Add(New ResetSection("products", "Products and categories", "Every product and category. Also clears sales, deliveries and stock, which use them.",
                                "sales", "deliveries", "stock"))
@@ -975,7 +975,9 @@ Public Module SystemReset
                         Say(progress, "Clearing deliveries...")
                         Run(conn, tx, "DELETE FROM delivery_items")
                         Run(conn, tx, "DELETE FROM deliveries")
-                        emptied.AddRange({"delivery_items", "deliveries"})
+                        Run(conn, tx, "DELETE FROM purchase_order_items")
+                        Run(conn, tx, "DELETE FROM purchase_orders")
+                        emptied.AddRange({"delivery_items", "deliveries", "purchase_order_items", "purchase_orders"})
                     End If
                     If keys.Contains("stock") Then
                         Say(progress, "Clearing stock levels...")

@@ -300,7 +300,7 @@ Public Module DashboardData
         Dim t As DataTable = Db.Table(
             "SELECT COALESCE(SUM(d.status = 'sent' AND d.delivery_date >= @month), 0) AS n, " &
             "COALESCE(SUM(CASE WHEN d.status = 'sent' AND d.delivery_date >= @month THEN d.total_cost END), 0) AS cost, " &
-            "COALESCE(SUM(d.status = 'draft'), 0) AS drafts FROM deliveries d", Db.Params("@month", MonthStart()))
+            "COALESCE(SUM(d.status IN ('draft', 'checking')), 0) AS drafts FROM deliveries d", Db.Params("@month", MonthStart()))
         m.DeliveriesMonth = CInt(Dec(t.Rows(0)("n")))
         m.DeliveryCostMonth = Dec(t.Rows(0)("cost"))
         m.DraftDeliveries = CInt(Dec(t.Rows(0)("drafts")))

@@ -203,6 +203,7 @@ Public Class SettleReturnDialog
     Private Const OptReplaced As String = "Replaced with good items (they go back into stock)"
     Private Const OptRefunded As String = "Refunded the money (the items stay out of stock)"
     Private Const OptMistake As String = "Marked by mistake (they go back into stock)"
+    Private Const OptTakenBack As String = "Taken back by the supplier, no money (over or wrong items; they stay out of stock)"
 
     Private ReadOnly _ids As New List(Of Integer)()
     Private ReadOnly _value As Decimal
@@ -228,7 +229,7 @@ Public Class SettleReturnDialog
         Dim company As String = If(lines.Count > 0, lines(0)("company_name").ToString(), "")
         Subtitle = lines.Count.ToString() & If(lines.Count = 1, " item", " items") & " from " & company & ", worth " & Currency.Format(_value)
 
-        _what.SetChoices(New String() {OptReplaced, OptRefunded, OptMistake})
+        _what.SetChoices(New String() {OptReplaced, OptRefunded, OptTakenBack, OptMistake})
         AddHandler _what.ValueChanged, AddressOf OnOutcomeChanged
         _amount.MinNumber = 0.01D
         _amount.MaxNumber = 999999999D
@@ -262,6 +263,8 @@ Public Class SettleReturnDialog
         Select Case _what.Value
             Case OptRefunded
                 Return "refunded"
+            Case OptTakenBack
+                Return "taken_back"
             Case OptMistake
                 Return "cancelled"
             Case Else
@@ -274,6 +277,8 @@ Public Class SettleReturnDialog
         Select Case Chosen()
             Case "refunded"
                 _hint.Text = "The items stay out of stock (the supplier keeps them). The amount is recorded on each item, shared by its value."
+            Case "taken_back"
+                _hint.Text = "The supplier collected the items and paid nothing: they stay out of stock. Use this for over deliveries and wrong items that were sent back."
             Case "cancelled"
                 _hint.Text = "Use this only when the item was marked by mistake: it goes back into stock as if nothing happened."
             Case Else
@@ -320,7 +325,7 @@ Public Class SettleReturnDialog
         Select Case result
             Case ReturnResult.Ok
                 Outcome = kind
-                Summary = If(kind = "refunded", "Refund of " & Currency.Format(amount) & " for ", If(kind = "replaced", "Replaced: ", "Marked by mistake, back in stock: ")) & Summary
+                Summary = If(kind = "refunded", "Refund of " & Currency.Format(amount) & " for ", If(kind = "replaced", "Replaced: ", If(kind = "taken_back", "Taken back by the supplier: ", "Marked by mistake, back in stock: "))) & Summary
                 DialogResult = DialogResult.OK
             Case ReturnResult.WrongStatus
                 ShowMessage("Someone already settled one of these items. Close this window to see the latest.", True)

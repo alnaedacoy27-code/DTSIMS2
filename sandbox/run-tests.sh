@@ -22,6 +22,8 @@ if want desktop; then
     dotnet build "$HERE/desktop-compile-check/DesktopCompileCheck.vbproj" -nologo
   step "Desktop: DTSIMS2.Tests" /tmp/t-desktop-tests.log \
     dotnet test "$HERE/desktop-logic-tests/DesktopLogic.Tests.vbproj" -nologo
+  bash "$HERE/reset-db.sh" > /tmp/t-reset-desktop.log 2>&1 || tail /tmp/t-reset-desktop.log
+  step "Desktop: purchase order flow against the sandbox database" /tmp/t-desktop-db.log     dotnet test "$HERE/desktop-db-tests/DesktopDb.Tests.vbproj" -nologo
 fi
 if want server; then
   step "Phone server: DarwinTradingMobileAPI.Tests" /tmp/t-api-tests.log \
