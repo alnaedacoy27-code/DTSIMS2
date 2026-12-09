@@ -144,12 +144,8 @@
     <Compile Include="Forms\System\AuthShellForm.vb" />
     <Compile Include="Forms\System\ConnectionSettingsForm.vb" />
     <Compile Include="Forms\System\LoginForm.vb" />
-    <Compile Include="Forms\System\UnlockCodeDialog.vb">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="Forms\SystemUtilities\EmailSettingsDialog.vb">
-      <SubType>Form</SubType>
-    </Compile>
+    <Compile Include="Forms\System\UnlockCodeDialog.vb" />
+    <Compile Include="Forms\SystemUtilities\EmailSettingsDialog.vb" />
     <Compile Include="Forms\System\SetupSuperadminForm.vb" />
     <Compile Include="Controls\UiKit.vb">
       <SubType>Component</SubType>
