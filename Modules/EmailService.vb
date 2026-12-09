@@ -93,8 +93,22 @@ Public Module EmailService
             End Using
             Return ""
         Catch ex As Exception
-            Return "The email could not be sent: " & Reason(ex)
+            Dim why As String = Reason(ex)
+            If s.UserName.Length > 0 AndAlso LooksLikeRefusedSignIn(why) Then
+                ' Gmail answers "535 5.7.8 Username and Password not accepted" and closes the line; .NET only reports the closing
+                Return "The mail server did not accept the sign-in name and password. For Gmail: the sign-in name must be the " &
+                       "Gmail address the app password was made in, and the password must be that app password (16 letters). " &
+                       "(" & why & ")"
+            End If
+            Return "The email could not be sent: " & why
         End Try
+    End Function
+
+    ''' <summary>True for the errors a mail server gives when the sign-in name or password is wrong.</summary>
+    Public Function LooksLikeRefusedSignIn(reason As String) As Boolean
+        Dim r As String = If(reason, "")
+        Return r.Contains("5.7.8") OrElse r.Contains("net_io_connectionclosed") OrElse
+               r.IndexOf("not accepted", StringComparison.OrdinalIgnoreCase) >= 0
     End Function
 
     ''' <summary>
