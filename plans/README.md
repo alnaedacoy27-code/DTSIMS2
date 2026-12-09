@@ -8,8 +8,8 @@ Plan numbers match the findings in the audit. Plans 002, 003, 006, 013 and 014 a
 
 | Plan | Title | Priority | Effort | Depends on | Status |
 |------|-------|----------|--------|------------|--------|
-| 009 | Commit a data-free schema baseline | P1 | S | — | TODO |
-| 005 | Add a test project and a one-command build check | P1 | M | — | TODO |
+| 009 | Commit a data-free schema baseline | P1 | S | — | BLOCKED (mysqldump needs the MySQL root password) |
+| 005 | Add a test project and a one-command build check | P1 | M | — | DONE |
 | 001 | Remove the compiled-in MySQL password and require TLS | P1 | M | — (owner rotates the password) | TODO |
 | 004 | Slow down Superadmin password guessing (desktop) | P1 | S | — | TODO |
 | 008 | Unique payment references and a safe "Done" retry (schema v12) | P2 | S-M | 009, 005 | TODO |
