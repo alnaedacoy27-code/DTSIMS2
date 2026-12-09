@@ -210,7 +210,6 @@ Public Class MainMenuBar
         MyBase.WndProc(m)
         If m.Msg = WM_MOUSEACTIVATE Then
             Dim r As Integer = CInt(m.Result.ToInt64())
-            MenuDiag.Write("menu click activation=" & r.ToString() & "   " & MenuDiag.State(FindForm()))
             ' keep the activation, but never throw the click away
             If r = MA_ACTIVATEANDEAT Then m.Result = New IntPtr(MA_ACTIVATE)
             If r = MA_NOACTIVATEANDEAT Then m.Result = New IntPtr(MA_NOACTIVATE)
@@ -243,45 +242,5 @@ Public Module NativeKeys
     ''' <summary>Gives the keyboard to this window itself (not to one of the controls in it).</summary>
     Public Sub FocusOn(hWnd As IntPtr)
         If hWnd <> IntPtr.Zero Then SetFocus(hWnd)
-    End Sub
-End Module
-
-''' <summary>
-''' TEMPORARY (to be removed once the menu and shortcut problem is confirmed fixed): writes what happens to keys and menu
-''' clicks to %APPDATA%\DTSIMS2\menu-keys.log in Debug builds, so the cause can be read instead of guessed. Never throws.
-''' </summary>
-Public Module MenuDiag
-    Private ReadOnly _lock As New Object()
-
-    Public Function State(main As Control) As String
-        Try
-            Dim focus As IntPtr = NativeKeys.FocusWindow()
-            Dim fc As Control = Control.FromChildHandle(focus)
-            Dim active As IntPtr = NativeKeys.ActiveWindow()
-            Dim ac As Control = Control.FromHandle(active)
-            Dim af As Form = Form.ActiveForm
-            Return "focus=" & If(focus = IntPtr.Zero, "none", If(fc Is Nothing, "other", fc.GetType().Name & "/" & fc.Name)) &
-                   " activeWindow=" & If(active = IntPtr.Zero, "none", If(ac Is Nothing, "other", ac.GetType().Name)) &
-                   If(main IsNot Nothing AndAlso main.IsHandleCreated AndAlso active = main.Handle, "(main)", "") &
-                   " activeForm=" & If(af Is Nothing, "none", af.GetType().Name)
-        Catch ex As Exception
-            Return "state? " & ex.Message
-        End Try
-    End Function
-
-    Public Sub Write(line As String)
-#If DEBUG Then
-        Try
-            SyncLock _lock
-                Dim dir As String = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DTSIMS2")
-                System.IO.Directory.CreateDirectory(dir)
-                Dim path As String = System.IO.Path.Combine(dir, "menu-keys.log")
-                If System.IO.File.Exists(path) AndAlso New System.IO.FileInfo(path).Length > 300000 Then System.IO.File.Delete(path)
-                System.IO.File.AppendAllText(path, DateTime.Now.ToString("HH:mm:ss.fff") & "  " & line & Environment.NewLine)
-            End SyncLock
-        Catch
-            ' the log must never break the app
-        End Try
-#End If
     End Sub
 End Module
