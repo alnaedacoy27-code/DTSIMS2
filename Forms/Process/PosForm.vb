@@ -80,6 +80,8 @@ Public Class PosForm
     Private ReadOnly _payMethod As New ComboBox()
     Private _methods As New List(Of PaymentMethod)()
     Private _lastPayText As String = ""
+    ' one token per checkout: pressing Done again for the same cart sends the same one, so a sale is never saved twice
+    Private _saleToken As String = Guid.NewGuid().ToString("N")
 
     Private ReadOnly _receiptPanel As New Panel()
     Private ReadOnly _lblRecChange As New Label()
@@ -1116,6 +1118,7 @@ Public Class PosForm
     End Sub
 
     Private Sub ResetSale()
+        _saleToken = Guid.NewGuid().ToString("N")
         ResetLoyalty()
         _items.Clear()
         ClearSpecial()
@@ -1445,6 +1448,7 @@ Public Class PosForm
         End If
         req.CashierId = AppSession.UserId
         req.CashierName = AppSession.FullName
+        req.ClientToken = _saleToken
 
         ' how it is paid: a non-cash payment is confirmed (QR, account, reference number) before the sale is saved
         Dim pay As PaymentMethod = SelectedPayMethod()
@@ -1559,6 +1563,7 @@ Public Class PosForm
 
     Private Sub NewSale()
         If Not _receiptOpen Then Return
+        _saleToken = Guid.NewGuid().ToString("N")
         _receiptOpen = False
         _payOpen = False
         _payPanel.Visible = False

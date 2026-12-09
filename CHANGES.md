@@ -1,5 +1,20 @@
 # Changes added to DTSIMS2
 
+## Unique payment references and a safe "Done" (schema version 12)
+
+The app now needs schema version 12. On a version 11 database it **upgrades itself at startup**. If that ever
+fails, run `Database/13_v12_sale_tokens.sql` in MySQL Workbench.
+- A GCash / Maya / bank reference number can be used on **one sale only**, also when two registers press Done
+  at the same moment (a unique key in the database, not only a check on the screen).
+- Each checkout carries a token. If the network drops after the sale was saved and the cashier presses Done
+  again, the POS shows the sale that was saved instead of recording it (and taking the stock out) twice.
+- `supplier_returns.client_request_id`: the same protection for returns sent from the phone app.
+- The upgrade refuses to run (and changes nothing) if a reference number is already on two sales; the first
+  query in the script lists them.
+- **Every laptop and the mobile server must be updated together**: an older copy of the app refuses to open a
+  version 12 database.
+
+
 ## Database Settings, Permission Maintenance and validation (schema version 7)
 
 The app now needs schema version 7. On a version 6 database it **upgrades itself at startup** (adds the

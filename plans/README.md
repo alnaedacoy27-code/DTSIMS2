@@ -12,7 +12,7 @@ Plan numbers match the findings in the audit. Plans 002, 003, 006, 013 and 014 a
 | 005 | Add a test project and a one-command build check | P1 | M | — | DONE |
 | 001 | Remove the compiled-in MySQL password and require TLS | P1 | M | — (owner rotates the password) | TODO |
 | 004 | Slow down Superadmin password guessing (desktop) | P1 | S | — | DONE (manual login check pending) |
-| 008 | Unique payment references and a safe "Done" retry (schema v12) | P2 | S-M | 009, 005 | TODO |
+| 008 | Unique payment references and a safe "Done" retry (schema v12) | P2 | S-M | 009, 005 | DONE (code; duplicate check on live DB and manual retry checks pending) |
 | 007 | Record sale cost from the batches sold (FIFO) | P2 | M | 005, owner decision | TODO |
 | 010 | Sign backups and restore from a private copy | P2 | M | 005 | TODO |
 | 011 | Split supplier refunds without negative shares | P3 | S | 005 | TODO |

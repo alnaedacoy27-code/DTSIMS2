@@ -36,8 +36,45 @@ Public Module SchemaUpgrade
             UpgradeTo11(conn)
             v = 11
         End If
+        If v = 11 Then
+            UpgradeTo12(conn)
+            v = 12
+        End If
         Return v
     End Function
+
+    ' 12: one e-wallet / bank reference number per sale (unique key), and a token per checkout so pressing
+    ' "Done" twice never saves a sale twice. supplier_returns gets the same kind of token for the phone app.
+    Private Sub UpgradeTo12(conn As MySqlConnection)
+        ' a reference already used on two sales must be sorted out by the owner first: change nothing then
+        Using cmd As New MySqlCommand(
+            "SELECT COUNT(*) FROM (SELECT 1 FROM sales WHERE payment_reference IS NOT NULL AND payment_reference <> '' " &
+            "GROUP BY payment_method_id, payment_reference HAVING COUNT(*) > 1) d", conn)
+            Dim dup As Integer = Convert.ToInt32(cmd.ExecuteScalar())
+            If dup > 0 Then
+                Throw New InvalidOperationException(dup.ToString() & " payment reference number(s) are used on more than one sale. " &
+                    "Check them in MySQL Workbench before updating to version 12.")
+            End If
+        End Using
+
+        AddColumnIfMissing(conn, "sales", "client_token", "char(32) NULL")
+        If Not IndexExists(conn, "sales", "uq_sales_client_token") Then
+            Exec(conn, "ALTER TABLE `sales` ADD UNIQUE KEY `uq_sales_client_token` (`client_token`)")
+        End If
+        ' cash sales keep NULL (NULLs never clash in a unique key); older rows may hold '' instead
+        Exec(conn, "UPDATE `sales` SET `payment_reference` = NULL WHERE `payment_reference` = ''")
+        If Not IndexExists(conn, "sales", "uq_sales_payment_ref") Then
+            Exec(conn, "ALTER TABLE `sales` ADD UNIQUE KEY `uq_sales_payment_ref` (`payment_method_id`, `payment_reference`)")
+        End If
+
+        AddColumnIfMissing(conn, "supplier_returns", "client_request_id", "char(32) NULL")
+        If Not IndexExists(conn, "supplier_returns", "uq_supplier_returns_client_request") Then
+            Exec(conn, "ALTER TABLE `supplier_returns` ADD UNIQUE KEY `uq_supplier_returns_client_request` (`client_request_id`)")
+        End If
+
+        Exec(conn, "INSERT IGNORE INTO schema_version (version, description) VALUES " &
+                   "(12, 'Unique payment references; safe retry of sales and phone returns')")
+    End Sub
 
     ' 11: products sold per kilo (quantities with 3 decimals everywhere stock is counted) and
     ' damaged / rusted items sent back to the supplier (supplier_returns, two new stock movements).

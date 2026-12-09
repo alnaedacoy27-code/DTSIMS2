@@ -84,6 +84,11 @@ Public Class SaleRequest
     Public Property PaymentMethodId As Integer
     ''' <summary>The reference number on the customer's payment confirmation (non-cash only).</summary>
     Public Property PaymentReference As String = ""
+    ''' <summary>
+    ''' One random value per checkout (32 hex characters). Pressing "Done" again for the same cart sends the same
+    ''' token, so a sale that was already saved is returned instead of being recorded twice.
+    ''' </summary>
+    Public Property ClientToken As String = ""
 End Class
 
 Public Class SaleOutcome
@@ -270,6 +275,31 @@ Public Module PosRepository
         Return o
     End Function
 
+    ''' <summary>The sale already saved with this checkout token (a retry of "Done"), or Nothing.</summary>
+    Private Function SavedSaleFor(conn As MySqlConnection, tx As MySqlTransaction, token As String) As SaleOutcome
+        Dim s As DataTable = Rows(conn, tx,
+            "SELECT s.id, s.receipt_no, s.total, s.customer_name, s.points_earned, s.points_used, " &
+            "c.contact_number, c.points_balance " &
+            "FROM sales s LEFT JOIN customers c ON c.id = s.customer_id WHERE s.client_token = @t", "@t", token)
+        If s.Rows.Count = 0 Then Return Nothing
+        Dim r As DataRow = s.Rows(0)
+        Dim o As New SaleOutcome()
+        o.Result = SaleResult.Ok
+        o.SaleId = Convert.ToInt32(r("id"))
+        o.ReceiptNo = r("receipt_no").ToString()
+        o.Total = Convert.ToDecimal(r("total"))
+        o.CustomerName = If(r("customer_name") Is DBNull.Value, "", r("customer_name").ToString())
+        o.CustomerPhone = If(r("contact_number") Is DBNull.Value, "", r("contact_number").ToString())
+        o.PointsEarned = Convert.ToDecimal(r("points_earned"))
+        o.PointsUsed = Convert.ToDecimal(r("points_used"))
+        o.PointsBalance = If(r("points_balance") Is DBNull.Value, 0D, Convert.ToDecimal(r("points_balance")))
+        Return o
+    End Function
+
+    Private Function HasToken(req As SaleRequest) As Boolean
+        Return Not String.IsNullOrEmpty(req.ClientToken)
+    End Function
+
     Private Class Priced
         Public ProductId As Integer
         Public Name As String = ""
@@ -297,6 +327,15 @@ Public Module PosRepository
         Using conn As MySqlConnection = Db.OpenConnection()
             Using tx As MySqlTransaction = conn.BeginTransaction()
                 Try
+                    ' ---- "Done" pressed again after a sale that was saved (e.g. the reply was lost): give back that sale
+                    If HasToken(req) Then
+                        Dim already As SaleOutcome = SavedSaleFor(conn, tx, req.ClientToken)
+                        If already IsNot Nothing Then
+                            tx.Rollback()
+                            Return already
+                        End If
+                    End If
+
                     ' ---- VAT and discount as they are right now
                     Dim vatName As String = "VAT"
                     Dim vatPct As Decimal = 0D
@@ -463,8 +502,9 @@ Public Module PosRepository
                             Using cmd As New MySqlCommand(
                                 "INSERT INTO sales (receipt_no, cashier_id, cashier_name, subtotal, discount_id, discount_name, discount_amount, " &
                                 "special_discount_amount, special_approved_by, special_approved_name, vat_name, vat_percent, vat_amount, total, amount_paid, change_amount, " &
-                                "customer_id, customer_name, points_used, points_value, points_earned, payment_method_id, payment_method, payment_reference) " &
-                                "VALUES (@r, @ci, @cn, @st, @di, @dn, @da, @sa, @ab, @an, @vn, @vp, @va, @t, @ap, @ch, @cu, @cun, @pu, @pv, @pe, @pmi, @pmn, @pmr)", conn, tx)
+                                "customer_id, customer_name, points_used, points_value, points_earned, payment_method_id, payment_method, payment_reference, client_token) " &
+                                "VALUES (@r, @ci, @cn, @st, @di, @dn, @da, @sa, @ab, @an, @vn, @vp, @va, @t, @ap, @ch, @cu, @cun, @pu, @pv, @pe, @pmi, @pmn, @pmr, @ct)", conn, tx)
+                                cmd.Parameters.AddWithValue("@ct", If(HasToken(req), CObj(req.ClientToken), DBNull.Value))
                                 cmd.Parameters.AddWithValue("@pmi", payId)
                                 cmd.Parameters.AddWithValue("@pmn", payName)
                                 cmd.Parameters.AddWithValue("@pmr", payRef)
@@ -494,6 +534,23 @@ Public Module PosRepository
                             End Using
                             saved = True
                             Exit For
+                        Catch ex As MySqlException When ex.Number = 1062 AndAlso ex.Message.Contains("uq_sales_payment_ref")
+                            ' another register saved a sale with this reference a moment ago
+                            Dim usedOn As Object = Scalar(conn, tx,
+                                "SELECT receipt_no FROM sales WHERE payment_method_id = @m AND payment_reference = @r LIMIT 1",
+                                "@m", payId, "@r", payRef)
+                            Return Reject(tx, SaleResult.Invalid, "This " & payName & " reference number was already used" &
+                                          If(usedOn Is Nothing OrElse usedOn Is DBNull.Value, "", " on receipt " & usedOn.ToString()) &
+                                          ". Check the customer's confirmation again.")
+                        Catch ex As MySqlException When ex.Number = 1062 AndAlso ex.Message.Contains("uq_sales_client_token")
+                            ' the same checkout was saved a moment ago (Done pressed twice): give back that sale
+                            tx.Rollback()
+                            Dim already As SaleOutcome = SavedSaleFor(conn, Nothing, req.ClientToken)
+                            If already IsNot Nothing Then Return already
+                            Dim lost As New SaleOutcome()
+                            lost.Result = SaleResult.Failed
+                            lost.Message = "The sale could not be saved. Try again."
+                            Return lost
                         Catch ex As MySqlException When ex.Number = 1062
                             ' another register took this number a moment ago: try the next one
                         End Try
