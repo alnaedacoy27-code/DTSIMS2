@@ -12,8 +12,9 @@ Imports System.Windows.Forms
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class MainMenuForm
     Inherits Form
+    Implements IMessageFilter
 
-    Private ReadOnly _menu As New MenuStrip()
+    Private ReadOnly _menu As New MainMenuBar()
     Private ReadOnly _marquee As New MarqueePanel()
     Private ReadOnly _content As New Panel()
     Private ReadOnly _status As New StatusStrip()
@@ -544,6 +545,7 @@ Public Class MainMenuForm
         AddHandler _live.ConnectionChanged, AddressOf OnLiveConnectionChanged
         _live.Start()
         SmsService.StartQueueWorker()
+        Application.AddMessageFilter(Me)
         PerfLog.Mark("main window OnLoad done")
     End Sub
 
@@ -566,31 +568,67 @@ Public Class MainMenuForm
     ''' they stopped once a module form inside this window had the focus.
     ''' </summary>
     Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
+        If (msg.Msg = &H100 OrElse msg.Msg = &H104) AndAlso HandleShortcut(keyData, "ProcessCmdKey") Then Return True   ' WM_KEYDOWN / WM_SYSKEYDOWN
+        Return MyBase.ProcessCmdKey(msg, keyData)
+    End Function
+
+    ''' <summary>
+    ''' Every key pressed anywhere in this window passes here first, before the screen that has the keyboard and before
+    ''' the menu bar sees it. Screens open inside this window as forms of their own, and keys pressed in them did not
+    ''' always reach ProcessCmdKey above, so the shortcuts only worked until the first screen was opened.
+    ''' Keys in other windows (dialogs, message boxes) are not touched.
+    ''' </summary>
+    Private Function PreFilterMessage(ByRef m As Message) As Boolean Implements IMessageFilter.PreFilterMessage
+        If m.Msg <> &H100 AndAlso m.Msg <> &H104 Then Return False       ' WM_KEYDOWN / WM_SYSKEYDOWN only
+        If IsDisposed OrElse Not IsHandleCreated Then Return False
+        If NativeKeys.RootOf(m.HWnd) <> Handle Then Return False
+        Dim keyData As Keys = CType(CInt(m.WParam.ToInt64() And &HFFFFL), Keys) Or Control.ModifierKeys
+        Return HandleShortcut(keyData, "filter")
+    End Function
+
+    ''' <summary>The module shortcuts and Alt+H. True when the key was one of them (it is then used up).</summary>
+    Private Function HandleShortcut(keyData As Keys, source As String) As Boolean
         ' the POS has its own keys, and leaving it by accident would lose the sale
-        If Not _posMode AndAlso (msg.Msg = &H100 OrElse msg.Msg = &H104) Then   ' WM_KEYDOWN / WM_SYSKEYDOWN
-            ' any other key after Alt: Windows sees it, so letting go of Alt does not open the menu bar
-            If keyData <> (Keys.Menu Or Keys.Alt) Then _eatAltRelease = False
-            ' opened after this key is finished: the screen that has the key is closed by the switch
-            If keyData = HomeShortcut Then
-                If _currentKey.Length > 0 Then
-                    BeginInvoke(New Action(Sub()
-                                               If Not BlockedByDatabaseTask() Then ShowHome()
-                                           End Sub))
-                End If
-                _eatAltRelease = True
-                Return True
+        If _posMode Then Return False
+        ' any other key after Alt: Windows sees it, so letting go of Alt does not open the menu bar
+        If keyData <> (Keys.Menu Or Keys.Alt) Then _eatAltRelease = False
+        Dim handled As Boolean = False
+        ' opened after this key is finished: the screen that has the key is closed by the switch
+        If keyData = HomeShortcut Then
+            If _currentKey.Length > 0 Then
+                BeginInvoke(New Action(Sub()
+                                           If Not BlockedByDatabaseTask() Then ShowHome()
+                                       End Sub))
             End If
+            handled = True
+        Else
             For Each m As ModuleInfo In ModuleCatalog.All
                 If m.Shortcut = Keys.None OrElse m.Shortcut <> keyData Then Continue For
                 If Not Permissions.CanAccess(AppSession.Role, m.Key) Then Exit For   ' not theirs: let the key through
                 Dim target As ModuleInfo = m
                 If target.Key <> _currentKey Then BeginInvoke(New Action(Sub() OpenModule(target)))   ' already open: keep what is typed
-                _eatAltRelease = (keyData And Keys.Alt) = Keys.Alt
-                Return True
+                handled = True
+                Exit For
             Next
         End If
-        Return MyBase.ProcessCmdKey(msg, keyData)
+        If handled Then
+            _eatAltRelease = (keyData And Keys.Alt) = Keys.Alt
+            CloseMenus()
+        End If
+        ' (the log names only shortcut-like keys: Alt / Ctrl combinations and F1-F12, never typed text)
+        Dim code As Keys = keyData And Keys.KeyCode
+        Dim shortcutLike As Boolean = (keyData And (Keys.Alt Or Keys.Control)) <> Keys.None OrElse (code >= Keys.F1 AndAlso code <= Keys.F12)
+        If shortcutLike AndAlso code <> Keys.Menu AndAlso code <> Keys.ControlKey Then MenuDiag.Write("key " & keyData.ToString() & " via " & source & If(handled, " -> shortcut", "") & "   " & MenuDiag.State(Me))
+        Return handled
     End Function
+
+    ''' <summary>A shortcut was used while a menu was open: close it, as clicking a menu item does.</summary>
+    Private Sub CloseMenus()
+        For Each top As ToolStripItem In _menu.Items
+            Dim mi As ToolStripMenuItem = TryCast(top, ToolStripMenuItem)
+            If mi IsNot Nothing AndAlso mi.HasDropDownItems AndAlso mi.DropDown.Visible Then mi.HideDropDown()
+        Next
+    End Sub
 
     ' True right after an Alt+letter shortcut was used here.
     Private _eatAltRelease As Boolean
@@ -604,6 +642,9 @@ Public Class MainMenuForm
     Protected Overrides Sub WndProc(ByRef m As Message)
         Const WM_SYSCOMMAND As Integer = &H112
         Const SC_KEYMENU As Long = &HF100
+        If m.Msg = WM_SYSCOMMAND AndAlso (m.WParam.ToInt64() And &HFFF0L) = SC_KEYMENU Then
+            MenuDiag.Write("menu key (SC_KEYMENU) lParam=" & m.LParam.ToInt64().ToString() & If(_eatAltRelease, " ignored after a shortcut", ""))
+        End If
         If m.Msg = WM_SYSCOMMAND AndAlso (m.WParam.ToInt64() And &HFFF0L) = SC_KEYMENU AndAlso _eatAltRelease Then
             _eatAltRelease = False
             If m.LParam = IntPtr.Zero Then      ' Alt let go (not Alt+letter for a menu mnemonic)
@@ -662,6 +703,11 @@ Public Class MainMenuForm
         End If
 #End If
         MyBase.OnKeyDown(e)
+    End Sub
+
+    Protected Overrides Sub OnFormClosed(e As FormClosedEventArgs)
+        Application.RemoveMessageFilter(Me)
+        MyBase.OnFormClosed(e)
     End Sub
 
     Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)

@@ -192,3 +192,90 @@ Public Class MaroonMenuRenderer
     End Sub
 
 End Class
+
+''' <summary>
+''' The main menu bar. Opens on the first click: Windows sometimes treated the first click only as "bring the window
+''' forward" (after a screen opened inside the window) and threw the click away, so a menu needed two clicks.
+''' </summary>
+Public Class MainMenuBar
+    Inherits MenuStrip
+
+    Private Const WM_MOUSEACTIVATE As Integer = &H21
+    Private Const MA_ACTIVATE As Integer = 1
+    Private Const MA_ACTIVATEANDEAT As Integer = 2
+    Private Const MA_NOACTIVATE As Integer = 3
+    Private Const MA_NOACTIVATEANDEAT As Integer = 4
+
+    Protected Overrides Sub WndProc(ByRef m As Message)
+        MyBase.WndProc(m)
+        If m.Msg = WM_MOUSEACTIVATE Then
+            Dim r As Integer = CInt(m.Result.ToInt64())
+            MenuDiag.Write("menu click activation=" & r.ToString() & "   " & MenuDiag.State(FindForm()))
+            ' keep the activation, but never throw the click away
+            If r = MA_ACTIVATEANDEAT Then m.Result = New IntPtr(MA_ACTIVATE)
+            If r = MA_NOACTIVATEANDEAT Then m.Result = New IntPtr(MA_NOACTIVATE)
+        End If
+    End Sub
+End Class
+
+''' <summary>Small Windows calls used by the menu bar and the shortcut keys.</summary>
+Public Module NativeKeys
+    Private Declare Function GetAncestor Lib "user32.dll" (hWnd As IntPtr, flags As Integer) As IntPtr
+    Private Declare Function GetActiveWindow Lib "user32.dll" () As IntPtr
+    Private Declare Function GetFocus Lib "user32.dll" () As IntPtr
+    Private Const GA_ROOT As Integer = 2
+
+    ''' <summary>The top window (the main window, a dialog ...) that a window belongs to.</summary>
+    Public Function RootOf(hWnd As IntPtr) As IntPtr
+        If hWnd = IntPtr.Zero Then Return IntPtr.Zero
+        Return GetAncestor(hWnd, GA_ROOT)
+    End Function
+
+    Public Function ActiveWindow() As IntPtr
+        Return GetActiveWindow()
+    End Function
+
+    Public Function FocusWindow() As IntPtr
+        Return GetFocus()
+    End Function
+End Module
+
+''' <summary>
+''' TEMPORARY (to be removed once the menu and shortcut problem is confirmed fixed): writes what happens to keys and menu
+''' clicks to %APPDATA%\DTSIMS2\menu-keys.log in Debug builds, so the cause can be read instead of guessed. Never throws.
+''' </summary>
+Public Module MenuDiag
+    Private ReadOnly _lock As New Object()
+
+    Public Function State(main As Control) As String
+        Try
+            Dim focus As IntPtr = NativeKeys.FocusWindow()
+            Dim fc As Control = Control.FromChildHandle(focus)
+            Dim active As IntPtr = NativeKeys.ActiveWindow()
+            Dim ac As Control = Control.FromHandle(active)
+            Dim af As Form = Form.ActiveForm
+            Return "focus=" & If(focus = IntPtr.Zero, "none", If(fc Is Nothing, "other", fc.GetType().Name & "/" & fc.Name)) &
+                   " activeWindow=" & If(active = IntPtr.Zero, "none", If(ac Is Nothing, "other", ac.GetType().Name)) &
+                   If(main IsNot Nothing AndAlso main.IsHandleCreated AndAlso active = main.Handle, "(main)", "") &
+                   " activeForm=" & If(af Is Nothing, "none", af.GetType().Name)
+        Catch ex As Exception
+            Return "state? " & ex.Message
+        End Try
+    End Function
+
+    Public Sub Write(line As String)
+#If DEBUG Then
+        Try
+            SyncLock _lock
+                Dim dir As String = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DTSIMS2")
+                System.IO.Directory.CreateDirectory(dir)
+                Dim path As String = System.IO.Path.Combine(dir, "menu-keys.log")
+                If System.IO.File.Exists(path) AndAlso New System.IO.FileInfo(path).Length > 300000 Then System.IO.File.Delete(path)
+                System.IO.File.AppendAllText(path, DateTime.Now.ToString("HH:mm:ss.fff") & "  " & line & Environment.NewLine)
+            End SyncLock
+        Catch
+            ' the log must never break the app
+        End Try
+#End If
+    End Sub
+End Module
