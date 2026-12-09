@@ -25,6 +25,9 @@ End Class
 ''' <summary>Sends email (unlock codes) through the shop's own email account, for example a Gmail address with an app password.</summary>
 Public Module EmailService
 
+    ''' <summary>The name people see as the sender of the email.</summary>
+    Public Const SenderName As String = "DARWIN TRADING"
+
     Public Function LoadSettings() As EmailSettings
         Dim s As New EmailSettings()
         Dim dt As System.Data.DataTable = Db.Table(
@@ -79,7 +82,9 @@ Public Module EmailService
         Try
             ' Windows may still default to old TLS versions; mail servers such as Gmail need TLS 1.2
             ServicePointManager.SecurityProtocol = ServicePointManager.SecurityProtocol Or SecurityProtocolType.Tls12
-            Using msg As New MailMessage(s.FromAddress, toAddress.Trim(), subject, body)
+            Using msg As New MailMessage(New MailAddress(s.FromAddress, SenderName), New MailAddress(toAddress.Trim()))
+                msg.Subject = subject
+                msg.Body = body
                 Using client As New SmtpClient(s.Host, s.Port)
                     client.EnableSsl = s.UseSsl
                     client.Timeout = 20000

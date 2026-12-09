@@ -130,8 +130,8 @@ Public Class EmailSettingsDialog
         Dim ctx As System.Threading.SynchronizationContext = System.Threading.SynchronizationContext.Current
         System.Threading.Tasks.Task.Run(
             Sub()
-                Dim err As String = EmailService.SendMail(s, s.FromAddress, "DTSIMS2 test email",
-                                                          "This is a test from DTSIMS2. Unlock codes will be sent from this address.")
+                Dim err As String = EmailService.SendMail(s, s.FromAddress, "DARWIN TRADING test email",
+                                                          "This is a test from DARWIN TRADING. Unlock codes will be sent from this address.")
                 ctx.Post(Sub(state)
                              If IsDisposed Then Return
                              _test.Enabled = True

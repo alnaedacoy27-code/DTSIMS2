@@ -34,11 +34,11 @@ Public Module UnlockRules
     Public Const TextFailedMessage As String = "The text could not be sent. Try Email me, or ask the Superadmin or an administrator."
     Public Const WrongCodeMessage As String = "That code is not right or has expired."
     Public Const UnlockedMessage As String = "Your account is unlocked. Log in again."
-    Public Const EmailSubject As String = "DTSIMS2 unlock code"
+    Public Const EmailSubject As String = "DARWIN TRADING unlock code"
 
     ''' <summary>The text sent by SMS or email. The code is never written anywhere else.</summary>
     Public Function CodeText(code As String) As String
-        Return "DTSIMS2: your unlock code is " & code & ". It expires in 10 minutes. If you did not ask for it, tell the owner."
+        Return "Your DARWIN TRADING unlock code is " & code & ". It expires in 10 minutes. If you did not ask for it, tell the owner."
     End Function
 
     ''' <summary>"sms", "email" or "" when it is neither.</summary>
