@@ -1,50 +1,48 @@
 Option Strict On
 Option Explicit On
 
+Imports System.Collections.Generic
 Imports System.Data
 Imports System.Drawing
+Imports System.Drawing.Drawing2D
 Imports System.Globalization
 Imports System.Windows.Forms
 
 ''' <summary>
 ''' Transactions > Delivery Management. Pick a supplier for a new batch, scan or pick each product,
 ''' enter quantity and prices, check the batch (totals and expected profit), then send it to inventory.
+''' A batch made from a purchase order is checked right in its table: type what arrived, what is over, damaged or
+''' the wrong item, and the invoice cost; each change is saved with the same checks as before.
+''' Layout (the system's design): page header, the batches as cards on the left, the open batch in a card on the right.
 ''' </summary>
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class DeliveryForm
     Inherits Form
     Implements ILiveForm
 
-    Private Shared ReadOnly LeftWidth As Integer = Theme.S(340)
-
-    Private Shared ReadOnly NameFont As Font = Theme.MakeFont("Segoe UI Semibold", 10.0F)
-    Private Shared ReadOnly BigFont As Font = Theme.MakeFont("Segoe UI Semibold", 18.0F)
-    Private Shared ReadOnly MidFont As Font = Theme.MakeFont("Segoe UI Semibold", 12.0F)
+    Private Shared ReadOnly LeftWidth As Integer = Theme.S(380)
+    Private Shared ReadOnly NameFont As Font = Theme.Body14Semi
 
     ' ---- header
-    Private ReadOnly _header As New Panel()
-    Private ReadOnly _title As New Label()
-    Private ReadOnly _subtitle As New Label()
+    Private ReadOnly _header As New PageHeader("Delivery Management", "Receive a supplier's delivery: build a batch, check it, then send it to inventory")
     Private ReadOnly _newBatch As New MaroonButton()
 
     ' ---- left: batches
     Private ReadOnly _body As New Panel()
-    Private ReadOnly _left As New Panel()
-    Private ReadOnly _leftTop As New Panel()
-    Private ReadOnly _filter As New ComboBox()
+    Private ReadOnly _left As New CardPanel()
+    Private ReadOnly _gap As New Panel()
+    Private ReadOnly _filter As New ChipBar()
+    Private ReadOnly _filterGap As New Panel()
     Private ReadOnly _batchGrid As New DataGridView()
     Private ReadOnly _batchEmpty As New Label()
 
     ' ---- right: the open batch
-    Private ReadOnly _main As New Panel()
+    Private ReadOnly _main As New CardPanel()
     Private ReadOnly _placeholder As New Label()
     Private ReadOnly _batchPanel As New Panel()
 
-    Private ReadOnly _info As New Panel()
-    Private ReadOnly _lblBatchNo As New Label()
-    Private ReadOnly _pillStatus As New PillLabel()
-    Private ReadOnly _lblSupplier As New Label()
-    Private ReadOnly _lblMeta As New Label()
+    Private ReadOnly _rec As New RecordHeader()
+    Private ReadOnly _lblBatchNo As Label = _rec.NumberLabel
     Private ReadOnly _btnEditBatch As New MaroonButton()
     Private ReadOnly _btnDeleteBatch As New MaroonButton()
 
@@ -62,6 +60,10 @@ Public Class DeliveryForm
     Private ReadOnly _btnAdd As New MaroonButton()
 
     Private ReadOnly _grid As New DataGridView()
+    Private ReadOnly _addLink As New LinkLabel()
+    Private ReadOnly _checkMsg As New Label()
+    Private ReadOnly _totalCards As New TileRow(True)
+    Private ReadOnly _note As New NoteStrip()
 
     Private ReadOnly _totals As New Panel()
     Private ReadOnly _lblSummary As New Label()
@@ -76,6 +78,7 @@ Public Class DeliveryForm
     Private _isChecking As Boolean
     ' "" or the purchase order number of the open batch
     Private _poNo As String = ""
+    Private _deliveryDate As String = ""
     Private _productId As Integer
     Private _productName As String = ""
     Private _company As String = ""
@@ -92,11 +95,14 @@ Public Class DeliveryForm
     Private ReadOnly _lblLock As New Label()
     Private ReadOnly _linkUnlock As New LinkLabel()
 
+    ' the columns typed into while checking a batch from an order
+    Private Shared ReadOnly EditableColumns As String() = {"qty", "over", "damaged", "wrong", "invoice"}
+
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
 
-        BackColor = Color.White
+        BackColor = Theme.PageBack
         Font = Theme.FontBase
 
         BuildHeader()
@@ -104,18 +110,25 @@ Public Class DeliveryForm
         BuildBatchPanel()
 
         _main.Dock = DockStyle.Fill
-        _main.BackColor = Color.White
         _placeholder.Dock = DockStyle.Fill
         _placeholder.TextAlign = ContentAlignment.MiddleCenter
         _placeholder.Font = Theme.FontHeading
         _placeholder.ForeColor = Theme.TextMuted
+        _placeholder.BackColor = Color.White
         _placeholder.Text = "Select a batch on the left, or start a new one."
         _batchPanel.Dock = DockStyle.Fill
         _main.Controls.Add(_batchPanel)
         _main.Controls.Add(_placeholder)
 
+        _gap.Dock = DockStyle.Left
+        _gap.Width = Theme.S(8) - Theme.S(3)
+        _gap.BackColor = Theme.PageBack
+
         _body.Dock = DockStyle.Fill
+        _body.BackColor = Theme.PageBack
+        _body.Padding = New Padding(Theme.S(38), 0, Theme.S(24), Theme.S(18))
         _body.Controls.Add(_main)
+        _body.Controls.Add(_gap)
         _body.Controls.Add(_left)
 
         Controls.Add(_body)
@@ -131,73 +144,34 @@ Public Class DeliveryForm
     End Property
 
     Public Sub RefreshData() Implements ILiveForm.RefreshData
+        ' never reload under someone typing into the table
+        If _grid.IsCurrentCellInEditMode Then Return
         LoadBatches()
     End Sub
 
     ' ------------------------------------------------------------------ building
     Private Sub BuildHeader()
-        _header.Dock = DockStyle.Top
-        _header.Height = Theme.S(80)
-        _header.BackColor = Color.White
-
-        _title.AutoSize = True
-        _title.Font = Theme.FontTitle
-        _title.ForeColor = Theme.Maroon
-        _title.Text = "Delivery Management"
-        _title.Location = New Point(Theme.S(32), Theme.S(10))
-
-        _subtitle.AutoSize = True
-        _subtitle.Font = Theme.FontBase
-        _subtitle.ForeColor = Theme.TextMuted
-        _subtitle.Text = "Receive a supplier's delivery: build a batch, check it, then send it to inventory"
-        _subtitle.Location = New Point(Theme.S(35), Theme.S(50))
-
         _newBatch.Text = "+  New batch"
-        _newBatch.Size = New Size(Theme.S(150), Theme.S(40))
+        RecordHeader.StyleSmall(_newBatch)
         AddHandler _newBatch.Click, AddressOf OnNewBatch
-
-        _header.Controls.Add(_title)
-        _header.Controls.Add(_subtitle)
-        HeaderLayout.FitSubtitle(_header, _subtitle)
-        _header.Controls.Add(_newBatch)
-        AddHandler _header.Resize, AddressOf OnHeaderResize
-        OnHeaderResize(Me, EventArgs.Empty)
-    End Sub
-
-    Private Sub OnHeaderResize(sender As Object, e As EventArgs)
-        _newBatch.Location = New Point(Math.Max(Theme.S(300), _header.ClientSize.Width - Theme.S(32) - _newBatch.Width), Theme.S(18))
+        _header.AddAction(_newBatch)
     End Sub
 
     Private Sub BuildLeft()
         _left.Dock = DockStyle.Left
         _left.Width = LeftWidth
-        ' the batch list gives the item table room on a small window (Large text): at most 30% of the width
-        AddHandler Me.Resize, Sub(s, e) _left.Width = Math.Min(LeftWidth, Math.Max(Theme.S(250), ClientSize.Width * 33 \ 100))
-        _left.BackColor = Color.FromArgb(251, 249, 249)
-        _left.Padding = New Padding(Theme.S(24), 0, 0, Theme.S(12))
-        AddHandler _left.Paint, AddressOf OnLeftPaint
+        ' the batch list gives the item table room on a small window (Large text)
+        AddHandler Me.Resize, Sub(s, e) _left.Width = Math.Min(LeftWidth, Math.Max(Theme.S(250), ClientSize.Width * 30 \ 100))
 
-        _leftTop.Dock = DockStyle.Top
-        _leftTop.Height = Theme.S(52)
-        _leftTop.BackColor = _left.BackColor
-
-        _filter.DropDownStyle = ComboBoxStyle.DropDownList
-        _filter.FlatStyle = FlatStyle.Flat
-        _filter.Font = Theme.FontBase
-        _filter.Width = Theme.S(200)
-        _filter.Location = New Point(0, Theme.S(10))
-        _filter.Items.AddRange(New Object() {"All batches", "Drafts only", "Delivered only"})
-        _filter.SelectedIndex = 0
+        _filter.Dock = DockStyle.Top
+        _filter.SetItems(New String() {"All", "Drafts", "Delivered"})
         AddHandler _filter.SelectedIndexChanged, AddressOf OnFilterChanged
-        _leftTop.Controls.Add(_filter)
+        _filterGap.Dock = DockStyle.Top
+        _filterGap.Height = Theme.S(12)
+        _filterGap.BackColor = Color.White
 
         _batchGrid.Dock = DockStyle.Fill
-        GridStyle.Apply(_batchGrid, 82)
-        _batchGrid.ColumnHeadersVisible = False
-        _batchGrid.BackgroundColor = _left.BackColor
-        _batchGrid.DefaultCellStyle.BackColor = _left.BackColor
-        _batchGrid.DefaultCellStyle.SelectionBackColor = Theme.MaroonTint
-        _batchGrid.DefaultCellStyle.Padding = New Padding(0)
+        ListCards.Setup(_batchGrid)
         Dim c As New DataGridViewTextBoxColumn()
         c.Name = "batch"
         c.DataPropertyName = "batch_no"
@@ -209,21 +183,16 @@ Public Class DeliveryForm
 
         _batchEmpty.Dock = DockStyle.Fill
         _batchEmpty.TextAlign = ContentAlignment.MiddleCenter
-        _batchEmpty.Font = Theme.FontBase
+        _batchEmpty.Font = Theme.Body13
         _batchEmpty.ForeColor = Theme.TextMuted
-        _batchEmpty.BackColor = _left.BackColor
+        _batchEmpty.BackColor = Color.White
         _batchEmpty.Text = "No batches yet." & Environment.NewLine & "Click New batch."
         _batchEmpty.Visible = False
 
         _left.Controls.Add(_batchGrid)
         _left.Controls.Add(_batchEmpty)
-        _left.Controls.Add(_leftTop)
-    End Sub
-
-    Private Sub OnLeftPaint(sender As Object, e As PaintEventArgs)
-        Using p As New Pen(Theme.BorderColor, 1.0F)
-            e.Graphics.DrawLine(p, _left.Width - 1, 0, _left.Width - 1, _left.Height)
-        End Using
+        _left.Controls.Add(_filterGap)
+        _left.Controls.Add(_filter)
     End Sub
 
     Private Sub AddGridColumn(name As String, headerText As String, dataProp As String, weight As Single, rightAlign As Boolean)
@@ -233,6 +202,7 @@ Public Class DeliveryForm
         c.DataPropertyName = dataProp
         c.FillWeight = weight
         c.SortMode = DataGridViewColumnSortMode.NotSortable
+        c.ReadOnly = True
         If rightAlign Then
             c.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
             c.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
@@ -241,75 +211,47 @@ Public Class DeliveryForm
     End Sub
 
     Private Sub BuildBatchPanel()
-        ' ---- info strip
-        _info.Dock = DockStyle.Top
-        _info.Height = Theme.S(104)
-        _info.BackColor = Color.White
+        _batchPanel.BackColor = Color.White
+        _batchPanel.AutoScroll = True
 
-        _lblBatchNo.AutoSize = True
-        _lblBatchNo.Font = BigFont
-        _lblBatchNo.ForeColor = Theme.Maroon
-        _lblBatchNo.Location = New Point(Theme.S(24), Theme.S(12))
-
-        _lblSupplier.AutoSize = True
-        _lblSupplier.Font = MidFont
-        _lblSupplier.ForeColor = Theme.TextDark
-        _lblSupplier.Location = New Point(Theme.S(26), Theme.S(50))
-
-        _lblMeta.AutoSize = False
-        _lblMeta.AutoEllipsis = True
-        _lblMeta.Height = Theme.FontSmall.Height + Theme.S(4)
-        _lblMeta.Width = Theme.S(600)
-        _lblMeta.Font = Theme.FontSmall
-        _lblMeta.ForeColor = Theme.TextMuted
-        _lblMeta.Location = New Point(Theme.S(26), Theme.S(76))
-
+        ' ---- the batch's header: number, tag, details, buttons
         _btnEditBatch.Text = "Edit details"
         _btnEditBatch.MakeSecondary()
-        _btnEditBatch.Size = New Size(Theme.S(120), Theme.S(36))
+        RecordHeader.StyleSmall(_btnEditBatch)
         AddHandler _btnEditBatch.Click, AddressOf OnEditBatch
-
-        _btnDeleteBatch.Text = "Delete batch"
-        _btnDeleteBatch.MakeDanger()
-        _btnDeleteBatch.Size = New Size(Theme.S(120), Theme.S(36))
+        _btnDeleteBatch.Text = "Delete draft"
+        _btnDeleteBatch.MakeGrey()
+        RecordHeader.StyleSmall(_btnDeleteBatch)
         AddHandler _btnDeleteBatch.Click, AddressOf OnDeleteBatch
+        _btnSend.Text = "Send to inventory"
+        RecordHeader.StyleSmall(_btnSend)
+        AddHandler _btnSend.Click, AddressOf OnSend
+        _rec.AddButton(_btnEditBatch)
+        _rec.AddButton(_btnDeleteBatch)
+        _rec.AddButton(_btnSend)
 
-        _info.Controls.Add(_lblBatchNo)
-        _info.Controls.Add(_pillStatus)
-        _info.Controls.Add(_lblSupplier)
-        _info.Controls.Add(_lblMeta)
-        _info.Controls.Add(_btnEditBatch)
-        _info.Controls.Add(_btnDeleteBatch)
-        AddHandler _info.Resize, AddressOf OnInfoResize
-
-        ' ---- entry bar
-        _entry.Dock = DockStyle.Top
-        _entry.Height = Theme.S(340)
-        _entry.BackColor = Color.FromArgb(251, 249, 249)
+        ' ---- entry bar (scan / pick a product, then its quantity and prices)
+        _entry.BackColor = Theme.SoftBack
         AddHandler _entry.Resize, AddressOf OnEntryResize
         AddHandler _entry.Paint, AddressOf OnEntryPaint
 
-        _scan.Location = New Point(Theme.S(24), Theme.S(8))
+        _scan.Location = New Point(Theme.S(16), Theme.S(8))
         _scan.SwallowEnter = True
         AddHandler _scan.EnterPressed, AddressOf OnScanEnter
 
         _browse.Text = "Browse products"
         _browse.MakeSecondary()
         _browse.Size = New Size(Theme.S(160), Theme.S(42))
-        _browse.Location = New Point(Theme.S(24) + Theme.S(430) + Theme.S(12), Theme.S(30))
         AddHandler _browse.Click, AddressOf OnBrowse
 
         _lblItem.AutoSize = False
-        _lblItem.Size = New Size(Theme.S(700), Theme.S(26))
-        _lblItem.Font = MidFont
+        _lblItem.AutoEllipsis = True
+        _lblItem.Font = Theme.Body14Semi
         _lblItem.ForeColor = Theme.TextDark
-        _lblItem.Location = New Point(Theme.S(24), Theme.S(88))
-
         _lblItemSub.AutoSize = False
-        _lblItemSub.Size = New Size(Theme.S(900), Theme.S(20))
-        _lblItemSub.Font = Theme.FontSmall
+        _lblItemSub.AutoEllipsis = True
+        _lblItemSub.Font = Theme.Body13
         _lblItemSub.ForeColor = Theme.TextMuted
-        _lblItemSub.Location = New Point(Theme.S(24), Theme.S(116))
 
         _costMode.SetChoices(New String() {"Per piece", "Per pack / box"})
         _costMode.Value = "Per piece"
@@ -337,7 +279,7 @@ Public Class DeliveryForm
         AddHandler _price.EnterPressed, AddressOf OnAdd
 
         _lblPreview.AutoSize = False
-        _lblPreview.Font = Theme.FontBase
+        _lblPreview.Font = Theme.Body13
         _lblPreview.ForeColor = Theme.TextMuted
         _lblPreview.Size = New Size(Theme.S(360), Theme.S(44))
 
@@ -345,28 +287,14 @@ Public Class DeliveryForm
         _btnAdd.Size = New Size(Theme.S(170), Theme.S(44))
         AddHandler _btnAdd.Click, AddressOf OnAdd
 
-        _entry.Controls.Add(_scan)
-        _entry.Controls.Add(_browse)
-        _entry.Controls.Add(_lblItem)
-        _entry.Controls.Add(_lblItemSub)
-        _entry.Controls.Add(_qty)
-        _entry.Controls.Add(_costMode)
-        _entry.Controls.Add(_packSize)
-        _entry.Controls.Add(_cost)
-        _entry.Controls.Add(_price)
-        _entry.Controls.Add(_lblPreview)
-        _entry.Controls.Add(_btnAdd)
-
         _lblLock.AutoSize = False
-        _lblLock.Size = New Size(Theme.S(700), Theme.S(22))
-        _lblLock.Font = Theme.FontSmall
+        _lblLock.Font = Theme.Body13
         _lblLock.ForeColor = Theme.TextMuted
-        _lblLock.Location = New Point(Theme.S(24), Theme.S(230))
         _lblLock.Visible = False
 
         _linkUnlock.AutoSize = True
         _linkUnlock.Text = "Supplier changed its price? Click here to unlock the cost"
-        _linkUnlock.Font = Theme.MakeFont("Segoe UI Semibold", 10.0F)
+        _linkUnlock.Font = Theme.Body13Bold
         _linkUnlock.LinkColor = Theme.Maroon
         _linkUnlock.ActiveLinkColor = Theme.MaroonDark
         _linkUnlock.VisitedLinkColor = Theme.Maroon
@@ -375,88 +303,211 @@ Public Class DeliveryForm
         _linkUnlock.Visible = False
         AddHandler _linkUnlock.LinkClicked, AddressOf OnUnlockCost
 
-        _entry.Controls.Add(_lblLock)
-        _entry.Controls.Add(_linkUnlock)
+        _entry.Controls.AddRange(New Control() {_scan, _browse, _lblItem, _lblItemSub, _qty, _costMode, _packSize, _cost, _price,
+                                                _lblPreview, _btnAdd, _lblLock, _linkUnlock})
+        For Each c As Control In _entry.Controls
+            c.BackColor = Theme.SoftBack
+        Next
 
-        ' ---- items grid
-        _grid.Dock = DockStyle.Fill
+        ' ---- items table
         GridStyle.Apply(_grid, 56)
-        AddGridColumn("item", "ITEM", "name", 30, False)
-        AddGridColumn("size", "SIZE", "measurement", 13, False)
-        AddGridColumn("owed", "EXPECTED", "owed_before", 9, True)
+        _grid.ReadOnly = False
+        _grid.EditMode = DataGridViewEditMode.EditOnKeystrokeOrF2
+        AddGridColumn("item", "ITEM", "name", 26, False)
+        AddGridColumn("size", "SIZE", "measurement", 9, False)
+        AddGridColumn("owed", "STILL OWED", "owed_before", 9, True)
         AddGridColumn("qty", "QUANTITY", "qty", 9, True)
-        AddGridColumn("back", "BACK TO SUPPLIER", "back", 11, True)
-        AddGridColumn("good", "INTO STOCK", "good", 9, True)
-        AddGridColumn("cost", "COST EACH", "cost_price", 12, True)
-        AddGridColumn("price", "SELLING PRICE", "selling_price", 13, True)
-        AddGridColumn("line", "LINE COST", "line_cost", 13, True)
-        AddGridColumn("profit", "PROFIT", "expected_profit", 12, True)
+        AddGridColumn("over", "OVER", "qty_over", 8, True)
+        AddGridColumn("damaged", "DAMAGED", "qty_damaged", 8, True)
+        AddGridColumn("wrong", "WRONG ITEM", "qty_wrong", 8, True)
+        AddGridColumn("usable", "GOOD", "", 8, True)
+        AddGridColumn("back", "BACK TO SUPPLIER", "back", 10, True)
+        AddGridColumn("good", "TO STOCK", "good", 9, True)
+        AddGridColumn("ordcost", "ORDERED COST", "ordered_entered", 10, True)
+        AddGridColumn("cost", "COST EACH", "cost_price", 11, True)
+        AddGridColumn("invoice", "INVOICE COST", "entered_cost", 10, True)
+        AddGridColumn("price", "SELLING PRICE", "selling_price", 12, True)
+        AddGridColumn("line", "LINE COST", "line_cost", 12, True)
+        AddGridColumn("profit", "PROFIT", "expected_profit", 11, True)
         AddGridColumn("remaining", "REMAINING", "qty_remaining", 10, True)
+        AddGridColumn("check", "CHECK", "", 18, False)
+        _grid.Columns("good").DefaultCellStyle.Font = Theme.Body14Semi
         ' the amounts must be readable: when the window is narrow the table scrolls sideways
         GridStyle.SetMinWidth(_grid.Columns("item"), Theme.S(150))
         For Each money As String In New String() {"cost", "price", "line", "profit"}
             GridStyle.SetMinWidth(_grid.Columns(money), Theme.S(104))
         Next
+        ' the boxes and the short number columns are at least as wide as their header word
+        For Each col As String In New String() {"owed", "qty", "over", "damaged", "wrong", "usable", "good", "invoice"}
+            Dim longest As Integer = 0
+            For Each word As String In _grid.Columns(col).HeaderText.Split(" "c)
+                longest = Math.Max(longest, TextRenderer.MeasureText(word, GridStyle.HeaderFont).Width)
+            Next
+            GridStyle.SetMinWidth(_grid.Columns(col), Math.Max(Theme.S(78), longest + Theme.S(28)))
+        Next
+        GridStyle.SetMinWidth(_grid.Columns("check"), Theme.S(150))
         AddHandler _grid.CellPainting, AddressOf OnItemCellPainting
         AddHandler _grid.CellFormatting, AddressOf OnItemCellFormatting
         AddHandler _grid.CellDoubleClick, AddressOf OnItemDoubleClick
+        AddHandler _grid.CellClick, AddressOf OnItemCellClick
+        AddHandler _grid.CellBeginEdit, AddressOf OnItemBeginEdit
+        AddHandler _grid.EditingControlShowing, AddressOf OnItemEditingControl
+        AddHandler _grid.CellValidating, AddressOf OnItemValidating
+        AddHandler _grid.CellParsing, AddressOf OnItemParsing
+        AddHandler _grid.CellEndEdit, AddressOf OnItemEndEdit
+        AddHandler _grid.DataError, Sub(s, e)
+                                        e.ThrowException = False
+                                        e.Cancel = False
+                                    End Sub
 
-        ' ---- totals
-        _totals.Dock = DockStyle.Bottom
-        _totals.Height = Theme.S(108)
+        _addLink.AutoSize = True
+        _addLink.Text = "+ Add an item that was not on the order"
+        _addLink.Font = Theme.Body13
+        _addLink.LinkColor = Theme.TextMuted
+        _addLink.ActiveLinkColor = Theme.Maroon
+        _addLink.VisitedLinkColor = Theme.TextMuted
+        _addLink.LinkBehavior = LinkBehavior.HoverUnderline
+        _addLink.Cursor = Cursors.Hand
+        AddHandler _addLink.LinkClicked, Sub(s, e) OpenPicker("")
+
+        _checkMsg.AutoSize = False
+        _checkMsg.Font = Theme.Body13
+        _checkMsg.ForeColor = Theme.AlertRed
+        _checkMsg.Visible = False
+
+        ' ---- totals and the line buttons (ordinary batches)
         _totals.BackColor = Color.White
-        AddHandler _totals.Resize, AddressOf OnTotalsResize
-        AddHandler _totals.Paint, AddressOf OnTotalsPaint
-
         _lblSummary.AutoSize = False
-        _lblSummary.Font = MidFont
+        _lblSummary.Font = Theme.Body14Semi
         _lblSummary.ForeColor = Theme.TextDark
-        _lblSummary.Location = New Point(Theme.S(24), Theme.S(12))
-        _lblSummary.Size = New Size(Theme.S(900), Theme.S(30))
-
+        _lblSummary.Location = New Point(0, Theme.S(4))
         _btnRemove.Text = "Remove selected line"
-        _btnRemove.MakeDanger()
-        _btnRemove.Size = New Size(Theme.S(200), Theme.S(40))
-        _btnRemove.Location = New Point(Theme.S(24), Theme.S(54))
+        _btnRemove.MakeGrey()
+        RecordHeader.StyleSmall(_btnRemove)
         AddHandler _btnRemove.Click, AddressOf OnRemove
-
-        _btnSend.Text = "Send to inventory"
-        _btnSend.Size = New Size(Theme.S(230), Theme.S(46))
-        AddHandler _btnSend.Click, AddressOf OnSend
-
         _totals.Controls.Add(_lblSummary)
         _totals.Controls.Add(_btnRemove)
-        _totals.Controls.Add(_btnSend)
 
-        ' Fill first, then the bars (later = back = docks first = top-most)
-        _batchPanel.Controls.Add(_grid)
-        _batchPanel.Controls.Add(_totals)
-        _batchPanel.Controls.Add(_entry)
-        _batchPanel.Controls.Add(_info)
+        _batchPanel.Controls.AddRange(New Control() {_rec, _entry, _grid, _addLink, _checkMsg, _totalCards, _note, _totals})
+        AddHandler _batchPanel.Resize, Sub(s, e) LayoutBatch()
+        AddHandler _rec.Resize, Sub(s, e) LayoutBatch()
+        AddHandler _entry.Resize, Sub(s, e) LayoutBatch()
+        AddHandler _totalCards.Resize, Sub(s, e) LayoutBatch()
+        AddHandler _note.Resize, Sub(s, e) LayoutBatch()
     End Sub
 
-    Private Sub OnInfoResize(sender As Object, e As EventArgs)
-        _lblMeta.Width = Math.Max(Theme.S(200), _info.ClientSize.Width - _lblMeta.Left - Theme.S(16))
-        _btnDeleteBatch.Location = New Point(Math.Max(Theme.S(200), _info.ClientSize.Width - Theme.S(24) - _btnDeleteBatch.Width), Theme.S(14))
-        _btnEditBatch.Location = New Point(Math.Max(Theme.S(100), _btnDeleteBatch.Left - Theme.S(10) - _btnEditBatch.Width), Theme.S(14))
+    Private _layingBatch As Boolean
+
+    ''' <summary>Stacks the parts of the open batch; the items table takes the room that is left (never less than a few rows).</summary>
+    Private Sub LayoutBatch()
+        If _layingBatch Then Return
+        _layingBatch = True
+        Try
+            Dim w As Integer = _batchPanel.ClientSize.Width
+            If w <= 0 Then Return
+            _rec.Width = w
+            _rec.Relayout()
+            _rec.Location = New Point(0, 0)
+            Dim y As Integer = _rec.Bottom + Theme.S(14)
+            If _entry.Visible Then
+                _entry.SetBounds(0, y, w, _entry.Height)
+                y = _entry.Bottom + Theme.S(12)
+            End If
+
+            ' what goes under the table, so the table can take the rest
+            Dim below As Integer = 0
+            If _addLink.Visible Then below += Theme.S(8) + _addLink.Height
+            If _checkMsg.Visible Then below += Theme.S(6) + _checkMsg.Height
+            If _totalCards.Visible Then
+                _totalCards.Width = w
+                below += Theme.S(14) + _totalCards.Height
+            End If
+            If _note.Visible Then
+                _note.Width = w
+                below += Theme.S(10) + _note.Height
+            End If
+            If _totals.Visible Then below += Theme.S(10) + _totals.Height
+
+            Dim rows As Integer = If(_grid.Rows.Count = 0, 1, _grid.Rows.Count)
+            Dim minGrid As Integer = _grid.ColumnHeadersHeight + Math.Min(rows, 3) * _grid.RowTemplate.Height + SystemInformation.HorizontalScrollBarHeight + 2
+            Dim gridH As Integer = Math.Max(minGrid, _batchPanel.ClientSize.Height - y - below)
+            _grid.SetBounds(0, y, w, gridH)
+            y = _grid.Bottom
+            If _addLink.Visible Then
+                _addLink.Location = New Point(Theme.S(8), y + Theme.S(8))
+                y = _addLink.Bottom
+            End If
+            If _checkMsg.Visible Then
+                _checkMsg.SetBounds(0, y + Theme.S(6), w, _checkMsg.Height)
+                y = _checkMsg.Bottom
+            End If
+            If _totalCards.Visible Then
+                _totalCards.Location = New Point(0, y + Theme.S(14))
+                y = _totalCards.Bottom
+            End If
+            If _note.Visible Then
+                _note.Location = New Point(0, y + Theme.S(10))
+                y = _note.Bottom
+            End If
+            If _totals.Visible Then
+                _totals.SetBounds(0, y + Theme.S(10), w, _totals.Height)
+                FitSummary()
+                y = _totals.Bottom
+            End If
+            _batchPanel.AutoScrollMinSize = New Size(0, y)
+        Finally
+            _layingBatch = False
+        End Try
     End Sub
 
     Private Sub OnEntryResize(sender As Object, e As EventArgs)
         LayoutEntry()
     End Sub
 
-    ' Puts the entry boxes in rows that fit the width; on a narrow window they wrap to a second row.
+    ''' <summary>
+    ''' Puts the entry boxes in rows that fit the width; on a narrow window they wrap to a second row.
+    ''' While a batch from an order is being checked and no extra item is chosen, only the scan row shows.
+    ''' </summary>
     Private Sub LayoutEntry()
         If _layingOut Then Return
         _layingOut = True
         Try
             Dim w As Integer = _entry.ClientSize.Width
             If w <= 0 Then Return
+            Dim left As Integer = Theme.S(16)
             Dim gap As Integer = Theme.S(14)
             Dim rowH As Integer = Theme.S(78)
-            Dim left As Integer = Theme.S(24)
+
+            ' scan box and Browse, side by side when they fit
+            _scan.Location = New Point(left, Theme.S(8))
+            _scan.Width = Math.Min(Theme.S(430), w - left * 2 - _browse.Width - Theme.S(12))
+            If _scan.Width < Theme.S(220) Then _scan.Width = w - left * 2
+            Dim browseBeside As Boolean = _scan.Right + Theme.S(12) + _browse.Width <= w - left
+            _browse.Location = If(browseBeside, New Point(_scan.Right + Theme.S(12), _scan.Top + Theme.S(22)),
+                                                New Point(left, _scan.Bottom + Theme.S(6)))
+            Dim y As Integer = If(browseBeside, _scan.Bottom, _browse.Bottom) + Theme.S(8)
+
+            Dim compact As Boolean = _isChecking AndAlso _productId = 0
+            For Each c As Control In New Control() {_lblItem, _lblItemSub, _qty, _costMode, _cost, _price, _lblPreview, _btnAdd}
+                c.Visible = Not compact
+            Next
+            If compact Then
+                _packSize.Visible = False
+                _lblLock.Visible = False
+                _linkUnlock.Visible = False
+                Dim hc As Integer = y + Theme.S(4)
+                If _entry.Height <> hc Then _entry.Height = hc
+                Return
+            End If
+            _packSize.Visible = IsPackMode()
+
+            Dim itemH As Integer = Theme.LineHeight(Theme.Body14Semi) + Theme.S(2)
+            Dim subH As Integer = Theme.LineHeight(Theme.Body13) + Theme.S(2)
+            _lblItem.SetBounds(left, y, w - left * 2, itemH)
+            _lblItemSub.SetBounds(left, _lblItem.Bottom, w - left * 2, subH)
+            y = _lblItemSub.Bottom + Theme.S(8)
+
             Dim x As Integer = left
-            Dim y As Integer = Theme.S(148)
             Dim boxes As Control() = {_qty, _costMode, _packSize, _cost, _price}
             For Each b As Control In boxes
                 If Not b.Visible Then Continue For
@@ -473,26 +524,27 @@ Public Class DeliveryForm
                 x = left
                 y += rowH
             End If
-            _btnAdd.Location = New Point(Math.Max(x + Theme.S(160), w - Theme.S(24) - _btnAdd.Width), y + Theme.S(22))
+            _btnAdd.Location = New Point(Math.Max(x + Theme.S(160), w - Theme.S(16) - _btnAdd.Width), y + Theme.S(22))
             _lblPreview.Location = New Point(x, y + Theme.S(12))
             _lblPreview.Width = Math.Max(Theme.S(140), _btnAdd.Left - x - Theme.S(14))
+            _lblPreview.Height = Theme.LineHeight(Theme.Body13) * 2 + Theme.S(4)
 
             ' the lock message wraps to the panel width and the unlock link sits on its own line under it,
             ' so the link can never run off the edge of a narrow window
             Dim lockTop As Integer = y + rowH
-            Dim lockW As Integer = Math.Max(Theme.S(300), w - Theme.S(48))
+            Dim lockW As Integer = Math.Max(Theme.S(300), w - left * 2)
             Dim textH As Integer = 0
             If _lblLock.Visible Then
                 textH = TextRenderer.MeasureText(_lblLock.Text, _lblLock.Font, New Size(lockW, 0), TextFormatFlags.WordBreak).Height + Theme.S(4)
-                _lblLock.SetBounds(Theme.S(24), lockTop, lockW, textH)
+                _lblLock.SetBounds(left, lockTop, lockW, textH)
             End If
             Dim linkH As Integer = 0
             If _linkUnlock.Visible Then
-                _linkUnlock.Location = New Point(Theme.S(24), lockTop + textH + Theme.S(2))
+                _linkUnlock.Location = New Point(left, lockTop + textH + Theme.S(2))
                 linkH = _linkUnlock.Height + Theme.S(4)
             End If
 
-            Dim h As Integer = y + rowH + textH + linkH + Theme.S(34)
+            Dim h As Integer = lockTop + textH + linkH + Theme.S(12)
             If _entry.Height <> h Then _entry.Height = h
         Finally
             _layingOut = False
@@ -571,21 +623,15 @@ Public Class DeliveryForm
         Return Currency.FormatCost(perPiece) & " " & Units.Per(_unit)
     End Function
 
+    ''' <summary>The entry bar is a soft rounded box.</summary>
     Private Sub OnEntryPaint(sender As Object, e As PaintEventArgs)
-        Using p As New Pen(Theme.BorderColor, 1.0F)
-            e.Graphics.DrawLine(p, 0, 0, _entry.Width, 0)
-            e.Graphics.DrawLine(p, 0, _entry.Height - 1, _entry.Width, _entry.Height - 1)
-        End Using
-    End Sub
-
-    Private Sub OnTotalsResize(sender As Object, e As EventArgs)
-        _btnSend.Left = Math.Max(Theme.S(300), _totals.ClientSize.Width - Theme.S(24) - _btnSend.Width)
-        FitSummary()
-    End Sub
-
-    Private Sub OnTotalsPaint(sender As Object, e As PaintEventArgs)
-        Using p As New Pen(Theme.BorderColor, 1.0F)
-            e.Graphics.DrawLine(p, 0, 0, _totals.Width, 0)
+        Dim g As Graphics = e.Graphics
+        g.Clear(Color.White)
+        g.SmoothingMode = SmoothingMode.AntiAlias
+        Using path As GraphicsPath = Theme.RoundedRect(New Rectangle(0, 0, _entry.Width - 1, _entry.Height - 1), Theme.S(Theme.CardRadius))
+            Using b As New SolidBrush(Theme.SoftBack)
+                g.FillPath(b, path)
+            End Using
         End Using
     End Sub
 
@@ -652,6 +698,7 @@ Public Class DeliveryForm
     End Sub
 
     Private Sub OnBatchSelectionChanged(sender As Object, e As EventArgs)
+        _batchGrid.Invalidate()
         If _loading Then Return
         If _batchGrid.SelectedRows.Count = 0 Then Return
         Dim drv As DataRowView = TryCast(_batchGrid.SelectedRows(0).DataBoundItem, DataRowView)
@@ -698,44 +745,64 @@ Public Class DeliveryForm
         End If
 
         _lblBatchNo.Text = hdr("batch_no").ToString()
-        _pillStatus.SetPill(StatusText(status), StatusBack(status), StatusFore(status))
-        _pillStatus.Location = New Point(_lblBatchNo.Right + Theme.S(14), _lblBatchNo.Top + Theme.S(12))
-        _lblSupplier.Text = hdr("company_name").ToString() & "   -   " & hdr("company_address").ToString()
+        _rec.StatusTag.SetTag(StatusText(status), StatusKind(status))
         _company = hdr("company_name").ToString()
+        _deliveryDate = Convert.ToDateTime(hdr("delivery_date")).ToString("MMM d, yyyy", CultureInfo.InvariantCulture)
 
-        Dim meta As String = If(_poNo.Length > 0, "From order " & _poNo & "   |   ", "") &
-                             "Contact: " & hdr("contact").ToString() & "   |   Delivery date: " &
-                             Convert.ToDateTime(hdr("delivery_date")).ToString("MMM d, yyyy")
+        ' From order PO-... Â· supplier Â· address Â· contact Â· Delivered <date> Â· who
+        Dim dot As String = "  " & ChrW(183) & "  "
+        Dim meta As New List(Of String)()
+        If _poNo.Length > 0 Then meta.Add("From order " & _poNo)
+        meta.Add(_company)
+        If hdr("company_address").ToString().Trim().Length > 0 Then meta.Add(hdr("company_address").ToString().Trim())
+        If hdr("contact").ToString().Trim().Length > 0 Then meta.Add("Contact: " & hdr("contact").ToString().Trim())
+        meta.Add("Delivered " & _deliveryDate)
         If _isDraft Then
-            If hdr("created_by_name") IsNot DBNull.Value Then meta &= "   |   Started by " & hdr("created_by_name").ToString()
+            If hdr("created_by_name") IsNot DBNull.Value Then meta.Add("Started by " & hdr("created_by_name").ToString())
         ElseIf hdr("sent_at") IsNot DBNull.Value Then
-            meta &= "   |   Sent to inventory " & Convert.ToDateTime(hdr("sent_at")).ToString("MMM d, yyyy h:mm tt")
-            If hdr("sent_by_name") IsNot DBNull.Value Then meta &= " by " & hdr("sent_by_name").ToString()
+            meta.Add("Sent to inventory " & Convert.ToDateTime(hdr("sent_at")).ToString("MMM d, yyyy h:mm tt", CultureInfo.InvariantCulture) &
+                     If(hdr("sent_by_name") IsNot DBNull.Value, " by " & hdr("sent_by_name").ToString(), ""))
         End If
-        _lblMeta.Text = meta
+        _rec.MetaLabel.Text = String.Join(dot, meta)
 
+        ' which columns show: checking an order / a delivered order batch / an ordinary batch
+        Dim fromOrder As Boolean = (_poNo.Length > 0)
+        Dim show As New HashSet(Of String)()
+        If _isChecking Then
+            show.UnionWith(New String() {"item", "size", "owed", "qty", "over", "damaged", "wrong", "usable", "good", "ordcost", "invoice", "check"})
+        ElseIf fromOrder Then
+            show.UnionWith(New String() {"item", "size", "owed", "qty", "back", "good", "cost", "price", "line"})
+        Else
+            show.UnionWith(New String() {"item", "size", "qty", "cost", "price", "line", "profit"})
+        End If
+        If Not _isDraft Then show.Add("remaining")
         _grid.DataSource = _items
         _grid.ClearSelection()
-        _grid.Columns("remaining").Visible = Not _isDraft
-        ' a batch from a purchase order also shows what was expected, what goes back and what goes into stock
-        Dim fromOrder As Boolean = (_poNo.Length > 0)
-        _grid.Columns("owed").Visible = fromOrder
-        _grid.Columns("owed").HeaderText = If(_isChecking, "EXPECTED", "STILL OWED")
-        _grid.Columns("back").Visible = fromOrder
-        _grid.Columns("good").Visible = fromOrder
-        _grid.Columns("profit").Visible = Not fromOrder
+        For Each c As DataGridViewColumn In _grid.Columns
+            c.Visible = show.Contains(c.Name)
+            c.ReadOnly = Not (_isChecking AndAlso _isDraft AndAlso Array.IndexOf(EditableColumns, c.Name) >= 0)
+        Next
+        _grid.Columns("owed").HeaderText = If(_isChecking, "STILL OWED", "STILL OWED NOW")
         _grid.Columns("qty").HeaderText = If(fromOrder, "ARRIVED", "QUANTITY")
         _btnAdd.Text = If(_isChecking, "Add extra item", "Add to batch")
 
         _entry.Visible = _isDraft
         _btnEditBatch.Visible = _isDraft
         _btnDeleteBatch.Visible = _isDraft
+        _btnDeleteBatch.Text = If(_isChecking, "Delete draft", "Delete batch")
+        RecordHeader.StyleSmall(_btnDeleteBatch)
         _btnSend.Visible = _isDraft
-        _btnRemove.Visible = _isDraft
+        _btnRemove.Visible = _isDraft AndAlso Not _isChecking
+        _addLink.Visible = _isChecking
+        _checkMsg.Visible = False
+        _totalCards.Visible = _isChecking
+        _note.Visible = _isChecking
+        _totals.Visible = Not _isChecking
+        _rec.Relayout()
         UpdateSummary()
-        OnInfoResize(Me, EventArgs.Empty)
-        OnEntryResize(Me, EventArgs.Empty)
-        OnTotalsResize(Me, EventArgs.Empty)
+        UpdateCheckTotals()
+        LayoutEntry()
+        LayoutBatch()
     End Sub
 
     Private Shared Function StatusText(status As String) As String
@@ -749,25 +816,14 @@ Public Class DeliveryForm
         End Select
     End Function
 
-    Private Shared Function StatusBack(status As String) As Color
+    Private Shared Function StatusKind(status As String) As TagKind
         Select Case status
             Case "draft"
-                Return Color.FromArgb(255, 243, 219)
+                Return TagKind.Amber
             Case "checking"
-                Return Color.FromArgb(225, 236, 250)
+                Return TagKind.Blue
             Case Else
-                Return Color.FromArgb(226, 246, 234)
-        End Select
-    End Function
-
-    Private Shared Function StatusFore(status As String) As Color
-        Select Case status
-            Case "draft"
-                Return Color.FromArgb(160, 100, 10)
-            Case "checking"
-                Return Color.FromArgb(30, 80, 160)
-            Case Else
-                Return Color.FromArgb(22, 130, 60)
+                Return TagKind.Green
         End Select
     End Function
 
@@ -782,6 +838,13 @@ Public Class DeliveryForm
             Next
         End If
         If pcs = 0D AndAlso kgs = 0D Then Return ""
+        Dim t As String = If(pcs > 0D, Units.Format(pcs, Units.Piece), "")
+        If kgs > 0D Then t = If(t.Length > 0, t & ", ", "") & Units.Format(kgs, Units.Kilo)
+        Return t
+    End Function
+
+    Private Shared Function PcsKg(pcs As Decimal, kgs As Decimal) As String
+        If pcs = 0D AndAlso kgs = 0D Then Return "Nothing"
         Dim t As String = If(pcs > 0D, Units.Format(pcs, Units.Piece), "")
         If kgs > 0D Then t = If(t.Length > 0, t & ", ", "") & Units.Format(kgs, Units.Kilo)
         Return t
@@ -811,27 +874,72 @@ Public Class DeliveryForm
         Dim back As String = BackText()
         If back.Length > 0 Then _summaryA &= "    |    Back to supplier " & back
         _summaryB = "Expected sales " & Currency.Format(sales) & "    |    Expected profit " & Currency.Format(profit) & "  (" & margin & ")"
+        _lblSummary.Text = _summaryA & "    |    " & _summaryB
         FitSummary()
+    End Sub
+
+    ''' <summary>The four total cards and the note of a batch being checked against its order.</summary>
+    Private Sub UpdateCheckTotals()
+        If Not _isChecking OrElse _items Is Nothing Then Return
+        Dim goodValue As Decimal = 0D, backValue As Decimal = 0D, diffValue As Decimal = 0D
+        Dim goodLines As Integer = 0, backLines As Integer = 0, diffLines As Integer = 0
+        Dim owedPcs As Decimal = 0D, owedKgs As Decimal = 0D
+        For Each r As DataRow In _items.Rows
+            Dim a As Decimal = Convert.ToDecimal(r("qty"))
+            Dim o As Decimal = Convert.ToDecimal(r("qty_over"))
+            Dim d As Decimal = Convert.ToDecimal(r("qty_damaged"))
+            Dim w As Decimal = Convert.ToDecimal(r("qty_wrong"))
+            Dim unitCost As Decimal = Convert.ToDecimal(r("cost_price"))
+            Dim good As Decimal = PurchaseOrderMath.Good(a, o, d, w)
+            If good > 0D Then goodLines += 1
+            goodValue += Math.Round(good * unitCost, 2, MidpointRounding.AwayFromZero)
+            If o + d + w > 0D Then
+                backLines += 1
+                backValue += Math.Round((o + d + w) * unitCost, 2, MidpointRounding.AwayFromZero)
+            End If
+            If Convert.ToInt64(r("on_order")) <> 0 Then
+                Dim owed As Decimal = Math.Max(0D, Convert.ToDecimal(r("owed_before")) - good)
+                If Units.IsKilo(r("unit")) Then owedKgs += owed Else owedPcs += owed
+                Dim diff As Decimal = unitCost - Convert.ToDecimal(r("ordered_cost"))
+                If Math.Abs(diff) >= 0.00005D Then
+                    diffLines += 1
+                    diffValue += Math.Round(diff * a, 2, MidpointRounding.AwayFromZero)
+                End If
+            End If
+        Next
+        Dim owedLeft As Boolean = owedPcs > 0D OrElse owedKgs > 0D
+        _totalCards.SetItems(New TileItem() {
+            New TileItem("Good, into stock", Currency.Format(goodValue), goodLines.ToString() & If(goodLines = 1, " item", " items"), TagKind.Green),
+            New TileItem("Going back to supplier", Currency.Format(backValue),
+                         If(backLines = 0, "Nothing goes back", backLines.ToString() & If(backLines = 1, " draft", " drafts") & " in Supplier Returns"),
+                         If(backLines = 0, TagKind.Grey, TagKind.Red)),
+            New TileItem("Still owed after this", PcsKg(owedPcs, owedKgs),
+                         If(owedLeft, "Order stays Partly received", "Order will be Received"), If(owedLeft, TagKind.Blue, TagKind.Green)),
+            New TileItem("Cost differences", If(diffLines = 0, "None", If(diffValue >= 0D, "+", "-") & Currency.Format(Math.Abs(diffValue))),
+                         If(diffLines = 0, "Matches the order", diffLines.ToString() & If(diffLines = 1, " item", " items") & ", asks you to confirm"),
+                         If(diffLines = 0, TagKind.Green, TagKind.Amber))})
+        _note.Text = "Type straight into the boxes: **Arrived**, **Over**, **Damaged**, **Wrong item** and the **Invoice cost**. " &
+                     "Each change is saved when you leave the box. Double-click an item to change its selling price, or if nothing of it arrived." & vbLf &
+                     "**Send to inventory** adds the good items to stock and updates the prices. Over, damaged and wrong items go to " &
+                     "**Supplier Returns** as drafts, to send back to " & _company & ". What is still owed stays on order " & _poNo & "."
     End Sub
 
     Private _summaryA As String = ""
     Private _summaryB As String = ""
 
-    ''' <summary>One line when it fits; otherwise two lines (Large text or a small window), with the buttons moved down.</summary>
+    ''' <summary>One line when it fits; otherwise two lines (Large text or a small window), with the Remove button under it.</summary>
     Private Sub FitSummary()
+        If _summaryA.Length = 0 AndAlso _summaryB.Length = 0 Then Return
         Dim oneLine As String = _summaryA & "    |    " & _summaryB
-        Dim room As Integer = _totals.ClientSize.Width - _lblSummary.Left - Theme.S(16)
+        Dim room As Integer = _totals.ClientSize.Width
         Dim fits As Boolean = room <= 0 OrElse TextRenderer.MeasureText(oneLine, _lblSummary.Font).Width <= room
-        Dim lineH As Integer = _lblSummary.Font.Height + Theme.S(4)
         _lblSummary.Text = If(fits, oneLine, _summaryA & Environment.NewLine & _summaryB)
         Dim w As Integer = Math.Max(Theme.S(200), room)
         Dim need As Integer = TextRenderer.MeasureText(_lblSummary.Text, _lblSummary.Font, New Size(w, Integer.MaxValue),
                                                        TextFormatFlags.WordBreak Or TextFormatFlags.NoPrefix).Height + Theme.S(4)
-        _lblSummary.Size = New Size(w, Math.Max(lineH, need))
-        Dim top As Integer = _lblSummary.Bottom + Theme.S(10)
-        _btnRemove.Top = top + (_btnSend.Height - _btnRemove.Height) \ 2
-        _btnSend.Top = top
-        Dim h As Integer = top + _btnSend.Height + Theme.S(12)
+        _lblSummary.Size = New Size(w, need)
+        _btnRemove.Location = New Point(0, _lblSummary.Bottom + Theme.S(8))
+        Dim h As Integer = If(_btnRemove.Visible, _btnRemove.Bottom, _lblSummary.Bottom) + Theme.S(4)
         If _totals.Height <> h Then _totals.Height = h
     End Sub
 
@@ -840,78 +948,139 @@ Public Class DeliveryForm
         If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
         Dim row As DataRowView = TryCast(_batchGrid.Rows(e.RowIndex).DataBoundItem, DataRowView)
         If row Is Nothing Then Return
-
-        e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground)
-        Using pen As New Pen(Color.FromArgb(238, 232, 232))
-            e.Graphics.DrawLine(pen, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1)
-        End Using
-        e.Graphics.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
-
-        Dim c As Rectangle = e.CellBounds
-        Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
         Dim status As String = row("status").ToString()
-
-        Dim pillText As String = StatusText(status)
-        Dim pillW As Integer = Pills.Measure(pillText)
-        Pills.PaintPill(e.Graphics, New Rectangle(c.Right - pillW - Theme.S(14), c.Y + Theme.S(10), pillW, Theme.S(24)), pillText,
-                        StatusBack(status), StatusFore(status))
-
-        ' three lines stacked by their font heights, so they never overlap whatever the text size
-        Dim x As Integer = c.X + Theme.S(14)
-        Dim w As Integer = c.Width - Theme.S(28)
-        Dim y As Integer = c.Y + Theme.S(10)
-        Dim h1 As Integer = NameFont.Height
-        TextRenderer.DrawText(e.Graphics, row("batch_no").ToString(), NameFont, New Rectangle(x, y, w - pillW - Theme.S(12), h1), Theme.TextDark, flags)
-        y += h1
-        Dim h2 As Integer = Theme.FontBase.Height
-        TextRenderer.DrawText(e.Graphics, row("company_name").ToString(), Theme.FontBase, New Rectangle(x, y, w, h2), Theme.TextDark, flags)
-        y += h2
-        Dim line3 As String = Convert.ToDateTime(row("delivery_date")).ToString("MMM d, yyyy") & "  |  " &
-                              row("item_count").ToString() & " items  |  " & Currency.Format(row("total_cost"))
-        If row("po_no").ToString().Length > 0 Then line3 = row("po_no").ToString() & "  |  " & line3
-        TextRenderer.DrawText(e.Graphics, line3, Theme.FontSmall, New Rectangle(x, y, w, Theme.FontSmall.Height), Theme.TextMuted, flags)
-        e.Handled = True
+        Dim n As Integer = Convert.ToInt32(row("item_count"))
+        Dim line3 As String = Convert.ToDateTime(row("delivery_date")).ToString("MMM d, yyyy", CultureInfo.InvariantCulture)
+        If row("po_no").ToString().Length > 0 Then line3 = row("po_no").ToString() & "  " & ChrW(183) & "  " & line3
+        ListCards.Paint(e, _batchGrid.Rows(e.RowIndex).Selected,
+                        row("batch_no").ToString(), Currency.Format(row("total_cost")),
+                        row("company_name").ToString(), StatusText(status), StatusKind(status),
+                        line3, n.ToString() & If(n = 1, " item", " items"))
     End Sub
+
+    ''' <summary>The check result of a line: text and tag colour.</summary>
+    Private Function CheckTag(row As DataRowView, ByRef kind As TagKind) As String
+        Dim unit As Object = row("unit")
+        If Convert.ToInt64(row("on_order")) = 0 Then
+            kind = TagKind.Maroon
+            Return "Not on the order"
+        End If
+        Dim a As Decimal = Convert.ToDecimal(row("qty"))
+        Dim o As Decimal = Convert.ToDecimal(row("qty_over"))
+        Dim d As Decimal = Convert.ToDecimal(row("qty_damaged"))
+        Dim w As Decimal = Convert.ToDecimal(row("qty_wrong"))
+        Dim owed As Decimal = Convert.ToDecimal(row("owed_before"))
+        Dim note As String = PurchaseOrderMath.CheckNote(owed, a, o, d, w, Convert.ToDecimal(row("ordered_cost")), Convert.ToDecimal(row("cost_price")), unit)
+        If note = "Matches the order" Then
+            kind = TagKind.Green
+            Return "Matches"
+        End If
+        Dim good As Decimal = PurchaseOrderMath.Good(a, o, d, w)
+        If d > 0D OrElse w > 0D Then
+            kind = TagKind.Red
+        ElseIf o > 0D OrElse Math.Abs(Convert.ToDecimal(row("cost_price")) - Convert.ToDecimal(row("ordered_cost"))) >= 0.00005D OrElse good > owed Then
+            kind = TagKind.Amber
+        Else
+            kind = TagKind.Blue
+        End If
+        Return note.Substring(0, 1).ToUpperInvariant() & note.Substring(1)
+    End Function
+
+    Private Function IsEditable(col As Integer) As Boolean
+        Return col >= 0 AndAlso Not _grid.Columns(col).ReadOnly AndAlso Array.IndexOf(EditableColumns, _grid.Columns(col).Name) >= 0
+    End Function
 
     Private Sub OnItemCellPainting(sender As Object, e As DataGridViewCellPaintingEventArgs)
         If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
-        If _grid.Columns(e.ColumnIndex).Name <> "item" Then Return
+        Dim name As String = _grid.Columns(e.ColumnIndex).Name
         Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
         If row Is Nothing Then Return
 
-        e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground)
-        Using pen As New Pen(Color.FromArgb(238, 238, 238))
-            e.Graphics.DrawLine(pen, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1)
-        End Using
+        If name = "item" Then
+            PaintItemCell(e, row)
+        ElseIf name = "check" Then
+            e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground Or DataGridViewPaintParts.Border)
+            Dim kind As TagKind
+            Dim text As String = CheckTag(row, kind)
+            Dim c As Rectangle = e.CellBounds
+            Dim tw As Integer = Math.Min(c.Width - Theme.S(16), Tags.Width(text))
+            Tags.Paint(e.Graphics, New Rectangle(c.X + Theme.S(8), c.Y + (c.Height - Tags.Height()) \ 2, tw, Tags.Height()), text, kind)
+            e.Handled = True
+        ElseIf IsEditable(e.ColumnIndex) Then
+            PaintBox(e, row, name)
+        End If
+    End Sub
 
+    ''' <summary>
+    ''' A box to type into: amber when it differs from the order, red for damaged or wrong items, a zero in light grey.
+    ''' </summary>
+    Private Sub PaintBox(e As DataGridViewCellPaintingEventArgs, row As DataRowView, name As String)
+        e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground Or DataGridViewPaintParts.Border)
+        Dim g As Graphics = e.Graphics
+        g.SmoothingMode = SmoothingMode.AntiAlias
         Dim c As Rectangle = e.CellBounds
-        Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
-        TextRenderer.DrawText(e.Graphics, row("name").ToString(), NameFont, New Rectangle(c.X + Theme.S(10), c.Y + Theme.S(10), c.Width - Theme.S(14), Theme.S(20)), Theme.TextDark, flags)
-        Dim sub2 As String = row("category").ToString() & "   |   " & row("barcode").ToString()
+        Dim boxH As Integer = Math.Min(c.Height - Theme.S(10), Theme.LineHeight(Theme.Body14) + Theme.S(12))
+        Dim r As New Rectangle(c.X + Theme.S(6), c.Y + (c.Height - boxH) \ 2, c.Width - Theme.S(12), boxH)
+        Dim v As Decimal = If(e.Value Is Nothing OrElse e.Value Is DBNull.Value, 0D, Convert.ToDecimal(e.Value))
+        Dim onOrder As Boolean = Convert.ToInt64(row("on_order")) <> 0
+        Dim line As Color = Theme.InputLine, fill As Color = Color.White
+        Select Case name
+            Case "qty"
+                If onOrder AndAlso v <> Convert.ToDecimal(row("owed_before")) Then line = Theme.AmberLine : fill = Theme.AmberFill
+            Case "over"
+                If v > 0D Then line = Theme.AmberLine : fill = Theme.AmberFill
+            Case "damaged", "wrong"
+                If v > 0D Then line = Theme.RedLine : fill = Theme.RedFill
+            Case "invoice"
+                If onOrder AndAlso Math.Abs(Convert.ToDecimal(row("cost_price")) - Convert.ToDecimal(row("ordered_cost"))) >= 0.00005D Then line = Theme.AmberLine : fill = Theme.AmberFill
+        End Select
+        Using path As GraphicsPath = Theme.RoundedRect(r, Theme.S(5))
+            Using b As New SolidBrush(fill)
+                g.FillPath(b, path)
+            End Using
+            Using p As New Pen(line, 1.0F)
+                g.DrawPath(p, path)
+            End Using
+        End Using
+        Dim text As String = If(name = "invoice", v.ToString("0.00", CultureInfo.InvariantCulture), Units.Number(v))
+        Dim fore As Color = If(v = 0D, Color.FromArgb(185, 185, 185), Theme.TextDark)
+        TextRenderer.DrawText(g, text, Theme.Body14, New Rectangle(r.X + Theme.S(6), r.Y, r.Width - Theme.S(12), r.Height), fore,
+                              TextFormatFlags.Right Or TextFormatFlags.VerticalCenter Or TextFormatFlags.SingleLine Or TextFormatFlags.NoPadding)
+        e.Handled = True
+    End Sub
+
+    Private Sub PaintItemCell(e As DataGridViewCellPaintingEventArgs, row As DataRowView)
+        e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground Or DataGridViewPaintParts.Border)
+        Dim c As Rectangle = e.CellBounds
+        Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine
+        Dim h1 As Integer = Theme.LineHeight(NameFont)
+        Dim h2 As Integer = Theme.LineHeight(Theme.Small12)
+        Dim top As Integer = c.Y + Math.Max(Theme.S(4), (c.Height - h1 - h2) \ 2)
+        TextRenderer.DrawText(e.Graphics, row("name").ToString(), NameFont, New Rectangle(c.X + Theme.S(10), top, c.Width - Theme.S(14), h1), Theme.TextDark, flags)
+        Dim sub2 As String = row("category").ToString() & "  " & ChrW(183) & "  " & row("barcode").ToString()
         Dim subColor As Color = Theme.TextMuted
         If row("cost_mode").ToString() = "pack" Then
             Dim pk As Decimal = Math.Max(0.001D, Convert.ToDecimal(row("pack_size")))
             Dim packs As Decimal = Math.Round(Convert.ToDecimal(row("qty")) / pk, 0)
             sub2 = Units.Number(packs) & " pack(s) x " & Units.Format(pk, row("unit")) & " @ " & Currency.Format(row("entered_cost")) & " per pack"
         End If
-        If _poNo.Length > 0 Then
-            ' what the check found, against the order
+        If _poNo.Length > 0 AndAlso Not _isChecking Then
+            ' a delivered order batch: what the check found, against the order
             If Convert.ToInt64(row("on_order")) <> 0 Then
                 Dim note As String = PurchaseOrderMath.CheckNote(
-                    If(_isChecking, Convert.ToDecimal(row("owed_before")), Convert.ToDecimal(row("qty"))),
+                    Convert.ToDecimal(row("qty")),
                     Convert.ToDecimal(row("qty")), Convert.ToDecimal(row("qty_over")), Convert.ToDecimal(row("qty_damaged")),
                     Convert.ToDecimal(row("qty_wrong")), Convert.ToDecimal(row("ordered_cost")), Convert.ToDecimal(row("cost_price")), row("unit"))
-                If _isChecking OrElse note <> "Matches the order" Then
+                If note <> "Matches the order" Then
                     sub2 = note
-                    If note <> "Matches the order" Then subColor = Color.FromArgb(176, 96, 0)
+                    subColor = Theme.WaitAmber
                 End If
             Else
-                sub2 = "Not on the order   |   " & sub2
-                subColor = Color.FromArgb(176, 96, 0)
+                sub2 = "Not on the order  " & ChrW(183) & "  " & sub2
+                subColor = Theme.WaitAmber
             End If
         End If
-        TextRenderer.DrawText(e.Graphics, sub2, Theme.FontSmall,
-                              New Rectangle(c.X + Theme.S(10), c.Y + Theme.S(31), c.Width - Theme.S(14), Theme.S(18)), subColor, flags)
+        TextRenderer.DrawText(e.Graphics, sub2, Theme.Small12, New Rectangle(c.X + Theme.S(10), top + h1, c.Width - Theme.S(14), h2), subColor, flags)
         e.Handled = True
     End Sub
 
@@ -919,15 +1088,35 @@ Public Class DeliveryForm
         If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
         Dim item As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
         Dim unit As Object = If(item Is Nothing, Nothing, item("unit"))
-        Select Case _grid.Columns(e.ColumnIndex).Name
-            Case "qty", "remaining", "good"
+        Dim name As String = _grid.Columns(e.ColumnIndex).Name
+        ' a box being typed into shows the plain number
+        If IsEditable(e.ColumnIndex) AndAlso e.Value IsNot Nothing AndAlso e.Value IsNot DBNull.Value Then
+            Dim v As Decimal = Convert.ToDecimal(e.Value)
+            e.Value = If(name = "invoice", v.ToString("0.00", CultureInfo.InvariantCulture), v.ToString("0.###", CultureInfo.InvariantCulture))
+            e.FormattingApplied = True
+            Return
+        End If
+        Select Case name
+            Case "qty", "remaining", "good", "over", "damaged", "wrong"
                 e.Value = Units.Format(e.Value, unit)
                 e.FormattingApplied = True
+            Case "usable"
+                If item IsNot Nothing Then
+                    e.Value = Units.Format(Convert.ToDecimal(item("qty")) - Convert.ToDecimal(item("qty_damaged")) - Convert.ToDecimal(item("qty_wrong")), unit)
+                    e.FormattingApplied = True
+                End If
             Case "owed"
                 If item IsNot Nothing AndAlso Convert.ToInt64(item("on_order")) = 0 Then
                     e.Value = "-"
                 Else
                     e.Value = Units.Format(e.Value, unit)
+                End If
+                e.FormattingApplied = True
+            Case "ordcost"
+                If item IsNot Nothing AndAlso Convert.ToInt64(item("on_order")) = 0 Then
+                    e.Value = "-"
+                Else
+                    e.Value = Currency.Format(e.Value) & If(item IsNot Nothing AndAlso item("cost_mode").ToString() = "pack", " / pack", If(Units.IsKilo(unit), " / kg", " / pc"))
                 End If
                 e.FormattingApplied = True
             Case "back"
@@ -936,18 +1125,222 @@ Public Class DeliveryForm
             Case "cost"
                 e.Value = Currency.FormatCost(e.Value) & If(Units.IsKilo(unit), " /kg", "")
                 e.FormattingApplied = True
+            Case "invoice"
+                e.Value = Currency.Format(e.Value)
+                e.FormattingApplied = True
             Case "price"
                 e.Value = Currency.Format(e.Value) & If(Units.IsKilo(unit), " /kg", "")
                 e.FormattingApplied = True
             Case "line", "profit"
                 e.Value = Currency.Format(e.Value)
                 e.FormattingApplied = True
+            Case "check"
+                If item IsNot Nothing Then
+                    Dim kind As TagKind
+                    e.Value = CheckTag(item, kind)
+                    e.FormattingApplied = True
+                End If
             Case "size"
                 If e.Value Is Nothing OrElse e.Value.ToString().Length = 0 Then
                     e.Value = "-"
                     e.FormattingApplied = True
                 End If
         End Select
+    End Sub
+
+    ' ------------------------------------------------------------------ checking in the table
+    Private _editBefore As Decimal
+    Private _saving As Boolean
+
+    ''' <summary>One click on a box starts typing in it.</summary>
+    Private Sub OnItemCellClick(sender As Object, e As DataGridViewCellEventArgs)
+        If e.RowIndex < 0 OrElse Not IsEditable(e.ColumnIndex) OrElse _saving Then Return
+        _grid.CurrentCell = _grid.Rows(e.RowIndex).Cells(e.ColumnIndex)
+        _grid.BeginEdit(True)
+    End Sub
+
+    Private Sub OnItemBeginEdit(sender As Object, e As DataGridViewCellCancelEventArgs)
+        If Not IsEditable(e.ColumnIndex) OrElse _saving Then
+            e.Cancel = True
+            Return
+        End If
+        Dim v As Object = _grid.Rows(e.RowIndex).Cells(e.ColumnIndex).Value
+        _editBefore = If(v Is Nothing OrElse v Is DBNull.Value, 0D, Convert.ToDecimal(v))
+    End Sub
+
+    Private Sub OnItemEditingControl(sender As Object, e As DataGridViewEditingControlShowingEventArgs)
+        Dim tb As TextBox = TryCast(e.Control, TextBox)
+        If tb Is Nothing Then Return
+        tb.TextAlign = HorizontalAlignment.Right
+        tb.Font = Theme.Body14
+        tb.BackColor = Color.White
+    End Sub
+
+    ''' <summary>The typed text as a number: empty is 0. False when it is not a number.</summary>
+    Private Shared Function ParseBox(text As String, ByRef v As Decimal) As Boolean
+        Dim t As String = If(text, "").Trim().Replace(",", "").Replace(ChrW(&H20B1), "")
+        If t.Length = 0 Then
+            v = 0D
+            Return True
+        End If
+        Return Decimal.TryParse(t, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, v) AndAlso v >= 0D
+    End Function
+
+    Private Sub OnItemValidating(sender As Object, e As DataGridViewCellValidatingEventArgs)
+        If Not IsEditable(e.ColumnIndex) OrElse Not _grid.IsCurrentCellInEditMode Then Return
+        Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
+        If row Is Nothing Then Return
+        Dim v As Decimal
+        Dim problem As String = ""
+        If Not ParseBox(Convert.ToString(e.FormattedValue), v) Then
+            problem = "Use numbers only."
+        ElseIf _grid.Columns(e.ColumnIndex).Name = "invoice" Then
+            If v <= 0D Then
+                problem = "The invoice cost must be more than zero."
+            ElseIf v <> Math.Round(v, 2) OrElse v > 9999999.99D Then
+                problem = "The invoice cost has at most 2 decimals."
+            End If
+        ElseIf v > 0D Then
+            problem = Units.Problem(v, row("unit"))
+        End If
+        If problem.Length > 0 Then
+            ShowCheckMessage(problem & "  Press Esc to undo.")
+            e.Cancel = True
+        Else
+            ShowCheckMessage("")
+        End If
+    End Sub
+
+    Private Sub OnItemParsing(sender As Object, e As DataGridViewCellParsingEventArgs)
+        If Not IsEditable(e.ColumnIndex) Then Return
+        Dim v As Decimal
+        If ParseBox(Convert.ToString(e.Value), v) Then
+            e.Value = v
+            e.ParsingApplied = True
+        End If
+    End Sub
+
+    Private Sub OnItemEndEdit(sender As Object, e As DataGridViewCellEventArgs)
+        If Not IsEditable(e.ColumnIndex) OrElse _saving Then Return
+        Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
+        If row Is Nothing Then Return
+        Dim v As Object = _grid.Rows(e.RowIndex).Cells(e.ColumnIndex).Value
+        Dim now As Decimal = If(v Is Nothing OrElse v Is DBNull.Value, 0D, Convert.ToDecimal(v))
+        If now = _editBefore Then Return
+        Dim itemId As Integer = Convert.ToInt32(row("id"))
+        ' save once the table has finished moving to the next box
+        BeginInvoke(New Action(Sub() SaveCheckedLine(itemId)))
+    End Sub
+
+    Private Sub ShowCheckMessage(text As String)
+        _checkMsg.Text = text
+        Dim show As Boolean = text.Length > 0
+        If show Then _checkMsg.Height = Theme.LineHeight(_checkMsg.Font) + Theme.S(4)
+        If _checkMsg.Visible <> show Then
+            _checkMsg.Visible = show
+            LayoutBatch()
+        End If
+    End Sub
+
+    ''' <summary>
+    ''' Saves one line typed in the table, with the same checks and questions as the Check item window:
+    ''' nothing arrived (take the line off), quantity rules, selling price not above cost, a cost different
+    ''' from the order (asks, and the change goes into the audit trail).
+    ''' </summary>
+    Private Sub SaveCheckedLine(itemId As Integer)
+        If _saving OrElse _items Is Nothing OrElse Not _isChecking Then Return
+        _saving = True
+        Dim keep As Point = _grid.CurrentCellAddress
+        Try
+            If _grid.IsCurrentCellInEditMode Then _grid.EndEdit()
+            Dim r As DataRow = Nothing
+            For Each dr As DataRow In _items.Rows
+                If dr.RowState <> DataRowState.Deleted AndAlso Convert.ToInt32(dr("id")) = itemId Then r = dr
+            Next
+            If r Is Nothing Then Return
+            Dim unit As String = Units.Normalize(r("unit"))
+            Dim size As String = r("measurement").ToString()
+            Dim name As String = r("name").ToString() & If(size.Length > 0, " " & size, "")
+            Dim onOrder As Boolean = Convert.ToInt64(r("on_order")) <> 0
+            Dim byPack As Boolean = r("cost_mode").ToString() = "pack"
+            Dim pack As Decimal = Math.Max(0.001D, Convert.ToDecimal(r("pack_size")))
+            Dim refCost As Decimal = If(onOrder, Convert.ToDecimal(r("ordered_cost")), -1D)
+            Dim a As Decimal = Convert.ToDecimal(r("qty"))
+            Dim o As Decimal = Convert.ToDecimal(r("qty_over"))
+            Dim d As Decimal = Convert.ToDecimal(r("qty_damaged"))
+            Dim w As Decimal = Convert.ToDecimal(r("qty_wrong"))
+            Dim c As Decimal = Convert.ToDecimal(r("entered_cost"))
+            Dim p As Decimal = Convert.ToDecimal(r("selling_price"))
+            Dim no As String = _lblBatchNo.Text
+
+            ' nothing arrived: the line comes off the delivery (and stays owed on the order)
+            If a <= 0D Then
+                If Confirm(Me, "Check item", "Nothing of " & name & " arrived? The line is taken off this delivery" &
+                           If(onOrder, " and stays owed on the order.", "."), MessageBoxIcon.Question) Then
+                    If DeliveryRepository.RemoveItem(_batchId, itemId) = BatchResult.Ok Then
+                        AuditLog.Write("EDIT", "Delivery", "Nothing arrived: " & name & " (batch " & no & ")")
+                    Else
+                        Notify(Me, "Delivery", "This batch was already sent to inventory.", MessageBoxIcon.Information)
+                    End If
+                End If
+                Return
+            End If
+            Dim problem As String = PurchaseOrderMath.CheckProblem(a, o, d, w, unit)
+            If problem.Length > 0 Then
+                Notify(Me, "Check item", problem & Environment.NewLine & "The line was not changed.", MessageBoxIcon.Warning)
+                Return
+            End If
+            If p <= 0D Then
+                Notify(Me, "Check item", name & " has no selling price yet. Double-click it to type the selling price.", MessageBoxIcon.Information)
+                Return
+            End If
+            Dim unitCost As Decimal = PurchaseOrderMath.UnitCost(byPack, c, pack)
+            If p <= unitCost Then
+                If Not Confirm(Me, "Check item", "The selling price (" & Currency.Format(p) & ") is not higher than the cost (" & Currency.FormatCost(unitCost) & " " &
+                               Units.Per(unit) & "). Save anyway?", MessageBoxIcon.Warning) Then Return
+            End If
+
+            Dim costChange As String = ""
+            Dim result As BatchResult = DeliveryRepository.CheckLine(_batchId, itemId, a, o, d, w, c, p, False)
+            If result = BatchResult.PriceLocked Then
+                Dim was As String = If(onOrder, "The order says " & Currency.FormatCost(refCost) & " " & Units.Per(unit),
+                                       _company & " charged a different price last time")
+                If Not Confirm(Me, "Check item", was & ", the invoice says " & Currency.FormatCost(unitCost) & " " & Units.Per(unit) & "." &
+                               Environment.NewLine & "Use the invoice cost? The change is recorded in the audit trail with your name.", MessageBoxIcon.Warning) Then Return
+                result = DeliveryRepository.CheckLine(_batchId, itemId, a, o, d, w, c, p, True)
+                If result = BatchResult.Ok Then
+                    costChange = "Invoice cost for " & name & " from " & _company & ": " & Currency.FormatCost(unitCost) & " " & Units.Per(unit) &
+                                 If(onOrder, " (ordered at " & Currency.FormatCost(refCost) & ")", "")
+                End If
+            End If
+            Select Case result
+                Case BatchResult.Ok
+                    Dim summary As String = name & ": arrived " & Units.Format(a, unit) &
+                                            If(o > 0D, ", over " & Units.Format(o, unit), "") &
+                                            If(d > 0D, ", damaged " & Units.Format(d, unit), "") &
+                                            If(w > 0D, ", wrong item " & Units.Format(w, unit), "")
+                    AuditLog.Write("EDIT", "Delivery", "Checked " & summary & " (batch " & no & ")")
+                    If costChange.Length > 0 Then AuditLog.Write("PRICE_CHANGE", "Delivery", costChange & " (batch " & no & ")")
+                Case BatchResult.NotDraft
+                    Notify(Me, "Delivery", "This batch was already sent to inventory.", MessageBoxIcon.Information)
+                Case BatchResult.NotFound
+                    Notify(Me, "Delivery", "This line no longer exists. The latest is shown now.", MessageBoxIcon.Information)
+                Case BatchResult.Invalid
+                    Notify(Me, "Check item", "Check the numbers: more than zero, whole pieces, prices with at most 2 decimals.", MessageBoxIcon.Warning)
+                Case Else
+                    Notify(Me, "Check item", "Could not save. Try again.", MessageBoxIcon.Warning)
+            End Select
+        Catch ex As Exception
+            Notify(Me, "Check item", "Could not save: " & ex.Message, MessageBoxIcon.Error)
+        Finally
+            _saving = False
+            ' show what is saved now (a refused change goes back to the saved numbers), and stay on the same box
+            ShowBatch()
+            LoadBatches()
+            If keep.Y >= 0 AndAlso keep.Y < _grid.Rows.Count AndAlso keep.X >= 0 AndAlso keep.X < _grid.Columns.Count AndAlso _grid.Columns(keep.X).Visible Then
+                _grid.CurrentCell = _grid.Rows(keep.Y).Cells(keep.X)
+            End If
+        End Try
     End Sub
 
     ' ------------------------------------------------------------------ batches: new / edit / delete
@@ -1015,7 +1408,7 @@ Public Class DeliveryForm
                 ClearEntry()
                 LoadBatches()
                 Notify(Me, "Delivery", "The ordered items are in the batch with the quantities still owed." & Environment.NewLine &
-                       "Double-click a line (or scan its barcode) when what arrived is different: less, over, damaged, the wrong item, or another cost.",
+                       "Type straight into the table when what arrived is different: less, over, damaged, the wrong item, or another cost.",
                        MessageBoxIcon.Information)
             Case BatchResult.AlreadyChecking
                 Notify(Me, "Delivery", "A delivery from this order is already being checked: " & busy & "." & Environment.NewLine &

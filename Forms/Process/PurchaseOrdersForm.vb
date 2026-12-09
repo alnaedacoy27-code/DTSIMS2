@@ -11,42 +11,37 @@ Imports System.Windows.Forms
 ''' Transactions > Purchase Orders. Make an order for a supplier, add the items, then print, text or email it
 ''' (that locks it as sent). Its items are received in Delivery Management by picking the order number; this screen
 ''' shows what arrived and what is still owed on each line.
+''' Layout (the system's design): page header, the list of orders as cards on the left, the open order in a card on
+''' the right with its steps, figures, items and a short note. Everything grows with Settings > Text Size.
 ''' </summary>
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class PurchaseOrdersForm
     Inherits Form
     Implements ILiveForm
 
-    Private Shared ReadOnly LeftWidth As Integer = Theme.S(360)
-    Private Shared ReadOnly NameFont As Font = Theme.MakeFont("Segoe UI Semibold", 10.0F)
-    Private Shared ReadOnly BigFont As Font = Theme.MakeFont("Segoe UI Semibold", 18.0F)
-    Private Shared ReadOnly MidFont As Font = Theme.MakeFont("Segoe UI Semibold", 12.0F)
+    Private Shared ReadOnly LeftWidth As Integer = Theme.S(400)
 
-    Private ReadOnly _header As New Panel()
-    Private ReadOnly _title As New Label()
-    Private ReadOnly _subtitle As New Label()
+    Private ReadOnly _header As New PageHeader("Purchase Orders", "What we ordered from each supplier, and what has arrived so far")
     Private ReadOnly _newOrder As New MaroonButton()
 
     Private ReadOnly _body As New Panel()
-    Private ReadOnly _left As New Panel()
-    Private ReadOnly _leftTop As New Panel()
-    Private ReadOnly _filter As New ComboBox()
+    Private ReadOnly _left As New CardPanel()
+    Private ReadOnly _gap As New Panel()
+    Private ReadOnly _filter As New ChipBar()
+    Private ReadOnly _filterGap As New Panel()
     Private ReadOnly _list As New DataGridView()
     Private ReadOnly _listEmpty As New Label()
 
-    Private ReadOnly _main As New Panel()
+    Private ReadOnly _main As New CardPanel()
     Private ReadOnly _placeholder As New Label()
     Private ReadOnly _orderPanel As New Panel()
-    Private ReadOnly _info As New Panel()
-    Private ReadOnly _lblNo As New Label()
-    Private ReadOnly _pill As New PillLabel()
-    Private ReadOnly _lblSupplier As New Label()
-    Private ReadOnly _lblMeta As New Label()
-    Private ReadOnly _actions As New FlowLayoutPanel()
+    Private ReadOnly _rec As New RecordHeader()
+    Private ReadOnly _lblNo As Label = _rec.NumberLabel
+    Private ReadOnly _steps As New StepsLine()
+    Private ReadOnly _tiles As New TileRow(False)
     Private ReadOnly _grid As New DataGridView()
-    Private ReadOnly _bottom As New Panel()
     Private ReadOnly _lblSummary As New Label()
-    Private ReadOnly _bottomButtons As New FlowLayoutPanel()
+    Private ReadOnly _note As New NoteStrip()
 
     Private ReadOnly _btnAddItem As New MaroonButton()
     Private ReadOnly _btnRemoveItem As New MaroonButton()
@@ -67,12 +62,13 @@ Public Class PurchaseOrdersForm
     Private _state As String = ""
 
     Private Shared ReadOnly FilterKeys As String() = {"open", "draft", "sent", "partial", "received", "closed", "cancelled", "all"}
-    Private Shared ReadOnly FilterNames As String() = {"Open orders", "Drafts", "Sent", "Partly received", "Received", "Closed", "Cancelled", "All orders"}
+    Private Shared ReadOnly FilterNames As String() = {"Open", "Draft", "Sent", "Partly received", "Received", "Closed", "Cancelled", "All"}
+    Private Shared ReadOnly StepNames As String() = {"Draft", "Sent", "Partly received", "Received"}
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
-        BackColor = Color.White
+        BackColor = Theme.PageBack
         Font = Theme.FontBase
 
         BuildHeader()
@@ -80,18 +76,25 @@ Public Class PurchaseOrdersForm
         BuildOrderPanel()
 
         _main.Dock = DockStyle.Fill
-        _main.BackColor = Color.White
         _placeholder.Dock = DockStyle.Fill
         _placeholder.TextAlign = ContentAlignment.MiddleCenter
         _placeholder.Font = Theme.FontHeading
         _placeholder.ForeColor = Theme.TextMuted
+        _placeholder.BackColor = Color.White
         _placeholder.Text = "Select an order on the left, or make a new one."
         _orderPanel.Dock = DockStyle.Fill
         _main.Controls.Add(_orderPanel)
         _main.Controls.Add(_placeholder)
 
+        _gap.Dock = DockStyle.Left
+        _gap.Width = Theme.S(8) - Theme.S(3)
+        _gap.BackColor = Theme.PageBack
+
         _body.Dock = DockStyle.Fill
+        _body.BackColor = Theme.PageBack
+        _body.Padding = New Padding(Theme.S(38), 0, Theme.S(24), Theme.S(18))
         _body.Controls.Add(_main)
+        _body.Controls.Add(_gap)
         _body.Controls.Add(_left)
         Controls.Add(_body)
         Controls.Add(_header)
@@ -107,81 +110,30 @@ Public Class PurchaseOrdersForm
         LoadOrders()
     End Sub
 
-    ' ------------------------------------------------------------------ colours of a state
-    Public Shared Sub StateColors(state As String, ByRef back As Color, ByRef fore As Color)
-        Select Case state
-            Case PurchaseOrderMath.Sent
-                back = Color.FromArgb(233, 240, 251) : fore = Color.FromArgb(36, 89, 168)
-            Case PurchaseOrderMath.PartReceived
-                back = Color.FromArgb(253, 243, 226) : fore = Color.FromArgb(160, 100, 10)
-            Case PurchaseOrderMath.Received
-                back = Color.FromArgb(232, 245, 236) : fore = Color.FromArgb(22, 130, 60)
-            Case PurchaseOrderMath.Cancelled
-                back = Color.FromArgb(253, 234, 234) : fore = Color.FromArgb(200, 30, 30)
-            Case Else
-                back = Color.FromArgb(241, 241, 242) : fore = Color.FromArgb(88, 96, 106)
-        End Select
-    End Sub
-
     ' ------------------------------------------------------------------ building
     Private Sub BuildHeader()
-        _header.Dock = DockStyle.Top
-        _header.Height = Theme.S(80)
-        _header.BackColor = Color.White
-        _title.AutoSize = True
-        _title.Font = Theme.FontTitle
-        _title.ForeColor = Theme.Maroon
-        _title.Text = "Purchase Orders"
-        _title.Location = New Point(Theme.S(32), Theme.S(10))
-        _subtitle.AutoSize = True
-        _subtitle.Font = Theme.FontBase
-        _subtitle.ForeColor = Theme.TextMuted
-        _subtitle.Text = "What we ordered from each supplier, and what has arrived so far"
-        _subtitle.Location = New Point(Theme.S(35), Theme.S(50))
         _newOrder.Text = "+  New order"
-        _newOrder.Size = New Size(Theme.S(150), Theme.S(40))
+        RecordHeader.StyleSmall(_newOrder)
         AddHandler _newOrder.Click, AddressOf OnNewOrder
-        _header.Controls.Add(_title)
-        _header.Controls.Add(_subtitle)
-        HeaderLayout.FitSubtitle(_header, _subtitle)
-        _header.Controls.Add(_newOrder)
-        AddHandler _header.Resize, Sub(s, e) _newOrder.Location = New Point(Math.Max(Theme.S(300), _header.ClientSize.Width - Theme.S(32) - _newOrder.Width), Theme.S(18))
+        _header.AddAction(_newOrder)
     End Sub
 
     Private Sub BuildLeft()
         _left.Dock = DockStyle.Left
         _left.Width = LeftWidth
-        AddHandler Me.Resize, Sub(s, e) _left.Width = Math.Min(LeftWidth, Math.Max(Theme.S(250), ClientSize.Width * 33 \ 100))
-        _left.BackColor = Color.FromArgb(251, 249, 249)
-        _left.Padding = New Padding(Theme.S(24), 0, 0, Theme.S(12))
-        AddHandler _left.Paint, Sub(s, e)
-                                     Using p As New Pen(Theme.BorderColor, 1.0F)
-                                         e.Graphics.DrawLine(p, _left.Width - 1, 0, _left.Width - 1, _left.Height)
-                                     End Using
-                                 End Sub
+        AddHandler Me.Resize, Sub(s, e) _left.Width = Math.Min(LeftWidth, Math.Max(Theme.S(260), ClientSize.Width * 34 \ 100))
 
-        _leftTop.Dock = DockStyle.Top
-        _leftTop.Height = Theme.S(52)
-        _leftTop.BackColor = _left.BackColor
-        _filter.DropDownStyle = ComboBoxStyle.DropDownList
-        _filter.FlatStyle = FlatStyle.Flat
-        _filter.Font = Theme.FontBase
-        _filter.Width = Theme.S(200)
-        _filter.Location = New Point(0, Theme.S(10))
-        _filter.Items.AddRange(FilterNames)
-        _filter.SelectedIndex = 0
+        _filter.Dock = DockStyle.Top
+        _filter.SetItems(FilterNames)
         AddHandler _filter.SelectedIndexChanged, Sub(s, e)
                                                      If Not _loading Then LoadOrders()
                                                  End Sub
-        _leftTop.Controls.Add(_filter)
+        _filterGap.Dock = DockStyle.Top
+        _filterGap.Height = Theme.S(12)
+        _filterGap.BackColor = Color.White
 
         _list.Dock = DockStyle.Fill
-        GridStyle.Apply(_list, 82)
-        _list.ColumnHeadersVisible = False
-        _list.BackgroundColor = _left.BackColor
-        _list.DefaultCellStyle.BackColor = _left.BackColor
-        _list.DefaultCellStyle.SelectionBackColor = Theme.MaroonTint
-        _list.DefaultCellStyle.Padding = New Padding(0)
+        ListCards.Setup(_list)
         Dim c As New DataGridViewTextBoxColumn()
         c.Name = "order"
         c.DataPropertyName = "po_no"
@@ -193,73 +145,44 @@ Public Class PurchaseOrdersForm
 
         _listEmpty.Dock = DockStyle.Fill
         _listEmpty.TextAlign = ContentAlignment.MiddleCenter
-        _listEmpty.Font = Theme.FontBase
+        _listEmpty.Font = Theme.Body13
         _listEmpty.ForeColor = Theme.TextMuted
-        _listEmpty.BackColor = _left.BackColor
+        _listEmpty.BackColor = Color.White
         _listEmpty.Text = "No orders here." & Environment.NewLine & "Click New order."
         _listEmpty.Visible = False
 
         _left.Controls.Add(_list)
         _left.Controls.Add(_listEmpty)
-        _left.Controls.Add(_leftTop)
+        _left.Controls.Add(_filterGap)
+        _left.Controls.Add(_filter)
     End Sub
 
-    Private Sub SetupButton(b As MaroonButton, text As String, width As Integer, style As String, handler As EventHandler)
+    Private Sub SetupButton(b As MaroonButton, text As String, style As String, handler As EventHandler)
         b.Text = text
-        b.Size = New Size(Theme.S(width), Theme.S(38))
-        b.Margin = New Padding(0, 0, Theme.S(8), Theme.S(8))
         If style = "secondary" Then b.MakeSecondary()
-        If style = "danger" Then b.MakeDanger()
+        If style = "grey" Then b.MakeGrey()
+        RecordHeader.StyleSmall(b)
         AddHandler b.Click, handler
+        _rec.AddButton(b)
     End Sub
 
     Private Sub BuildOrderPanel()
-        _info.Dock = DockStyle.Top
-        _info.Height = Theme.S(108)
-        _info.BackColor = Color.White
-        _lblNo.AutoSize = True
-        _lblNo.Font = BigFont
-        _lblNo.ForeColor = Theme.Maroon
-        _lblNo.Location = New Point(Theme.S(24), Theme.S(12))
-        _lblSupplier.AutoSize = True
-        _lblSupplier.Font = MidFont
-        _lblSupplier.ForeColor = Theme.TextDark
-        _lblSupplier.Location = New Point(Theme.S(26), Theme.S(50))
-        _lblMeta.AutoSize = False
-        _lblMeta.AutoEllipsis = True
-        _lblMeta.Height = Theme.FontSmall.Height + Theme.S(4)
-        _lblMeta.Width = Theme.S(700)
-        _lblMeta.Font = Theme.FontSmall
-        _lblMeta.ForeColor = Theme.TextMuted
-        _lblMeta.Location = New Point(Theme.S(26), Theme.S(78))
-        _info.Controls.Add(_lblNo)
-        _info.Controls.Add(_pill)
-        _info.Controls.Add(_lblSupplier)
-        _info.Controls.Add(_lblMeta)
-        AddHandler _info.Resize, Sub(s, e) _lblMeta.Width = Math.Max(Theme.S(200), _info.ClientSize.Width - _lblMeta.Left - Theme.S(16))
+        _orderPanel.BackColor = Color.White
+        _orderPanel.AutoScroll = True
 
-        _actions.Dock = DockStyle.Top
-        _actions.AutoSize = True
-        _actions.AutoSizeMode = AutoSizeMode.GrowAndShrink
-        _actions.WrapContents = True
-        _actions.Padding = New Padding(Theme.S(24), Theme.S(4), Theme.S(16), Theme.S(6))
-        _actions.BackColor = Color.White
+        SetupButton(_btnAddItem, "+  Add item", "", AddressOf OnAddItem)
+        SetupButton(_btnRemoveItem, "Remove line", "grey", AddressOf OnRemoveItem)
+        SetupButton(_btnPrint, "Print...", "secondary", AddressOf OnPrintOrder)
+        SetupButton(_btnText, "Text supplier", "secondary", AddressOf OnText)
+        SetupButton(_btnEmail, "Email supplier", "secondary", AddressOf OnEmail)
+        SetupButton(_btnMarkSent, "Mark as sent", "secondary", AddressOf OnMarkSent)
+        SetupButton(_btnDetails, "Edit details", "secondary", AddressOf OnDetails)
+        SetupButton(_btnBackToDraft, "Change the order", "secondary", AddressOf OnBackToDraft)
+        SetupButton(_btnCloseOrder, "Close order", "secondary", AddressOf OnCloseOrder)
+        SetupButton(_btnCancelOrder, "Cancel order", "grey", AddressOf OnCancelOrder)
+        SetupButton(_btnDelete, "Delete draft", "grey", AddressOf OnDeleteDraft)
 
-        SetupButton(_btnAddItem, "+  Add item", 130, "", AddressOf OnAddItem)
-        SetupButton(_btnPrint, "Print...", 110, "secondary", AddressOf OnPrintOrder)
-        SetupButton(_btnText, "Text supplier", 140, "secondary", AddressOf OnText)
-        SetupButton(_btnEmail, "Email supplier", 150, "secondary", AddressOf OnEmail)
-        SetupButton(_btnMarkSent, "Mark as sent", 140, "secondary", AddressOf OnMarkSent)
-        SetupButton(_btnDetails, "Edit details", 130, "secondary", AddressOf OnDetails)
-        SetupButton(_btnBackToDraft, "Change the order", 170, "secondary", AddressOf OnBackToDraft)
-        SetupButton(_btnCloseOrder, "Close order", 130, "secondary", AddressOf OnCloseOrder)
-        SetupButton(_btnCancelOrder, "Cancel order", 130, "danger", AddressOf OnCancelOrder)
-        SetupButton(_btnDelete, "Delete draft", 130, "danger", AddressOf OnDeleteDraft)
-        _actions.Controls.AddRange(New Control() {_btnAddItem, _btnPrint, _btnText, _btnEmail, _btnMarkSent, _btnDetails,
-                                                  _btnBackToDraft, _btnCloseOrder, _btnCancelOrder, _btnDelete})
-
-        _grid.Dock = DockStyle.Fill
-        GridStyle.Apply(_grid, 56)
+        GridStyle.Apply(_grid, 40)
         AddGridColumn("item", "ITEM", "name", 28, False)
         AddGridColumn("size", "SIZE", "measurement", 12, False)
         AddGridColumn("ordered", "ORDERED", "qty", 14, True)
@@ -271,28 +194,56 @@ Public Class PurchaseOrdersForm
         AddHandler _grid.CellFormatting, AddressOf OnGridFormatting
         AddHandler _grid.CellDoubleClick, AddressOf OnGridDoubleClick
 
-        _bottom.Dock = DockStyle.Bottom
-        _bottom.Height = Theme.S(96)
-        _bottom.BackColor = Color.White
         _lblSummary.AutoSize = False
-        _lblSummary.Font = MidFont
-        _lblSummary.ForeColor = Theme.TextDark
-        _lblSummary.Location = New Point(Theme.S(24), Theme.S(10))
-        _lblSummary.Size = New Size(Theme.S(900), Theme.S(28))
-        _bottomButtons.Location = New Point(Theme.S(24), Theme.S(44))
-        _bottomButtons.AutoSize = True
-        _bottomButtons.WrapContents = False
-        SetupButton(_btnRemoveItem, "Remove selected line", 200, "danger", AddressOf OnRemoveItem)
-        _bottomButtons.Controls.Add(_btnRemoveItem)
-        _bottom.Controls.Add(_lblSummary)
-        _bottom.Controls.Add(_bottomButtons)
-        AddHandler _bottom.Resize, Sub(s, e) _lblSummary.Width = Math.Max(Theme.S(200), _bottom.ClientSize.Width - Theme.S(48))
+        _lblSummary.AutoEllipsis = True
+        _lblSummary.Font = Theme.Body13
+        _lblSummary.ForeColor = Theme.TextMuted
+        _lblSummary.BackColor = Color.White
 
-        ' Fill first, then the bars (later = docks first = top-most)
+        _orderPanel.Controls.Add(_rec)
+        _orderPanel.Controls.Add(_steps)
+        _orderPanel.Controls.Add(_tiles)
         _orderPanel.Controls.Add(_grid)
-        _orderPanel.Controls.Add(_bottom)
-        _orderPanel.Controls.Add(_actions)
-        _orderPanel.Controls.Add(_info)
+        _orderPanel.Controls.Add(_lblSummary)
+        _orderPanel.Controls.Add(_note)
+        AddHandler _orderPanel.Resize, Sub(s, e) LayoutOrder()
+        AddHandler _rec.Resize, Sub(s, e) LayoutOrder()
+        AddHandler _tiles.Resize, Sub(s, e) LayoutOrder()
+        AddHandler _note.Resize, Sub(s, e) LayoutOrder()
+    End Sub
+
+    Private _laying As Boolean
+
+    ''' <summary>Stacks the parts of the open order; the items table takes the room that is left (never less than a few rows).</summary>
+    Private Sub LayoutOrder()
+        If _laying Then Return
+        _laying = True
+        Try
+            Dim w As Integer = _orderPanel.ClientSize.Width - If(_orderPanel.VerticalScroll.Visible, 0, 0)
+            If w <= 0 Then Return
+            _rec.Width = w
+            _rec.Relayout()
+            _rec.Location = New Point(0, 0)
+            Dim y As Integer = _rec.Bottom + Theme.S(16)
+            _steps.SetBounds(0, y, w, _steps.Height)
+            y = _steps.Bottom + Theme.S(14)
+            _tiles.SetBounds(0, y, w, _tiles.Height)
+            y = _tiles.Bottom + Theme.S(14)
+            _note.Width = w
+            Dim sumH As Integer = Theme.LineHeight(Theme.Body13) + Theme.S(4)
+            Dim below As Integer = Theme.S(6) + sumH + Theme.S(8) + _note.Height
+            Dim rows As Integer = If(_grid.Rows.Count = 0, 1, _grid.Rows.Count)
+            Dim minGrid As Integer = _grid.ColumnHeadersHeight + Math.Min(rows, 3) * _grid.RowTemplate.Height + SystemInformation.HorizontalScrollBarHeight + 2
+            Dim gridH As Integer = Math.Max(minGrid, _orderPanel.ClientSize.Height - y - below)
+            _grid.SetBounds(0, y, w, gridH)
+            y = _grid.Bottom + Theme.S(6)
+            _lblSummary.SetBounds(0, y, w, sumH)
+            y = _lblSummary.Bottom + Theme.S(8)
+            _note.Location = New Point(0, y)
+            _orderPanel.AutoScrollMinSize = New Size(0, _note.Bottom)
+        Finally
+            _laying = False
+        End Try
     End Sub
 
     Private Sub AddGridColumn(name As String, headerText As String, dataProp As String, weight As Single, rightAlign As Boolean)
@@ -352,6 +303,7 @@ Public Class PurchaseOrdersForm
     End Sub
 
     Private Sub OnListSelectionChanged(sender As Object, e As EventArgs)
+        _list.Invalidate()
         If _loading OrElse _list.SelectedRows.Count = 0 Then Return
         Dim drv As DataRowView = TryCast(_list.SelectedRows(0).DataBoundItem, DataRowView)
         If drv Is Nothing Then Return
@@ -360,6 +312,10 @@ Public Class PurchaseOrdersForm
         _poId = id
         ShowOrder()
     End Sub
+
+    Private Shared Function Day(v As Object) As String
+        Return Convert.ToDateTime(v).ToString("MMM d, yyyy", CultureInfo.InvariantCulture)
+    End Function
 
     Private Sub ShowOrder()
         _order = Nothing
@@ -382,29 +338,21 @@ Public Class PurchaseOrdersForm
         _state = _order("state").ToString()
 
         _lblNo.Text = _order("po_no").ToString()
-        Dim back As Color, fore As Color
-        StateColors(_state, back, fore)
-        _pill.SetPill(PurchaseOrderMath.StateText(_state), back, fore)
-        _pill.Location = New Point(_lblNo.Right + Theme.S(14), _lblNo.Top + Theme.S(12))
-        _lblSupplier.Text = _order("company_name").ToString() & "   -   " & _order("company_address").ToString()
+        _rec.StatusTag.SetTag(PurchaseOrderMath.StateText(_state), Tags.ForOrderState(_state))
 
+        ' supplier · address · contact person · phone
         Dim meta As New List(Of String)()
-        meta.Add("Contact: " & _order("contact").ToString() & If(_order("contact_number").ToString().Length > 0, " (" & _order("contact_number").ToString() & ")", ""))
-        meta.Add("Ordered " & Convert.ToDateTime(_order("order_date")).ToString("MMM d, yyyy"))
-        If _order("expected_date") IsNot DBNull.Value Then meta.Add("Expected " & Convert.ToDateTime(_order("expected_date")).ToString("MMM d, yyyy"))
-        If _order("sent_at") IsNot DBNull.Value Then
-            meta.Add("Sent " & Convert.ToDateTime(_order("sent_at")).ToString("MMM d") & " (" & _order("sent_via").ToString() & ")")
-        End If
-        If _order("checking_batch") IsNot DBNull.Value Then meta.Add("Being checked in " & _order("checking_batch").ToString())
-        If _order("note").ToString().Length > 0 Then meta.Add("Note: " & _order("note").ToString())
-        _lblMeta.Text = String.Join("   |   ", meta)
+        meta.Add(_order("company_name").ToString())
+        If _order("company_address").ToString().Trim().Length > 0 Then meta.Add(_order("company_address").ToString().Trim())
+        If _order("contact").ToString().Trim().Length > 0 Then meta.Add(_order("contact").ToString().Trim())
+        If _order("contact_number").ToString().Trim().Length > 0 Then meta.Add(_order("contact_number").ToString().Trim())
+        _rec.MetaLabel.Text = String.Join("  " & ChrW(183) & "  ", meta)
 
         Dim draft As Boolean = (_state = PurchaseOrderMath.Draft)
         Dim sent As Boolean = (_order("status").ToString() = PurchaseOrderMath.Sent)
         Dim anyDelivery As Boolean = Convert.ToInt32(_order("got_any")) > 0 OrElse _order("checking_batch") IsNot DBNull.Value
         _btnAddItem.Visible = draft
         _btnRemoveItem.Visible = draft
-        _bottomButtons.Visible = draft
         _btnMarkSent.Visible = draft
         _btnDelete.Visible = draft
         _btnText.Visible = draft OrElse PurchaseOrderMath.IsOpenForReceiving(_state)
@@ -414,29 +362,75 @@ Public Class PurchaseOrdersForm
         _btnCancelOrder.Visible = sent AndAlso Not anyDelivery
         _btnCloseOrder.Visible = sent AndAlso _state <> PurchaseOrderMath.Received
         _btnPrint.Visible = True
+        _rec.Relayout()
+
+        ' where the order stands
+        Select Case _state
+            Case PurchaseOrderMath.Draft
+                _steps.SetSteps(StepNames, 0, False)
+            Case PurchaseOrderMath.Sent
+                _steps.SetSteps(StepNames, 1, False)
+            Case PurchaseOrderMath.PartReceived
+                _steps.SetSteps(StepNames, 2, False)
+            Case PurchaseOrderMath.Received
+                _steps.SetSteps(StepNames, 3, True)
+            Case PurchaseOrderMath.Closed
+                _steps.SetSteps(New String() {"Draft", "Sent", "Partly received", "Closed"}, 3, True)
+            Case Else
+                _steps.SetSteps(New String() {"Draft", "Sent", "Cancelled"}, 2, True)
+        End Select
+
+        Dim total As Decimal = Convert.ToDecimal(_order("total_cost"))
+        Dim sentText As String = "Not yet"
+        If _order("sent_at") IsNot DBNull.Value Then
+            sentText = Convert.ToDateTime(_order("sent_at")).ToString("MMM d", CultureInfo.InvariantCulture) & " (" & _order("sent_via").ToString() & ")"
+        End If
+        _tiles.SetItems(New TileItem() {
+            New TileItem("Order date", Day(_order("order_date"))),
+            New TileItem("Expected", If(_order("expected_date") Is DBNull.Value, "Not set", Day(_order("expected_date")))),
+            New TileItem("Order total", Currency.Format(total)),
+            New TileItem("Sent to supplier", sentText)})
 
         _grid.DataSource = _lines
         _grid.ClearSelection()
         _grid.Columns("received").Visible = Not draft
         _grid.Columns("owed").Visible = Not draft
 
-        Dim total As Decimal = Convert.ToDecimal(_order("total_cost"))
         Dim n As Integer = If(_lines Is Nothing, 0, _lines.Rows.Count)
-        Dim summary As String = n.ToString() & If(n = 1, " item", " items") & "    |    Order total " & Currency.Format(total)
+        Dim summary As String = n.ToString() & If(n = 1, " item", " items")
         If Not draft AndAlso _lines IsNot Nothing Then
             Dim owedLines As Integer = 0
             For Each r As DataRow In _lines.Rows
                 If Convert.ToDecimal(r("owed")) > 0D Then owedLines += 1
             Next
             If _state = PurchaseOrderMath.Closed OrElse _state = PurchaseOrderMath.Cancelled Then
-                summary &= "    |    Nothing more is expected"
+                summary &= "  " & ChrW(183) & "  Nothing more is expected"
             Else
-                summary &= "    |    " & If(owedLines = 0, "Everything arrived", owedLines.ToString() & If(owedLines = 1, " item still owed", " items still owed"))
+                summary &= "  " & ChrW(183) & "  " & If(owedLines = 0, "Everything arrived", owedLines.ToString() & If(owedLines = 1, " item still owed", " items still owed"))
             End If
         End If
-        If draft Then summary &= "    |    Double-click a line to change it"
         _lblSummary.Text = summary
-        _bottom.Height = If(draft, Theme.S(96), Theme.S(48))
+
+        ' the short explanation under the table
+        Dim note As String
+        Select Case _state
+            Case PurchaseOrderMath.Draft
+                note = "A **draft** can still change: **+ Add item**, double-click a line to change it, or **Remove line**. " &
+                       "**Print**, **Text supplier**, **Email supplier** or **Mark as sent** sends it to the supplier; the order is then locked."
+            Case PurchaseOrderMath.Received
+                note = "**Everything arrived.** Nothing more is expected from this order."
+            Case PurchaseOrderMath.Closed
+                note = "**Closed:** what arrived stays in stock and nothing more is expected."
+            Case PurchaseOrderMath.Cancelled
+                note = "**Cancelled:** nothing came from this order, and it cannot be used again."
+            Case Else
+                note = "A sent order is **locked**. Its items are received in **Delivery Management** by picking this order number. " &
+                       "If the rest will never come, **Close order** keeps what arrived and stops it waiting."
+        End Select
+        If _order("checking_batch") IsNot DBNull.Value Then note &= vbLf & "Being checked now in **" & _order("checking_batch").ToString() & "**."
+        If _order("note").ToString().Trim().Length > 0 Then note &= vbLf & "**Note:** " & _order("note").ToString().Trim()
+        _note.Text = note
+        LayoutOrder()
     End Sub
 
     ' ------------------------------------------------------------------ painting
@@ -444,31 +438,13 @@ Public Class PurchaseOrdersForm
         If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
         Dim row As DataRowView = TryCast(_list.Rows(e.RowIndex).DataBoundItem, DataRowView)
         If row Is Nothing Then Return
-        e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground)
-        Using pen As New Pen(Color.FromArgb(238, 232, 232))
-            e.Graphics.DrawLine(pen, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1)
-        End Using
-        e.Graphics.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
-        Dim c As Rectangle = e.CellBounds
-        Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
         Dim st As String = row("state").ToString()
-        Dim pillText As String = PurchaseOrderMath.StateText(st)
-        Dim back As Color, fore As Color
-        StateColors(st, back, fore)
-        Dim pillW As Integer = Pills.Measure(pillText)
-        Pills.PaintPill(e.Graphics, New Rectangle(c.Right - pillW - Theme.S(14), c.Y + Theme.S(10), pillW, Theme.S(24)), pillText, back, fore)
-
-        Dim x As Integer = c.X + Theme.S(14)
-        Dim w As Integer = c.Width - Theme.S(28)
-        Dim y As Integer = c.Y + Theme.S(10)
-        TextRenderer.DrawText(e.Graphics, row("po_no").ToString(), NameFont, New Rectangle(x, y, w - pillW - Theme.S(12), NameFont.Height), Theme.TextDark, flags)
-        y += NameFont.Height
-        TextRenderer.DrawText(e.Graphics, row("company_name").ToString(), Theme.FontBase, New Rectangle(x, y, w, Theme.FontBase.Height), Theme.TextDark, flags)
-        y += Theme.FontBase.Height
-        Dim line3 As String = Convert.ToDateTime(row("order_date")).ToString("MMM d, yyyy") & "  |  " &
-                              row("item_count").ToString() & " items  |  " & Currency.Format(row("total_cost"))
-        TextRenderer.DrawText(e.Graphics, line3, Theme.FontSmall, New Rectangle(x, y, w, Theme.FontSmall.Height), Theme.TextMuted, flags)
-        e.Handled = True
+        Dim n As Integer = Convert.ToInt32(row("item_count"))
+        Dim line3 As String = Day(row("order_date"))
+        ListCards.Paint(e, _list.Rows(e.RowIndex).Selected,
+                        row("po_no").ToString(), Currency.Format(row("total_cost")),
+                        row("company_name").ToString(), PurchaseOrderMath.StateText(st), Tags.ForOrderState(st),
+                        line3, n.ToString() & If(n = 1, " item", " items"))
     End Sub
 
     Private Sub OnGridFormatting(sender As Object, e As DataGridViewCellFormattingEventArgs)
@@ -491,7 +467,7 @@ Public Class PurchaseOrdersForm
                 e.Value = Units.Format(e.Value, unit)
                 e.FormattingApplied = True
                 If _grid.Columns(e.ColumnIndex).Name = "owed" AndAlso Convert.ToDecimal(r("owed")) > 0D Then
-                    e.CellStyle.ForeColor = Color.FromArgb(36, 89, 168)
+                    e.CellStyle.ForeColor = Theme.BlueText
                 End If
             Case "size"
                 If e.Value Is Nothing OrElse e.Value.ToString().Length = 0 Then

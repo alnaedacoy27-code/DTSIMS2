@@ -124,6 +124,7 @@ Public Class ModalDialog
 
     Protected ReadOnly Message As New Label()
     Private ReadOnly _subtitle As New Label()
+    Private ReadOnly _title As New Label()
 
     ''' <summary>The grey line under the title (for dialogs that only know it after loading).</summary>
     Protected Property Subtitle As String
@@ -158,7 +159,7 @@ Public Class ModalDialog
         Text = title
         ClientSize = New Size(clientWidth, clientHeight)
 
-        Dim t As New Label()
+        Dim t As Label = _title
         t.AutoSize = True
         t.Font = Theme.FontTitle
         t.ForeColor = Theme.Maroon
@@ -188,6 +189,7 @@ Public Class ModalDialog
 
     Protected Overrides Sub OnLoad(e As EventArgs)
         Dim before As Size = Size
+        If Not ClassicLook.IsPos(Me) Then ApplyDesign()
         FitSubtitle()
         FitScreen()
         If Size <> before Then
@@ -196,6 +198,53 @@ Public Class ModalDialog
             Location = New Point(Math.Max(wa.Left, Math.Min(Left, wa.Right - Width)), Math.Max(wa.Top, Math.Min(Top, wa.Bottom - Height)))
         End If
         MyBase.OnLoad(e)
+    End Sub
+
+    ''' <summary>
+    ''' The system's dialog look: the maroon title bar already shows the title, so the big title inside is left out and
+    ''' everything moves up (body padding 18); Cancel / Close buttons are grey. The POS keeps its earlier dialogs.
+    ''' </summary>
+    Private Sub ApplyDesign()
+        GreyCancel(Me)
+        Dim s As Label = _subtitle
+        Dim firstTop As Integer = Integer.MaxValue
+        For Each c As Control In Controls
+            If c Is _title OrElse c Is s OrElse c Is Message Then Continue For
+            firstTop = Math.Min(firstTop, c.Top)
+        Next
+        If firstTop = Integer.MaxValue Then Return
+        Dim hasSub As Boolean = Not String.IsNullOrEmpty(s.Text)
+        Dim target As Integer = Theme.S(18) + If(hasSub, s.Height + Theme.S(12), 0)
+        Dim delta As Integer = firstTop - target
+        If delta <= Theme.S(4) Then Return
+
+        _title.Visible = False
+        s.Top = Theme.S(18)
+        s.Visible = hasSub
+        Dim anchors As New Dictionary(Of Control, AnchorStyles)()
+        SuspendLayout()
+        For Each c As Control In Controls
+            If c Is _title OrElse c Is s Then Continue For
+            anchors(c) = c.Anchor
+            c.Anchor = AnchorStyles.Top Or AnchorStyles.Left
+            c.Top -= delta
+        Next
+        ClientSize = New Size(ClientSize.Width, ClientSize.Height - delta)
+        For Each kv As KeyValuePair(Of Control, AnchorStyles) In anchors
+            kv.Key.Anchor = kv.Value
+        Next
+        ResumeLayout()
+    End Sub
+
+    Private Sub GreyCancel(parent As Control)
+        For Each c As Control In parent.Controls
+            Dim b As MaroonButton = TryCast(c, MaroonButton)
+            If b IsNot Nothing Then
+                Dim label As String = b.Text.Replace("&", "").Trim()
+                If Object.ReferenceEquals(CancelButton, b) OrElse label = "Cancel" OrElse label = "Close" OrElse label = "Back" Then b.MakeGrey()
+            End If
+            If c.HasChildren Then GreyCancel(c)
+        Next
     End Sub
 
     ''' <summary>A dialog taller than the screen (Large text on a small laptop) scrolls, so its buttons can always be reached.</summary>

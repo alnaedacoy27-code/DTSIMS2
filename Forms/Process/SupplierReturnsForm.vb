@@ -10,39 +10,36 @@ Imports System.Windows.Forms
 ''' <summary>
 ''' Transactions > Supplier Returns. Items taken out of stock as damaged or rusted, grouped by the supplier they go
 ''' back to. Make the refund request letter (print / PDF), then settle when the supplier replaces or refunds them.
+''' Layout (the system's design): page header, the suppliers as cards on the left, the chosen supplier in a card on the right.
 ''' </summary>
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class SupplierReturnsForm
     Inherits Form
     Implements ILiveForm
 
-    Private Shared ReadOnly LeftWidth As Integer = Theme.S(340)
-    Private Shared ReadOnly NameFont As Font = Theme.MakeFont("Segoe UI Semibold", 10.0F)
-    Private Shared ReadOnly BigFont As Font = Theme.MakeFont("Segoe UI Semibold", 16.0F)
+    Private Shared ReadOnly LeftWidth As Integer = Theme.S(380)
+    Private Shared ReadOnly NameFont As Font = Theme.Body14Semi
 
     ' ---- header
-    Private ReadOnly _header As New Panel()
-    Private ReadOnly _title As New Label()
-    Private ReadOnly _subtitle As New Label()
+    Private ReadOnly _header As New PageHeader("Supplier Returns", "Damaged or rusted items, grouped by supplier: send the refund request letter, then settle")
     Private ReadOnly _btnMark As New MaroonButton()
 
     ' ---- left: suppliers
     Private ReadOnly _body As New Panel()
-    Private ReadOnly _left As New Panel()
-    Private ReadOnly _leftTop As New Panel()
-    Private ReadOnly _filter As New ComboBox()
+    Private ReadOnly _left As New CardPanel()
+    Private ReadOnly _gap As New Panel()
+    Private ReadOnly _filter As New ChipBar()
+    Private ReadOnly _filterGap As New Panel()
     Private ReadOnly _supGrid As New DataGridView()
     Private ReadOnly _supEmpty As New Label()
 
     ' ---- right: the chosen supplier's items
-    Private ReadOnly _main As New Panel()
+    Private ReadOnly _main As New CardPanel()
     Private ReadOnly _placeholder As New Label()
     Private ReadOnly _panel As New Panel()
-    Private ReadOnly _info As New Panel()
-    Private ReadOnly _lblCompany As New Label()
-    Private ReadOnly _lblContact As New Label()
+    Private ReadOnly _rec As New RecordHeader()
+    Private ReadOnly _tiles As New TileRow(False)
     Private ReadOnly _grid As New DataGridView()
-    Private ReadOnly _bottom As New Panel()
     Private ReadOnly _lblSummary As New Label()
     Private ReadOnly _btnLetter As New MaroonButton()
     Private ReadOnly _btnOpen As New MaroonButton()
@@ -53,11 +50,12 @@ Public Class SupplierReturnsForm
     Private _items As DataView
     Private _supplierId As Integer
     Private _loading As Boolean
+    Private _laying As Boolean
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
-        BackColor = Color.White
+        BackColor = Theme.PageBack
         Font = Theme.FontBase
 
         BuildHeader()
@@ -65,19 +63,26 @@ Public Class SupplierReturnsForm
         BuildPanel()
 
         _main.Dock = DockStyle.Fill
-        _main.BackColor = Color.White
         _placeholder.Dock = DockStyle.Fill
         _placeholder.TextAlign = ContentAlignment.MiddleCenter
         _placeholder.Font = Theme.FontHeading
         _placeholder.ForeColor = Theme.TextMuted
+        _placeholder.BackColor = Color.White
         _placeholder.Text = "Nothing to send back." & Environment.NewLine &
                             "Use Mark damaged / rusted when an item cannot be sold."
         _panel.Dock = DockStyle.Fill
         _main.Controls.Add(_panel)
         _main.Controls.Add(_placeholder)
 
+        _gap.Dock = DockStyle.Left
+        _gap.Width = Theme.S(8) - Theme.S(3)
+        _gap.BackColor = Theme.PageBack
+
         _body.Dock = DockStyle.Fill
+        _body.BackColor = Theme.PageBack
+        _body.Padding = New Padding(Theme.S(38), 0, Theme.S(24), Theme.S(18))
         _body.Controls.Add(_main)
+        _body.Controls.Add(_gap)
         _body.Controls.Add(_left)
         Controls.Add(_body)
         Controls.Add(_header)
@@ -97,65 +102,26 @@ Public Class SupplierReturnsForm
 
     ' ------------------------------------------------------------------ building
     Private Sub BuildHeader()
-        _header.Dock = DockStyle.Top
-        _header.Height = Theme.S(80)
-        _header.BackColor = Color.White
-
-        _title.AutoSize = True
-        _title.Font = Theme.FontTitle
-        _title.ForeColor = Theme.Maroon
-        _title.Text = "Supplier Returns"
-        _title.Location = New Point(Theme.S(32), Theme.S(10))
-
-        _subtitle.AutoSize = True
-        _subtitle.Font = Theme.FontBase
-        _subtitle.ForeColor = Theme.TextMuted
-        _subtitle.Text = "Damaged or rusted items, grouped by supplier: send the refund request letter, then settle"
-        _subtitle.Location = New Point(Theme.S(35), Theme.S(50))
-
         _btnMark.Text = "Mark damaged / rusted"
-        _btnMark.Size = New Size(Theme.S(230), Theme.S(40))
+        RecordHeader.StyleSmall(_btnMark)
         AddHandler _btnMark.Click, AddressOf OnMark
-
-        _header.Controls.Add(_title)
-        _header.Controls.Add(_subtitle)
-        HeaderLayout.FitSubtitle(_header, _subtitle)
-        _header.Controls.Add(_btnMark)
-        AddHandler _header.Resize, Sub(s, e) _btnMark.Location = New Point(Math.Max(Theme.S(300), _header.ClientSize.Width - Theme.S(32) - _btnMark.Width), Theme.S(18))
+        _header.AddAction(_btnMark)
     End Sub
 
     Private Sub BuildLeft()
         _left.Dock = DockStyle.Left
         _left.Width = LeftWidth
-        _left.BackColor = Color.FromArgb(251, 249, 249)
-        _left.Padding = New Padding(Theme.S(24), 0, 0, Theme.S(12))
-        AddHandler _left.Paint, Sub(s, e)
-                                    Using p As New Pen(Theme.BorderColor, 1.0F)
-                                        e.Graphics.DrawLine(p, _left.Width - 1, 0, _left.Width - 1, _left.Height)
-                                    End Using
-                                End Sub
+        AddHandler Me.Resize, Sub(s, e) _left.Width = Math.Min(LeftWidth, Math.Max(Theme.S(250), ClientSize.Width * 30 \ 100))
 
-        _leftTop.Dock = DockStyle.Top
-        _leftTop.Height = Theme.S(52)
-        _leftTop.BackColor = _left.BackColor
-        _filter.DropDownStyle = ComboBoxStyle.DropDownList
-        _filter.FlatStyle = FlatStyle.Flat
-        _filter.Font = Theme.FontBase
-        _filter.Width = Theme.S(240)
-        _filter.Location = New Point(0, Theme.S(10))
-        _filter.Items.AddRange(New Object() {"Still open", "Settled", "All"})
-        _filter.SelectedIndex = 0
+        _filter.Dock = DockStyle.Top
+        _filter.SetItems(New String() {"Still open", "Settled", "All"})
         AddHandler _filter.SelectedIndexChanged, Sub(s, e) LoadData()
-        _leftTop.Controls.Add(_filter)
+        _filterGap.Dock = DockStyle.Top
+        _filterGap.Height = Theme.S(12)
+        _filterGap.BackColor = Color.White
 
         _supGrid.Dock = DockStyle.Fill
-        GridStyle.Apply(_supGrid, 82)
-        _supGrid.ColumnHeadersVisible = False
-        _supGrid.MultiSelect = False
-        _supGrid.BackgroundColor = _left.BackColor
-        _supGrid.DefaultCellStyle.BackColor = _left.BackColor
-        _supGrid.DefaultCellStyle.SelectionBackColor = Theme.MaroonTint
-        _supGrid.DefaultCellStyle.Padding = New Padding(0)
+        ListCards.Setup(_supGrid)
         Dim c As New DataGridViewTextBoxColumn()
         c.Name = "supplier"
         c.DataPropertyName = "company_name"
@@ -167,15 +133,16 @@ Public Class SupplierReturnsForm
 
         _supEmpty.Dock = DockStyle.Fill
         _supEmpty.TextAlign = ContentAlignment.MiddleCenter
-        _supEmpty.Font = Theme.FontBase
+        _supEmpty.Font = Theme.Body13
         _supEmpty.ForeColor = Theme.TextMuted
-        _supEmpty.BackColor = _left.BackColor
+        _supEmpty.BackColor = Color.White
         _supEmpty.Text = "No items here."
         _supEmpty.Visible = False
 
         _left.Controls.Add(_supGrid)
         _left.Controls.Add(_supEmpty)
-        _left.Controls.Add(_leftTop)
+        _left.Controls.Add(_filterGap)
+        _left.Controls.Add(_filter)
     End Sub
 
     Private Sub AddColumn(name As String, headerText As String, dataProp As String, weight As Single, rightAlign As Boolean)
@@ -193,91 +160,78 @@ Public Class SupplierReturnsForm
     End Sub
 
     Private Sub BuildPanel()
-        _info.Dock = DockStyle.Top
-        _info.Height = Theme.S(84)
-        _info.BackColor = Color.White
-        _lblCompany.AutoSize = False
-        _lblCompany.AutoEllipsis = True
-        _lblCompany.Font = BigFont
-        _lblCompany.ForeColor = Theme.Maroon
-        _lblCompany.Location = New Point(Theme.S(24), Theme.S(12))
-        _lblContact.AutoSize = False
-        _lblContact.Font = Theme.FontSmall
-        _lblContact.ForeColor = Theme.TextMuted
-        _lblContact.Location = New Point(Theme.S(26), Theme.S(50))
-        _lblContact.AutoEllipsis = True
-        _info.Controls.Add(_lblCompany)
-        _info.Controls.Add(_lblContact)
-        AddHandler _info.Resize, Sub(s, e)
-                                     Dim w As Integer = Math.Max(Theme.S(100), _info.ClientSize.Width - Theme.S(50))
-                                     _lblCompany.Size = New Size(w, BigFont.Height + Theme.S(6))
-                                     _lblContact.Size = New Size(w, Theme.S(22))
-                                 End Sub
+        _panel.BackColor = Color.White
+        _panel.AutoScroll = True
 
-        _grid.Dock = DockStyle.Fill
+        _btnLetter.Text = "Make refund request letter"
+        RecordHeader.StyleSmall(_btnLetter)
+        AddHandler _btnLetter.Click, AddressOf OnMakeLetter
+        _btnOpen.Text = "Open letter"
+        _btnOpen.MakeSecondary()
+        RecordHeader.StyleSmall(_btnOpen)
+        AddHandler _btnOpen.Click, AddressOf OnOpenLetter
+        _btnSettle.Text = "Settle selected..."
+        _btnSettle.MakeSecondary()
+        RecordHeader.StyleSmall(_btnSettle)
+        AddHandler _btnSettle.Click, AddressOf OnSettle
+        _rec.AddButton(_btnSettle)
+        _rec.AddButton(_btnOpen)
+        _rec.AddButton(_btnLetter)
+
         GridStyle.Apply(_grid, 56)
         _grid.MultiSelect = True
         AddColumn("item", "ITEM", "name", 25, False)
         AddColumn("qty", "QTY", "qty", 9, True)
-        AddColumn("reason", "PROBLEM", "reason", 10, False)
+        AddColumn("reason", "PROBLEM", "reason", 12, False)
         AddColumn("from", "DELIVERY", "batch_no", 14, False)
         AddColumn("amount", "VALUE", "amount", 10, True)
         AddColumn("status", "STATUS", "status", 17, False)
         AddColumn("request", "LETTER", "request_no", 13, False)
+        GridStyle.SetMinWidth(_grid.Columns("item"), Theme.S(170))
         GridStyle.SetMinWidth(_grid.Columns("qty"), Theme.S(70))
-        GridStyle.SetMinWidth(_grid.Columns("reason"), Theme.S(90))
+        GridStyle.SetMinWidth(_grid.Columns("reason"), Tags.Width("Over delivery") + Theme.S(20))
         GridStyle.SetMinWidth(_grid.Columns("from"), Theme.S(120))
         GridStyle.SetMinWidth(_grid.Columns("amount"), Theme.S(90))
-        GridStyle.SetMinWidth(_grid.Columns("status"), Theme.S(150))
+        GridStyle.SetMinWidth(_grid.Columns("status"), Tags.Width("Waiting for a letter") + Theme.S(20))
         GridStyle.SetMinWidth(_grid.Columns("request"), Theme.S(110))
         AddHandler _grid.CellPainting, AddressOf OnItemPainting
         AddHandler _grid.CellFormatting, AddressOf OnItemFormatting
         AddHandler _grid.SelectionChanged, Sub(s, e) UpdateButtons()
 
-        _bottom.Dock = DockStyle.Bottom
-        _bottom.Height = Theme.S(108)
-        _bottom.BackColor = Color.White
-        AddHandler _bottom.Paint, Sub(s, e)
-                                      Using p As New Pen(Theme.BorderColor, 1.0F)
-                                          e.Graphics.DrawLine(p, 0, 0, _bottom.Width, 0)
-                                      End Using
-                                  End Sub
         _lblSummary.AutoSize = False
-        _lblSummary.Font = Theme.FontBase
-        _lblSummary.ForeColor = Theme.TextDark
-        _lblSummary.Location = New Point(Theme.S(24), Theme.S(10))
         _lblSummary.AutoEllipsis = True
+        _lblSummary.Font = Theme.Body13
+        _lblSummary.ForeColor = Theme.TextMuted
 
-        _btnLetter.Text = "Make refund request letter"
-        _btnLetter.Size = New Size(Theme.S(270), Theme.S(44))
-        AddHandler _btnLetter.Click, AddressOf OnMakeLetter
-        _btnOpen.Text = "Open letter"
-        _btnOpen.MakeSecondary()
-        _btnOpen.Size = New Size(Theme.S(150), Theme.S(44))
-        AddHandler _btnOpen.Click, AddressOf OnOpenLetter
-        _btnSettle.Text = "Settle selected..."
-        _btnSettle.MakeSecondary()
-        _btnSettle.Size = New Size(Theme.S(190), Theme.S(44))
-        AddHandler _btnSettle.Click, AddressOf OnSettle
-
-        _bottom.Controls.Add(_lblSummary)
-        _bottom.Controls.Add(_btnLetter)
-        _bottom.Controls.Add(_btnOpen)
-        _bottom.Controls.Add(_btnSettle)
-        AddHandler _bottom.Resize, AddressOf OnBottomResize
-
-        _panel.Controls.Add(_grid)
-        _panel.Controls.Add(_bottom)
-        _panel.Controls.Add(_info)
+        _panel.Controls.AddRange(New Control() {_rec, _tiles, _grid, _lblSummary})
+        AddHandler _panel.Resize, Sub(s, e) LayoutPanel()
+        AddHandler _rec.Resize, Sub(s, e) LayoutPanel()
+        AddHandler _tiles.Resize, Sub(s, e) LayoutPanel()
     End Sub
 
-    Private Sub OnBottomResize(sender As Object, e As EventArgs)
-        Dim w As Integer = _bottom.ClientSize.Width
-        _lblSummary.Size = New Size(Math.Max(Theme.S(100), w - Theme.S(48)), Theme.S(30))
-        Dim y As Integer = Theme.S(50)
-        _btnLetter.Location = New Point(Math.Max(Theme.S(24), w - Theme.S(24) - _btnLetter.Width), y)
-        _btnOpen.Location = New Point(Math.Max(Theme.S(24), _btnLetter.Left - Theme.S(12) - _btnOpen.Width), y)
-        _btnSettle.Location = New Point(Theme.S(24), y)
+    ''' <summary>Stacks the supplier's header, the tiles, the table (it takes the room that is left) and the summary line.</summary>
+    Private Sub LayoutPanel()
+        If _laying Then Return
+        _laying = True
+        Try
+            Dim w As Integer = _panel.ClientSize.Width
+            If w <= 0 Then Return
+            _rec.Width = w
+            _rec.Relayout()
+            _rec.Location = New Point(0, 0)
+            _tiles.Width = w
+            _tiles.Location = New Point(0, _rec.Bottom + Theme.S(14))
+            Dim y As Integer = _tiles.Bottom + Theme.S(14)
+            Dim sumH As Integer = Theme.LineHeight(_lblSummary.Font) + Theme.S(4)
+            Dim rows As Integer = If(_grid.Rows.Count = 0, 1, _grid.Rows.Count)
+            Dim minGrid As Integer = _grid.ColumnHeadersHeight + Math.Min(rows, 3) * _grid.RowTemplate.Height + SystemInformation.HorizontalScrollBarHeight + 2
+            Dim gridH As Integer = Math.Max(minGrid, _panel.ClientSize.Height - y - sumH - Theme.S(10))
+            _grid.SetBounds(0, y, w, gridH)
+            _lblSummary.SetBounds(0, _grid.Bottom + Theme.S(10), w, sumH)
+            _panel.AutoScrollMinSize = New Size(0, _lblSummary.Bottom)
+        Finally
+            _laying = False
+        End Try
     End Sub
 
     ' ------------------------------------------------------------------ data
@@ -353,6 +307,7 @@ Public Class SupplierReturnsForm
     End Sub
 
     Private Sub OnSupplierChanged(sender As Object, e As EventArgs)
+        _supGrid.Invalidate()
         If _loading Then Return
         ShowSupplier()
     End Sub
@@ -377,7 +332,10 @@ Public Class SupplierReturnsForm
         _grid.DataSource = _items
         _grid.ClearSelection()
 
-        _lblCompany.Text = row("company_name").ToString()
+        _rec.NumberLabel.Text = row("company_name").ToString()
+        Dim tagKind As TagKind
+        Dim tagText As String = SupplierTag(row, tagKind)
+        _rec.StatusTag.SetTag(tagText, tagKind)
         Dim first As DataRowView = If(_items.Count > 0, _items(0), Nothing)
         Dim parts As New List(Of String)()
         If row("company_address").ToString().Length > 0 Then parts.Add(row("company_address").ToString())
@@ -385,9 +343,26 @@ Public Class SupplierReturnsForm
             If first("contact").ToString().Length > 0 Then parts.Add(first("contact").ToString())
             If first("contact_number").ToString().Length > 0 Then parts.Add(first("contact_number").ToString())
         End If
-        _lblContact.Text = String.Join("   |   ", parts)
+        _rec.MetaLabel.Text = String.Join("  " & ChrW(183) & "  ", parts)
         UpdateButtons()
+        LayoutPanel()
     End Sub
+
+    ''' <summary>The tag of a supplier: what is waiting, or settled.</summary>
+    Private Shared Function SupplierTag(row As DataRowView, ByRef kind As TagKind) As String
+        Dim pending As Integer = CInt(row("pending"))
+        Dim requested As Integer = CInt(row("requested"))
+        If pending > 0 Then
+            kind = TagKind.Amber
+            Return pending.ToString() & " need a letter"
+        End If
+        If requested > 0 Then
+            kind = TagKind.Blue
+            Return requested.ToString() & If(requested = 1, " letter sent", " letters sent")
+        End If
+        kind = TagKind.Green
+        Return "Settled"
+    End Function
 
     Private Function SelectedLines() As List(Of DataRowView)
         Dim list As New List(Of DataRowView)()
@@ -420,18 +395,29 @@ Public Class SupplierReturnsForm
 
         Dim selPending As Integer = sel.Where(Function(v) v("status").ToString() = "pending").Count()
         _btnLetter.Enabled = (pending > 0)
-        _btnLetter.Text = If(selPending > 0, "Letter for " & selPending.ToString() & If(selPending = 1, " selected item", " selected items"),
-                             "Make refund request letter")
+        Dim letterText As String = If(selPending > 0, "Letter for " & selPending.ToString() & If(selPending = 1, " selected item", " selected items"),
+                                      "Make refund request letter")
+        If _btnLetter.Text <> letterText Then
+            _btnLetter.Text = letterText
+            RecordHeader.StyleSmall(_btnLetter)
+            _rec.Relayout()
+        End If
         _btnOpen.Enabled = (sel.Any(Function(v) v("request_no").ToString().Length > 0) OrElse
                             (sel.Count = 0 AndAlso _items.Cast(Of DataRowView)().Any(Function(v) v("request_no").ToString().Length > 0)))
         _btnSettle.Enabled = (sel.Count > 0 AndAlso sel.All(Function(v) SupplierReturnRepository.IsOpen(v("status"))))
 
+        _tiles.SetItems(New TileItem() {
+            New TileItem("ITEMS", _items.Count.ToString()),
+            New TileItem("STILL OUT OF STOCK", Currency.Format(value)),
+            New TileItem("WAITING FOR A LETTER", pending.ToString()),
+            New TileItem("LETTER SENT", requested.ToString())})
+
         If pending + requested = 0 Then
             _lblSummary.Text = _items.Count.ToString() & If(_items.Count = 1, " item, settled.", " items, all settled.")
         Else
-            _lblSummary.Text = (pending + requested).ToString() & " still out of stock, worth " & Currency.Format(value) & "   |   " &
+            _lblSummary.Text = (pending + requested).ToString() & " still out of stock, worth " & Currency.Format(value) & "   " & ChrW(183) & "   " &
                                pending.ToString() & " waiting for a letter, " & requested.ToString() & " letter sent" &
-                               If(sel.Count > 0, "   |   " & sel.Count.ToString() & " selected", "")
+                               If(sel.Count > 0, "   " & ChrW(183) & "   " & sel.Count.ToString() & " selected", "   " & ChrW(183) & "   Select items (Ctrl+click) to settle them")
         End If
     End Sub
 
@@ -440,80 +426,76 @@ Public Class SupplierReturnsForm
         If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
         Dim row As DataRowView = TryCast(_supGrid.Rows(e.RowIndex).DataBoundItem, DataRowView)
         If row Is Nothing Then Return
-        e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground)
-        Using pen As New Pen(Color.FromArgb(238, 232, 232))
-            e.Graphics.DrawLine(pen, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1)
-        End Using
-        e.Graphics.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
-
-        Dim c As Rectangle = e.CellBounds
-        Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
-        Dim pending As Integer = CInt(row("pending"))
-        Dim pillW As Integer = 0
-        If pending > 0 Then
-            Dim pillText As String = pending.ToString() & " need a letter"
-            pillW = Pills.Measure(pillText)
-            Pills.PaintPill(e.Graphics, New Rectangle(c.Right - pillW - Theme.S(14), c.Y + Theme.S(10), pillW, Theme.S(24)), pillText,
-                            Color.FromArgb(255, 243, 219), Color.FromArgb(160, 100, 10))
-        End If
-        Dim x As Integer = c.X + Theme.S(14)
-        Dim w As Integer = c.Width - Theme.S(28)
-        TextRenderer.DrawText(e.Graphics, row("company_name").ToString(), NameFont,
-                              New Rectangle(x, c.Y + Theme.S(12), w - If(pillW > 0, pillW + Theme.S(12), 0), Theme.S(20)), Theme.TextDark, flags)
-        TextRenderer.DrawText(e.Graphics, row("company_address").ToString(), Theme.FontSmall,
-                              New Rectangle(x, c.Y + Theme.S(35), w, Theme.S(18)), Theme.TextMuted, flags)
+        Dim kind As TagKind
+        Dim tag As String = SupplierTag(row, kind)
         Dim n As Integer = CInt(row("items"))
-        TextRenderer.DrawText(e.Graphics, n.ToString() & If(n = 1, " item", " items") & "   |   " & Currency.Format(row("value")), Theme.FontSmall,
-                              New Rectangle(x, c.Y + Theme.S(56), w, Theme.S(18)), Theme.TextDark, flags)
+        ListCards.Paint(e, _supGrid.Rows(e.RowIndex).Selected,
+                        row("company_name").ToString(), Currency.Format(row("value")),
+                        row("company_address").ToString(), tag, kind,
+                        n.ToString() & If(n = 1, " item", " items"), "")
         e.Handled = True
     End Sub
 
-    Private Shared Sub StatusColors(status As String, ByRef back As Color, ByRef fore As Color)
+    Private Shared Function StatusKind(status As String) As TagKind
         Select Case status
             Case "pending"
-                back = Color.FromArgb(255, 243, 219) : fore = Color.FromArgb(160, 100, 10)
-            Case "requested"
-                back = Color.FromArgb(225, 236, 252) : fore = Color.FromArgb(30, 80, 160)
+                Return TagKind.Amber
+            Case "requested", "taken_back"
+                Return TagKind.Blue
             Case "replaced", "refunded"
-                back = Color.FromArgb(226, 246, 234) : fore = Color.FromArgb(22, 130, 60)
-            Case "taken_back"
-                back = Color.FromArgb(225, 236, 252) : fore = Color.FromArgb(30, 80, 160)
+                Return TagKind.Green
             Case Else
-                back = Color.FromArgb(238, 238, 238) : fore = Theme.TextMuted
+                Return TagKind.Grey
         End Select
-    End Sub
+    End Function
+
+    Private Shared Function ReasonKind(reason As String) As TagKind
+        Select Case reason
+            Case SupplierReturnRepository.Over
+                Return TagKind.Amber
+            Case SupplierReturnRepository.WrongItem
+                Return TagKind.Maroon
+            Case Else
+                Return TagKind.Red
+        End Select
+    End Function
 
     Private Sub OnItemPainting(sender As Object, e As DataGridViewCellPaintingEventArgs)
         If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
         Dim name As String = _grid.Columns(e.ColumnIndex).Name
-        If name <> "item" AndAlso name <> "status" Then Return
+        If name <> "item" AndAlso name <> "status" AndAlso name <> "reason" Then Return
         Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
         If row Is Nothing Then Return
-        e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground)
-        Using pen As New Pen(Color.FromArgb(238, 238, 238))
-            e.Graphics.DrawLine(pen, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1)
-        End Using
+        e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground Or DataGridViewPaintParts.Border)
         Dim c As Rectangle = e.CellBounds
-        Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
+        Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine
 
         If name = "item" Then
             Dim size As String = row("measurement").ToString()
+            Dim h1 As Integer = Theme.LineHeight(NameFont)
+            Dim h2 As Integer = Theme.LineHeight(Theme.Small12)
+            Dim top As Integer = c.Y + Math.Max(Theme.S(4), (c.Height - h1 - h2) \ 2)
             TextRenderer.DrawText(e.Graphics, row("name").ToString() & If(size.Length > 0, " " & size, ""), NameFont,
-                                  New Rectangle(c.X + Theme.S(10), c.Y + Theme.S(9), c.Width - Theme.S(14), Theme.S(20)), Theme.TextDark, flags)
+                                  New Rectangle(c.X + Theme.S(10), top, c.Width - Theme.S(14), h1), Theme.TextDark, flags)
             Dim line2 As String = "Marked " & Convert.ToDateTime(row("created_at")).ToString("MMM d, yyyy")
             If row("marked_by").ToString().Length > 0 Then line2 &= " by " & row("marked_by").ToString()
-            If row("note").ToString().Length > 0 Then line2 &= "   |   " & row("note").ToString()
-            TextRenderer.DrawText(e.Graphics, line2, Theme.FontSmall,
-                                  New Rectangle(c.X + Theme.S(10), c.Y + Theme.S(31), c.Width - Theme.S(14), Theme.S(18)), Theme.TextMuted, flags)
+            If row("note").ToString().Length > 0 Then line2 &= "  " & ChrW(183) & "  " & row("note").ToString()
+            TextRenderer.DrawText(e.Graphics, line2, Theme.Small12,
+                                  New Rectangle(c.X + Theme.S(10), top + h1, c.Width - Theme.S(14), h2), Theme.TextMuted, flags)
         Else
-            Dim st As String = row("status").ToString()
-            Dim text As String = SupplierReturnRepository.StatusText(st)
-            If st = "refunded" AndAlso Not IsDBNull(row("refund_amount")) Then text &= " " & Currency.Format(row("refund_amount"))
-            Dim back As Color, fore As Color
-            StatusColors(st, back, fore)
-            e.Graphics.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
-            Dim w As Integer = Math.Min(Pills.Measure(text), c.Width - Theme.S(12))
-            Pills.PaintPill(e.Graphics, New Rectangle(c.X + Theme.S(6), c.Y + (c.Height - Theme.S(24)) \ 2, w, Theme.S(24)), text, back, fore)
+            Dim text As String
+            Dim kind As TagKind
+            If name = "status" Then
+                Dim st As String = row("status").ToString()
+                text = SupplierReturnRepository.StatusText(st)
+                If st = "refunded" AndAlso Not IsDBNull(row("refund_amount")) Then text &= " " & Currency.Format(row("refund_amount"))
+                kind = StatusKind(st)
+            Else
+                text = SupplierReturnRepository.ReasonText(row("reason"))
+                kind = ReasonKind(row("reason").ToString())
+            End If
+            Dim w As Integer = Math.Min(Tags.Width(text), c.Width - Theme.S(16))
+            Tags.Paint(e.Graphics, New Rectangle(c.X + Theme.S(8), c.Y + (c.Height - Tags.Height()) \ 2, w, Tags.Height()), text, kind)
         End If
         e.Handled = True
     End Sub

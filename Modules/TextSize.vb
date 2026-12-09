@@ -22,7 +22,9 @@ Public Module TextSize
     End Function
 
     Public Function Current() As String
-        Dim v As String = LocalDevices.GetValue("text_size")
+        ' for screenshots of the screens at another size without changing this laptop's setting
+        Dim v As String = Environment.GetEnvironmentVariable("DTSIMS2_TEXT_SIZE")
+        If String.IsNullOrEmpty(v) Then v = LocalDevices.GetValue("text_size")
         For Each n As String In Names
             If String.Equals(n, v, StringComparison.OrdinalIgnoreCase) Then Return n
         Next

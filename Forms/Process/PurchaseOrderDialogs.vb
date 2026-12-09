@@ -219,8 +219,8 @@ Public Class OrderLineDialog
 
         _mode.Location = New Point(x, Theme.S(176))
         _qty.Location = New Point(x, Theme.S(250))
-        _pack.Location = New Point(x + Theme.S(176), Theme.S(250))
-        _cost.Location = New Point(x + Theme.S(176), Theme.S(176))
+        _pack.Location = New Point(x + Theme.S(220), Theme.S(250))
+        _cost.Location = New Point(x + Theme.S(220), Theme.S(176))
         _qty.MaxNumber = Units.MaxQty
         _pack.MaxNumber = 100000D
         _cost.MinNumber = 0.01D
@@ -469,16 +469,20 @@ End Class
 
 ''' <summary>
 ''' Delivery Management > New batch, when there are orders waiting: from a purchase order (its items load by
-''' themselves) or without an order (pick the supplier and add each product, like before).
+''' themselves) or without an order (pick the supplier and add each product, like before). The two choices are
+''' option cards; the order picker sits inside the first one.
 ''' </summary>
 Public Class NewDeliveryChoiceDialog
     Inherits ModalDialog
 
     Private ReadOnly _ids As New Dictionary(Of String, Integer)()
-    Private ReadOnly _fromOrder As New RadioButton()
-    Private ReadOnly _withoutOrder As New RadioButton()
-    Private ReadOnly _order As New ChoiceField("Purchase order (sent or partly received)", 560)
-    Private ReadOnly _scan As New InputField("Or scan the barcode on the printed order", InputKind.Text, 560, False)
+    Private ReadOnly _fromOrder As New OptionCard("From a purchase order",
+                                                  "The ordered items load by themselves; you only check what arrived.")
+    Private ReadOnly _withoutOrder As New OptionCard("Without an order",
+                                                     "Pick the supplier and add each product by hand, like today.")
+    Private ReadOnly _order As New ChoiceField("Purchase order", 500)
+    Private ReadOnly _scan As New InputField("Or scan the barcode on the printed order", InputKind.Text, 500, False)
+    Private ReadOnly _hint As New Label()
     Private ReadOnly _date As New DateField("Delivery date", 233)
     Private ReadOnly _next As New MaroonButton()
     Private ReadOnly _cancel As New MaroonButton()
@@ -488,37 +492,56 @@ Public Class NewDeliveryChoiceDialog
     Public Property DeliveryDate As Date = Date.Today
 
     Public Sub New(orders As DataTable)
-        MyBase.New("New delivery batch", "Is this delivery for a purchase order?", 640, 560)
+        MyBase.New("New delivery batch", "Is this delivery for a purchase order?", 640, 600)
         Dim x As Integer = Theme.S(40)
-        _fromOrder.Text = "From a purchase order: the ordered items load by themselves, you only check what arrived"
-        _withoutOrder.Text = "Without an order: pick the supplier and add each product by hand"
-        For Each rb As RadioButton In {_fromOrder, _withoutOrder}
-            rb.AutoSize = False
-            rb.Font = Theme.FontBase
-            rb.Size = New Size(Theme.S(560), Theme.S(44))
-            AddHandler rb.CheckedChanged, Sub(s, e) UpdateEnabled()
-        Next
-        _fromOrder.Location = New Point(x, Theme.S(100))
-        _order.Location = New Point(x + Theme.S(20), Theme.S(148))
-        _order.Width = Theme.S(540)
-        _scan.Location = New Point(x + Theme.S(20), Theme.S(222))
-        _scan.Width = Theme.S(540)
+        Dim w As Integer = Theme.S(560)
+
+        ' inside the first card: the order list, the barcode box and a hint
+        _hint.AutoSize = False
+        _hint.UseMnemonic = False
+        _hint.Font = Theme.Body13
+        _hint.ForeColor = Theme.TextMuted
+        _hint.BackColor = Color.Transparent
+        _hint.Text = "Only orders that are Sent or Partly received are listed. Scanning the barcode on a printed order also works."
+        _fromOrder.Width = w
+        Dim inner As Integer = _fromOrder.Width - Theme.S(14) - Theme.S(16) - Theme.S(12) - Theme.S(14)
+        _order.Width = inner
+        _scan.Width = inner
         _scan.SwallowEnter = True
         AddHandler _scan.EnterPressed, AddressOf OnScan
-        _withoutOrder.Location = New Point(x, Theme.S(300))
-        _date.Location = New Point(x, Theme.S(352))
+        Dim hintH As Integer = TextRenderer.MeasureText(_hint.Text, _hint.Font, New Size(inner, 4000), TextFormatFlags.WordBreak).Height + Theme.S(2)
+        _order.Location = New Point(0, 0)
+        _scan.Location = New Point(0, _order.Bottom + Theme.S(4))
+        _hint.SetBounds(0, _scan.Bottom + Theme.S(2), inner, hintH)
+        _fromOrder.Content.Controls.AddRange(New Control() {_order, _scan, _hint})
+        _fromOrder.ContentHeight = _hint.Bottom
+
+        Dim y As Integer = Theme.S(100)
+        _fromOrder.Location = New Point(x, y)
+        _fromOrder.Fit()
+        y = _fromOrder.Bottom + Theme.S(8)
+        _withoutOrder.Width = w
+        _withoutOrder.Location = New Point(x, y)
+        _withoutOrder.Fit()
+        y = _withoutOrder.Bottom + Theme.S(14)
+        AddHandler _fromOrder.CheckedChanged, Sub(s, e) UpdateEnabled()
+        AddHandler _withoutOrder.CheckedChanged, Sub(s, e) UpdateEnabled()
+
+        _date.Location = New Point(x, y)
         _date.MaxDate = Date.Today
         _date.Value = Date.Today
-        Message.SetBounds(x, Theme.S(428), Theme.S(560), Theme.S(36))
+        y = _date.Bottom + Theme.S(6)
+        Message.SetBounds(x, y, w, Theme.S(36))
+        y = Message.Bottom + Theme.S(8)
 
         _cancel.Text = "Cancel"
-        _cancel.MakeSecondary()
+        _cancel.MakeGrey()
         _cancel.Size = New Size(Theme.S(140), Theme.S(44))
-        _cancel.Location = New Point(Theme.S(300), Theme.S(470))
         AddHandler _cancel.Click, Sub(s, e) DialogResult = DialogResult.Cancel
         _next.Text = "Create batch"
         _next.Size = New Size(Theme.S(160), Theme.S(44))
-        _next.Location = New Point(Theme.S(460), Theme.S(470))
+        _next.Location = New Point(x + w - _next.Width, y)
+        _cancel.Location = New Point(_next.Left - Theme.S(8) - _cancel.Width, y)
         AddHandler _next.Click, AddressOf OnNext
 
         Dim names As New List(Of String)()
@@ -532,8 +555,8 @@ Public Class NewDeliveryChoiceDialog
         _order.SetChoices(names.ToArray())
         If names.Count > 0 Then _order.Value = names(0)
 
-        Controls.AddRange(New Control() {_fromOrder, _order, _scan, _withoutOrder, _date, _cancel, _next})
-        ClientSize = New Size(Theme.S(640), Theme.S(470) + Theme.S(44) + Theme.S(28))
+        Controls.AddRange(New Control() {_fromOrder, _withoutOrder, _date, _cancel, _next})
+        ClientSize = New Size(Theme.S(640), _next.Bottom + Theme.S(24))
         AcceptButton = _next
         CancelButton = _cancel
         _fromOrder.Checked = True

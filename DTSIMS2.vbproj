@@ -141,6 +141,7 @@
     <Compile Include="Controls\MaroonButton.vb">
       <SubType>Component</SubType>
     </Compile>
+    <Compile Include="Controls\DesignKit.vb" />
     <Compile Include="Forms\System\AuthShellForm.vb" />
     <Compile Include="Forms\System\ConnectionSettingsForm.vb" />
     <Compile Include="Forms\System\LoginForm.vb" />

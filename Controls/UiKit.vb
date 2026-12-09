@@ -15,10 +15,11 @@ Imports System.Windows.Forms
 ''' <summary>Rounded "pill" labels (role, status ...) and their colors.</summary>
 Public Module Pills
 
-    Private ReadOnly PillFont As Font = Theme.MakeFont("Segoe UI Semibold", 8.5F)
+    ' the design's tag: 12px semibold, padding 2 by 9, radius 10
+    Private ReadOnly PillFont As Font = Theme.FontPx(12, True)
 
     Public Function Measure(text As String) As Integer
-        Return TextRenderer.MeasureText(text, PillFont, New Size(2000, 100), TextFormatFlags.NoPadding).Width + 24
+        Return TextRenderer.MeasureText(text, PillFont, New Size(2000, 100), TextFormatFlags.NoPadding).Width + Theme.S(18)
     End Function
 
     ''' <summary>Draws a pill, left-aligned and vertically centered inside a grid cell.</summary>
@@ -29,7 +30,7 @@ Public Module Pills
 
     Public Sub PaintPill(g As Graphics, r As Rectangle, text As String, back As Color, fore As Color)
         g.SmoothingMode = SmoothingMode.AntiAlias
-        Using path As GraphicsPath = Theme.RoundedRect(r, r.Height \ 2)
+        Using path As GraphicsPath = Theme.RoundedRect(r, Math.Max(2, Math.Min(Theme.S(10), r.Height \ 2)))
             Using b As New SolidBrush(back)
                 g.FillPath(b, path)
             End Using
@@ -700,12 +701,84 @@ End Class
 ''' <summary>One modern, minimal look for every list in the system.</summary>
 Public Module GridStyle
 
+    Public ReadOnly HeaderFont As Font = Theme.FontPx(12, True)
+    Private ReadOnly Classic As New System.Runtime.CompilerServices.ConditionalWeakTable(Of DataGridView, Object)()
+
+    ''' <summary>A grid on the POS (or in a dialog opened from it) keeps the look it had before the new design.</summary>
+    Private Sub KeepPosLook(sender As Object, e As EventArgs)
+        Dim grid As DataGridView = DirectCast(sender, DataGridView)
+        If Not ClassicLook.IsPos(grid) Then Return
+        Dim mark As Object = Nothing
+        If Not Classic.TryGetValue(grid, mark) Then Classic.Add(grid, New Object())
+        grid.GridColor = Color.FromArgb(238, 238, 238)
+        grid.ColumnHeadersHeight = Theme.S(40)
+        With grid.ColumnHeadersDefaultCellStyle
+            .BackColor = Color.White
+            .SelectionBackColor = Color.White
+            .Font = Theme.FontCaption
+            .Padding = New Padding(Theme.S(10), 0, 0, 0)
+        End With
+        With grid.DefaultCellStyle
+            .Font = Theme.FontBase
+            .Padding = New Padding(Theme.S(10), 0, 0, 0)
+        End With
+    End Sub
+
+    ''' <summary>
+    ''' A column is never narrower than the values it shows on screen (Large text cut "₱3.00" to "₱3.0..."):
+    ''' the minimum width follows the widest shown value (up to a limit); when the columns no longer fit, the list
+    ''' scrolls sideways instead of cutting the numbers.
+    ''' </summary>
+    Public Sub FitContent(grid As DataGridView)
+        If grid.Columns.Count < 2 OrElse grid.Rows.Count = 0 Then Return
+        Dim cap As Integer = Theme.S(220)
+        For Each c As DataGridViewColumn In grid.Columns
+            If Not c.Visible OrElse c.AutoSizeMode <> DataGridViewAutoSizeColumnMode.NotSet AndAlso c.AutoSizeMode <> DataGridViewAutoSizeColumnMode.Fill Then Continue For
+            Dim need As Integer
+            Try
+                need = c.GetPreferredWidth(If(grid.Rows.Count <= 300, DataGridViewAutoSizeColumnMode.AllCellsExceptHeader, DataGridViewAutoSizeColumnMode.DisplayedCellsExceptHeader), True)
+            Catch
+                Continue For
+            End Try
+            need = Math.Min(cap, need + Theme.S(4))
+            If c.MinimumWidth < need Then SetMinWidth(c, need)
+        Next
+    End Sub
+
+    ''' <summary>Header cells: soft background, text in capitals, a thin line under the header.</summary>
+    Private Sub PaintHeader(sender As Object, e As DataGridViewCellPaintingEventArgs)
+        If e.RowIndex <> -1 OrElse e.ColumnIndex < 0 OrElse e.Handled Then Return
+        Dim grid As DataGridView = DirectCast(sender, DataGridView)
+        Dim mark As Object = Nothing
+        If Classic.TryGetValue(grid, mark) Then Return
+        Dim style As DataGridViewCellStyle = e.CellStyle
+        Using b As New SolidBrush(Theme.SoftBack)
+            e.Graphics.FillRectangle(b, e.CellBounds)
+        End Using
+        Using p As New Pen(Theme.HeadLine, 1.0F)
+            e.Graphics.DrawLine(p, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1)
+        End Using
+        Dim text As String = If(e.Value Is Nothing, "", e.Value.ToString().ToUpperInvariant())
+        Dim r As New Rectangle(e.CellBounds.X + style.Padding.Left, e.CellBounds.Y, e.CellBounds.Width - style.Padding.Horizontal, e.CellBounds.Height)
+        Dim flags As TextFormatFlags = TextFormatFlags.VerticalCenter Or TextFormatFlags.WordBreak Or TextFormatFlags.NoPrefix Or TextFormatFlags.NoPadding
+        Select Case style.Alignment
+            Case DataGridViewContentAlignment.MiddleRight, DataGridViewContentAlignment.TopRight, DataGridViewContentAlignment.BottomRight
+                flags = flags Or TextFormatFlags.Right
+            Case DataGridViewContentAlignment.MiddleCenter, DataGridViewContentAlignment.TopCenter, DataGridViewContentAlignment.BottomCenter
+                flags = flags Or TextFormatFlags.HorizontalCenter
+            Case Else
+                flags = flags Or TextFormatFlags.Left
+        End Select
+        TextRenderer.DrawText(e.Graphics, text, If(style.Font, HeaderFont), r, style.ForeColor, flags)
+        e.Handled = True
+    End Sub
+
     ''' <summary>Raises the column's MinimumWidth so each word of its header fits on a line (headers wrap between words).</summary>
     Public Sub FitHeader(grid As DataGridView, c As DataGridViewColumn)
         If c Is Nothing OrElse String.IsNullOrEmpty(c.HeaderText) Then Return
         Dim f As Font = If(grid.ColumnHeadersDefaultCellStyle.Font, Theme.FontCaption)
         Dim widest As Integer = 0
-        For Each word As String In c.HeaderText.Split(" "c)
+        For Each word As String In c.HeaderText.ToUpperInvariant().Split(" "c)
             widest = Math.Max(widest, TextRenderer.MeasureText(word, f).Width)
         Next
         Dim need As Integer = widest + Theme.S(10) + Theme.S(10)
@@ -746,33 +819,38 @@ Public Module GridStyle
         grid.BorderStyle = BorderStyle.None
         grid.BackgroundColor = Color.White
         grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal
-        grid.GridColor = Color.FromArgb(238, 238, 238)
+        grid.GridColor = Theme.RowLine
         grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
         grid.EnableHeadersVisualStyles = False
         grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None
         grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing
-        grid.ColumnHeadersHeight = Theme.S(40)
+        ' header: soft background, 12px semibold capitals, padding 8 by 10, a line under it
+        grid.ColumnHeadersHeight = Math.Max(Theme.S(36), Theme.LineHeight(HeaderFont) + Theme.S(16))
 
         With grid.ColumnHeadersDefaultCellStyle
-            .BackColor = Color.White
+            .BackColor = Theme.SoftBack
             .ForeColor = Theme.TextMuted
-            .Font = Theme.FontCaption
-            .SelectionBackColor = Color.White
+            .Font = HeaderFont
+            .SelectionBackColor = Theme.SoftBack
             .SelectionForeColor = Theme.TextMuted
             .Alignment = DataGridViewContentAlignment.MiddleLeft
-            .Padding = New Padding(Theme.S(10), 0, 0, 0)
+            .Padding = New Padding(Theme.S(10), 0, Theme.S(10), 0)
         End With
 
+        ' rows: 14px, padding 9 by 10, a light line between rows, light maroon when chosen
         With grid.DefaultCellStyle
             .BackColor = Color.White
             .ForeColor = Theme.TextDark
-            .Font = Theme.FontBase
+            .Font = Theme.Body14
             .SelectionBackColor = Theme.MaroonTint
             .SelectionForeColor = Theme.TextDark
-            .Padding = New Padding(Theme.S(10), 0, 0, 0)
+            .Padding = New Padding(Theme.S(10), 0, Theme.S(10), 0)
         End With
 
-        grid.RowTemplate.Height = Theme.S(rowHeight)
+        grid.RowTemplate.Height = Math.Max(Theme.S(rowHeight), Theme.LineHeight(Theme.Body14) + Theme.S(18))
+        AddHandler grid.CellPainting, AddressOf PaintHeader
+        AddHandler grid.HandleCreated, AddressOf KeepPosLook
+        AddHandler grid.DataBindingComplete, Sub(s, e) FitContent(grid)
 
         ' a column is never narrower than the longest word of its header (Large text cut "QUANTITY" to "TITY")
         AddHandler grid.ColumnAdded, Sub(s, e) FitHeader(grid, e.Column)
