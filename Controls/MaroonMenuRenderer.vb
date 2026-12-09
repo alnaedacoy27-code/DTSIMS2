@@ -223,6 +223,7 @@ Public Module NativeKeys
     Private Declare Function GetAncestor Lib "user32.dll" (hWnd As IntPtr, flags As Integer) As IntPtr
     Private Declare Function GetActiveWindow Lib "user32.dll" () As IntPtr
     Private Declare Function GetFocus Lib "user32.dll" () As IntPtr
+    Private Declare Function SetFocus Lib "user32.dll" (hWnd As IntPtr) As IntPtr
     Private Const GA_ROOT As Integer = 2
 
     ''' <summary>The top window (the main window, a dialog ...) that a window belongs to.</summary>
@@ -238,6 +239,11 @@ Public Module NativeKeys
     Public Function FocusWindow() As IntPtr
         Return GetFocus()
     End Function
+
+    ''' <summary>Gives the keyboard to this window itself (not to one of the controls in it).</summary>
+    Public Sub FocusOn(hWnd As IntPtr)
+        If hWnd <> IntPtr.Zero Then SetFocus(hWnd)
+    End Sub
 End Module
 
 ''' <summary>

@@ -236,6 +236,14 @@ Public Class MainMenuForm
 
     ' ------------------------------------------------------------------ content area
     Private Sub ClearContent()
+        ' THE cause of "menu needs two clicks / shortcuts stop": when the screen that has the keyboard is taken out of
+        ' the window, Windows Forms first moves it onto its hidden "parking" window, and the keyboard and the active
+        ' window went with it. Keys then went to that hidden window and the first menu click only brought this window
+        ' back. So the keyboard is moved to this window itself before the screen is taken out.
+        If IsHandleCreated AndAlso _content.ContainsFocus Then
+            ActiveControl = Nothing
+            NativeKeys.FocusOn(Handle)
+        End If
         For i As Integer = _content.Controls.Count - 1 To 0 Step -1
             Dim c As Control = _content.Controls(i)
             _content.Controls.RemoveAt(i)
@@ -665,7 +673,14 @@ Public Class MainMenuForm
         If IsDisposed OrElse Not IsHandleCreated Then Return
         BeginInvoke(New Action(
             Sub()
-                If IsDisposed OrElse _posMode OrElse ContainsFocus OrElse Form.ActiveForm IsNot Me Then Return
+                If IsDisposed OrElse _posMode OrElse ContainsFocus Then Return
+                ' only when this window, or the hidden parking window, is the active one: never take the keyboard
+                ' from a dialog or message box that is open
+                Dim active As IntPtr = NativeKeys.ActiveWindow()
+                Dim ac As Control = Control.FromHandle(active)
+                Dim parked As Boolean = ac IsNot Nothing AndAlso ac.GetType().Name = "ParkingWindow"
+                If active <> Handle AndAlso Not parked Then Return
+                If parked Then Activate()
                 If screen IsNot Nothing AndAlso Not screen.IsDisposed AndAlso screen.Parent Is _content Then
                     screen.SelectNextControl(Nothing, True, True, True, False)
                 End If
