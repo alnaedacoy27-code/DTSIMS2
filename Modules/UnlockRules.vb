@@ -26,9 +26,12 @@ Public Module UnlockRules
     Public Const NoEmailMessage As String = "There is no email address on this account. Ask the Superadmin or an administrator to unlock it."
     Public Const NoMobileMessage As String = "There is no mobile number on this account. Ask the Superadmin or an administrator to unlock it."
     Public Const SentEmailMessage As String = "An unlock code was sent to your email."
-    Public Const SentSmsMessage As String = "An unlock code was sent by text to your number."
+    Public Const SentSmsMessage As String = "An unlock code was sent by text to your number. It goes out from the laptop with the SMS modem; if it does not arrive, try Email me."
     Public Const NotWaitingMessage As String = "This account is not waiting. Log in with your password."
-    Public Const TooSoonMessage As String = "A code was sent less than 2 minutes ago. Wait a little, then ask again."
+    Public Const TooSoonMessage As String = "A code was sent this way less than 2 minutes ago. Wait a little, or try the other way (text or email)."
+    Public Const EmailNotSetUpMessage As String = "Email is not set up in this system yet. Try Text me, or ask the Superadmin or an administrator."
+    Public Const EmailFailedMessage As String = "The email could not be sent. Try Text me, or ask the Superadmin or an administrator."
+    Public Const TextFailedMessage As String = "The text could not be sent. Try Email me, or ask the Superadmin or an administrator."
     Public Const WrongCodeMessage As String = "That code is not right or has expired."
     Public Const UnlockedMessage As String = "Your account is unlocked. Log in again."
     Public Const EmailSubject As String = "DTSIMS2 unlock code"
@@ -65,9 +68,15 @@ Public Module UnlockRules
         Return Regex.IsMatch(If(code, "").Trim(), "^[0-9]{6}$")
     End Function
 
-    ''' <summary>Can a new code be sent? <paramref name="secondsSinceLastSent"/> is Nothing when none was sent.</summary>
-    Public Function CanResend(secondsSinceLastSent As Long?) As Boolean
-        Return Not secondsSinceLastSent.HasValue OrElse secondsSinceLastSent.Value >= ResendSeconds
+    ''' <summary>
+    ''' Can a new code be sent by <paramref name="channel"/>? The 2-minute wait only applies to the same way of
+    ''' sending: when a text does not come (no load on the modem), email can be tried at once, and the other way round.
+    ''' <paramref name="secondsSinceLastSent"/> is Nothing when no code was sent.
+    ''' </summary>
+    Public Function CanResend(secondsSinceLastSent As Long?, lastChannel As String, channel As String) As Boolean
+        If Not secondsSinceLastSent.HasValue Then Return True
+        If Not String.Equals(If(lastChannel, ""), If(channel, ""), StringComparison.Ordinal) Then Return True
+        Return secondsSinceLastSent.Value >= ResendSeconds
     End Function
 
     ''' <summary>Is the saved code still worth checking (not expired, tries left)?</summary>

@@ -36,5 +36,6 @@ CREATE TABLE IF NOT EXISTS `unlock_codes` (
   `expires_at` datetime NOT NULL,
   `tries` int NOT NULL DEFAULT 0,
   `sent_at` datetime NOT NULL,
+  `channel` varchar(10) NOT NULL DEFAULT 'sms',
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

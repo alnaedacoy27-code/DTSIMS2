@@ -56,8 +56,11 @@ Public Module SchemaUpgrade
             "`expires_at` datetime NOT NULL, " &
             "`tries` int NOT NULL DEFAULT 0, " &
             "`sent_at` datetime NOT NULL, " &
+            "`channel` varchar(10) NOT NULL DEFAULT 'sms', " &
             "PRIMARY KEY (`user_id`)" &
             ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci")
+        ' text or email: the 2-minute wait before a new code only applies to the same way of sending
+        AddColumnIfMissing(conn, "unlock_codes", "channel", "varchar(10) NOT NULL DEFAULT 'sms'")
     End Sub
 
     ' 12: one e-wallet / bank reference number per sale (unique key), and a token per checkout so pressing

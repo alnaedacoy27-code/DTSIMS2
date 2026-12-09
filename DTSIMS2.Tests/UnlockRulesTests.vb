@@ -28,11 +28,14 @@ Public Class UnlockRulesTests
     End Sub
 
     <TestMethod>
-    Public Sub CanResend_AfterTwoMinutes()
-        Assert.IsTrue(UnlockRules.CanResend(Nothing))
-        Assert.IsFalse(UnlockRules.CanResend(0))
-        Assert.IsFalse(UnlockRules.CanResend(119))
-        Assert.IsTrue(UnlockRules.CanResend(120))
+    Public Sub CanResend_AfterTwoMinutes_OnTheSameWayOnly()
+        Assert.IsTrue(UnlockRules.CanResend(Nothing, "", "email"))
+        Assert.IsFalse(UnlockRules.CanResend(0, "sms", "sms"))
+        Assert.IsFalse(UnlockRules.CanResend(119, "email", "email"))
+        Assert.IsTrue(UnlockRules.CanResend(120, "sms", "sms"))
+        ' no load on the modem: email can be tried right after a text, and the other way round
+        Assert.IsTrue(UnlockRules.CanResend(10, "sms", "email"))
+        Assert.IsTrue(UnlockRules.CanResend(10, "email", "sms"))
     End Sub
 
     <TestMethod>

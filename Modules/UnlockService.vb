@@ -31,7 +31,7 @@ Public Module UnlockService
             dt = Db.Table(
                 "SELECT u.id, u.username, u.role, u.is_active, u.is_locked, u.contact_number, u.email, " &
                 "COALESCE(u.locked_until > NOW(), 0) AS waiting, " &
-                "TIMESTAMPDIFF(SECOND, c.sent_at, NOW()) AS since_sent " &
+                "TIMESTAMPDIFF(SECOND, c.sent_at, NOW()) AS since_sent, c.channel AS last_channel " &
                 "FROM users u LEFT JOIN unlock_codes c ON c.user_id = u.id WHERE u.username = @u",
                 Db.Params("@u", username))
         Catch ex As Exception
@@ -64,18 +64,34 @@ Public Module UnlockService
         End If
 
         Dim since As Long? = If(row("since_sent") Is DBNull.Value, CType(Nothing, Long?), Convert.ToInt64(row("since_sent")))
-        If Not UnlockRules.CanResend(since) Then
+        If Not UnlockRules.CanResend(since, TextOf(row("last_channel")), ch) Then
             r.Message = UnlockRules.TooSoonMessage
             Return r
+        End If
+
+        If ch = UnlockRules.ChannelEmail Then
+            ' say so plainly (and keep any code already sent by text) when the shop's email account is not filled in
+            Dim mailReady As Boolean = False
+            Try
+                mailReady = EmailService.LoadSettings().IsSetUp
+            Catch
+            End Try
+            If Not mailReady Then
+                AuditLog.Write("UNLOCK_CODE_FAILED", "Login", "Could not email an unlock code to '" & realName &
+                               "': the shop's email is not set up (Utilities > Devices > Email)", userId, realName)
+                r.Message = UnlockRules.EmailNotSetUpMessage
+                Return r
+            End If
         End If
 
         Dim code As String = UnlockRules.NewCode()
         Try
             Db.NonQuery(
-                "INSERT INTO unlock_codes (user_id, code_hash, expires_at, tries, sent_at) " &
-                "VALUES (@id, @h, DATE_ADD(NOW(), INTERVAL " & UnlockRules.ValidSeconds & " SECOND), 0, NOW()) " &
-                "ON DUPLICATE KEY UPDATE code_hash = VALUES(code_hash), expires_at = VALUES(expires_at), tries = 0, sent_at = VALUES(sent_at)",
-                Db.Params("@id", userId, "@h", PasswordHasher.Hash(code)))
+                "INSERT INTO unlock_codes (user_id, code_hash, expires_at, tries, sent_at, channel) " &
+                "VALUES (@id, @h, DATE_ADD(NOW(), INTERVAL " & UnlockRules.ValidSeconds & " SECOND), 0, NOW(), @ch) " &
+                "ON DUPLICATE KEY UPDATE code_hash = VALUES(code_hash), expires_at = VALUES(expires_at), tries = 0, " &
+                "sent_at = VALUES(sent_at), channel = VALUES(channel)",
+                Db.Params("@id", userId, "@h", PasswordHasher.Hash(code), "@ch", ch))
         Catch ex As Exception
             r.Message = "The code could not be saved: " & ex.Message
             Return r
@@ -87,14 +103,14 @@ Public Module UnlockService
             If err.Length > 0 Then
                 AuditLog.Write("UNLOCK_CODE_FAILED", "Login", "Could not email an unlock code to '" & realName & "': " & err, userId, realName)
                 ForgetCode(userId)
-                r.Message = "The email could not be sent. " & UnlockRules.AskAdminMessage
+                r.Message = UnlockRules.EmailFailedMessage
                 Return r
             End If
         Else
             If Not SmsService.QueueSms(target, text) Then
                 AuditLog.Write("UNLOCK_CODE_FAILED", "Login", "Could not queue an unlock code text for '" & realName & "'", userId, realName)
                 ForgetCode(userId)
-                r.Message = "The text could not be sent. " & UnlockRules.AskAdminMessage
+                r.Message = UnlockRules.TextFailedMessage
                 Return r
             End If
         End If
