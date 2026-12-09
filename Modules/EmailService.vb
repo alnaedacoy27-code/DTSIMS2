@@ -92,10 +92,23 @@ Public Module EmailService
                 End Using
             End Using
             Return ""
-        Catch ex As SmtpException
-            Return "The mail server refused it: " & ex.Message
         Catch ex As Exception
-            Return "The email could not be sent: " & ex.Message
+            Return "The email could not be sent: " & Reason(ex)
         End Try
+    End Function
+
+    ''' <summary>
+    ''' The real reason behind an error: "Failure sending mail." only means "see the inner error", so every
+    ''' inner message is added (connection refused, certificate problem, wrong app password ...). Never holds the password.
+    ''' </summary>
+    Public Function Reason(ex As Exception) As String
+        Dim parts As New List(Of String)()
+        Dim e As Exception = ex
+        While e IsNot Nothing
+            Dim m As String = If(e.Message, "").Trim()
+            If m.Length > 0 AndAlso Not parts.Contains(m) Then parts.Add(m)
+            e = e.InnerException
+        End While
+        Return String.Join(" > ", parts.ToArray())
     End Function
 End Module
