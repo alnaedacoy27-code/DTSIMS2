@@ -65,8 +65,9 @@ End Class
 '''   -- @@key: value                          details (date, kind, who, schema version ...)
 '''   -- @@TABLE `name`                        then CREATE TABLE IF NOT EXISTS, DELETE FROM, INSERT INTO ... per table
 '''   -- @@TRIGGERS                            the triggers (for Workbench only; the app keeps the ones it has)
-'''   -- @@CHECKSUM sha256                     last line: proves the file is complete and unchanged
-''' A restore checks the checksum, only runs the statement shapes above (one statement at a time),
+'''   -- @@HMAC hmac-sha256                    last line: signed with this shop's own key (settings.backup_signing_key),
+'''                                            so a file changed outside the app is refused (older files end in -- @@CHECKSUM sha256)
+''' A restore works on a private copy of the file, checks its signature, only runs the statement shapes above (one statement at a time),
 ''' and replaces the data inside one transaction: it works completely or changes nothing.
 ''' </summary>
 Public Module BackupService
@@ -76,12 +77,18 @@ Public Module BackupService
     Private Const TableMarker As String = "-- @@TABLE "
     Private Const TriggersMarker As String = "-- @@TRIGGERS"
     Private Const ChecksumMarker As String = "-- @@CHECKSUM "
+    Public Const SignatureMarker As String = "-- @@HMAC "
+    Private Const SigningKeySetting As String = "backup_signing_key"
+
+    ''' <summary>What ValidateForRestore returns for a backup made before backups were signed: the screen asks before restoring it.</summary>
+    Public Const LegacyBackupMessage As String = "This backup was made before backups were signed. Restore it only if you made it yourself."
     Private Const FormatVersion As Integer = 1
     Private Const BatchChars As Integer = 512 * 1024
 
     ''' <summary>Data in these tables is never replaced by a restore: the backup history, the live-update log,
-    ''' queued text messages (old ones would be sent again) and the schema version.</summary>
-    Private ReadOnly KeepOnRestore As String() = {"backup_log", "change_log", "sms_queue", "schema_version"}
+    ''' queued text messages (old ones would be sent again), the schema version and this shop's settings
+    ''' (backup folder and the key that signs backups: an old backup must never replace them).</summary>
+    Private ReadOnly KeepOnRestore As String() = {"backup_log", "change_log", "sms_queue", "schema_version", "settings"}
 
     ''' <summary>Structure only: the live-update log is not worth saving.</summary>
     Private ReadOnly StructureOnly As String() = {"change_log"}
@@ -238,7 +245,7 @@ Public Module BackupService
                 Next
 
                 Using fs As New FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16)
-                    Using w As New HashedLineWriter(fs)
+                    Using w As New HashedLineWriter(fs, SigningKey())
                         w.Line(FileSignature)
                         w.Line(MetaPrefix & "format: " & FormatVersion)
                         w.Line(MetaPrefix & "created: " & stamp.ToString("yyyy-MM-dd HH:mm:ss", Inv))
@@ -432,7 +439,10 @@ Public Module BackupService
     End Sub
 
     ' ================================================================== check
-    ''' <summary>"" when the file is a complete, unchanged DTSIMS2 backup this app can restore; otherwise why not.</summary>
+    ''' <summary>
+    ''' "" when the file is a complete, unchanged DTSIMS2 backup signed by this shop; LegacyBackupMessage for an
+    ''' older, unsigned backup (the screen asks first); otherwise why it cannot be restored.
+    ''' </summary>
     Public Function ValidateForRestore(file As String) As String
         If Not System.IO.File.Exists(file) Then Return "The backup file no longer exists."
         Dim info As BackupInfo = ReadInfo(file)
@@ -441,49 +451,148 @@ Public Module BackupService
             Return "This backup was made by a newer version of the app (database version " & info.SchemaVersion & "). Update the app first."
         End If
         If info.SchemaVersion < 6 Then Return "This backup is too old to restore with this version of the app."
-        If Not ChecksumOk(file) Then Return "The backup file is incomplete or was changed after it was made. It cannot be restored."
-        Return ""
+        Select Case SignatureState(file)
+            Case "signed"
+                Return ""
+            Case "legacy"
+                Return LegacyBackupMessage
+            Case Else
+                Return "The backup file is incomplete or was changed after it was made, or it was made by another shop. It cannot be restored."
+        End Select
     End Function
 
-    Private Function ChecksumOk(file As String) As Boolean
-        Dim tailLen As Integer = ChecksumMarker.Length + 64 + 1
-        Using fs As New FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16)
-            If fs.Length <= tailLen Then Return False
-            fs.Seek(-tailLen, SeekOrigin.End)
-            Dim tail(tailLen - 1) As Byte
-            Dim got As Integer = 0
-            While got < tailLen
-                Dim k As Integer = fs.Read(tail, got, tailLen - got)
-                If k <= 0 Then Return False
-                got += k
-            End While
-            Dim t As String = Encoding.ASCII.GetString(tail)
-            If Not t.StartsWith(ChecksumMarker) OrElse t(t.Length - 1) <> ChrW(10) Then Return False
-            Dim expected As String = t.Substring(ChecksumMarker.Length, 64)
+    ''' <summary>"signed", "legacy" or "bad", checked with this shop's signing key.</summary>
+    Public Function SignatureState(file As String) As String
+        Return SignatureState(file, SigningKey())
+    End Function
 
-            fs.Seek(0, SeekOrigin.Begin)
-            Using sha As SHA256 = SHA256.Create()
-                Dim remaining As Long = fs.Length - tailLen
-                Dim buf(65535) As Byte
-                While remaining > 0
-                    Dim k As Integer = fs.Read(buf, 0, CInt(Math.Min(buf.Length, remaining)))
-                    If k <= 0 Then Return False
-                    sha.TransformBlock(buf, 0, k, Nothing, 0)
-                    remaining -= k
-                End While
-                sha.TransformFinalBlock(New Byte() {}, 0, 0)
-                Return String.Equals(ToHex(sha.Hash), expected, StringComparison.OrdinalIgnoreCase)
-            End Using
+    ''' <summary>
+    ''' "signed" when the last line is a matching -- @@HMAC line for <paramref name="key"/>;
+    ''' "legacy" when it is an older -- @@CHECKSUM line that matches the plain SHA-256 of the rest;
+    ''' "bad" otherwise (cut short, changed, or signed with another key).
+    ''' </summary>
+    Public Function SignatureState(file As String, key As Byte()) As String
+        Using fs As New FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16)
+            Dim expected As String = TailHex(fs, SignatureMarker)
+            If expected IsNot Nothing Then
+                Using h As New HMACSHA256(key)
+                    Dim actual As Byte() = HashBody(fs, fs.Length - (SignatureMarker.Length + 65), h)
+                    Return If(actual IsNot Nothing AndAlso SameHex(actual, expected), "signed", "bad")
+                End Using
+            End If
+            expected = TailHex(fs, ChecksumMarker)
+            If expected IsNot Nothing Then
+                ' older backups (before they were signed): plain SHA-256, kept only to recognise them
+                Using sha As SHA256 = SHA256.Create()
+                    Dim actual As Byte() = HashBody(fs, fs.Length - (ChecksumMarker.Length + 65), sha)
+                    Return If(actual IsNot Nothing AndAlso SameHex(actual, expected), "legacy", "bad")
+                End Using
+            End If
+            Return "bad"
         End Using
+    End Function
+
+    ''' <summary>The 64 hex characters of a last line "marker + hex + \n", or Nothing when the file does not end that way.</summary>
+    Private Function TailHex(fs As FileStream, marker As String) As String
+        Dim tailLen As Integer = marker.Length + 64 + 1
+        If fs.Length <= tailLen Then Return Nothing
+        fs.Seek(-tailLen, SeekOrigin.End)
+        Dim tail(tailLen - 1) As Byte
+        Dim got As Integer = 0
+        While got < tailLen
+            Dim k As Integer = fs.Read(tail, got, tailLen - got)
+            If k <= 0 Then Return Nothing
+            got += k
+        End While
+        Dim t As String = Encoding.ASCII.GetString(tail)
+        If Not t.StartsWith(marker, StringComparison.Ordinal) OrElse t(t.Length - 1) <> ChrW(10) Then Return Nothing
+        Dim hex As String = t.Substring(marker.Length, 64)
+        If Not Regex.IsMatch(hex, "^[0-9a-fA-F]{64}$") Then Return Nothing
+        Return hex
+    End Function
+
+    ''' <summary>The hash of the first <paramref name="length"/> bytes, or Nothing when the file is shorter.</summary>
+    Private Function HashBody(fs As FileStream, length As Long, h As HashAlgorithm) As Byte()
+        fs.Seek(0, SeekOrigin.Begin)
+        Dim remaining As Long = length
+        Dim buf(65535) As Byte
+        While remaining > 0
+            Dim k As Integer = fs.Read(buf, 0, CInt(Math.Min(buf.Length, remaining)))
+            If k <= 0 Then Return Nothing
+            h.TransformBlock(buf, 0, k, Nothing, 0)
+            remaining -= k
+        End While
+        h.TransformFinalBlock(New Byte() {}, 0, 0)
+        Return h.Hash
+    End Function
+
+    ''' <summary>Compares in the same time whatever the difference (a guess cannot be timed).</summary>
+    Private Function SameHex(actual As Byte(), expectedHex As String) As Boolean
+        Dim a As String = ToHex(actual)
+        Dim e As String = expectedHex.ToLowerInvariant()
+        If a.Length <> e.Length Then Return False
+        Dim diff As Integer = 0
+        For i As Integer = 0 To a.Length - 1
+            diff = diff Or (AscW(a(i)) Xor AscW(e(i)))
+        Next
+        Return diff = 0
+    End Function
+
+    ''' <summary>
+    ''' This shop's key for signing backups (32 random bytes in settings, shared by every laptop so a backup made
+    ''' on one laptop restores on another). Made the first time it is needed; if two laptops make it at the same
+    ''' moment, INSERT IGNORE keeps the first and both read that one back.
+    ''' </summary>
+    Private Function SigningKey() As Byte()
+        Dim k As Byte() = ReadSigningKey()
+        If k IsNot Nothing Then Return k
+        Dim fresh(31) As Byte
+        Using rng As RandomNumberGenerator = RandomNumberGenerator.Create()
+            rng.GetBytes(fresh)
+        End Using
+        Db.NonQuery("INSERT IGNORE INTO settings (setting_key, setting_value) VALUES (@k, @v)",
+                    Db.Params("@k", SigningKeySetting, "@v", Convert.ToBase64String(fresh)))
+        k = ReadSigningKey()
+        If k Is Nothing Then Throw New BackupException("The key that signs backups could not be saved in the database.")
+        Return k
+    End Function
+
+    Private Function ReadSigningKey() As Byte()
+        Dim o As Object = Db.Scalar("SELECT setting_value FROM settings WHERE setting_key = @k", Db.Params("@k", SigningKeySetting))
+        If o Is Nothing OrElse o Is DBNull.Value Then Return Nothing
+        Try
+            Dim b As Byte() = Convert.FromBase64String(o.ToString().Trim())
+            Return If(b.Length >= 32, b, Nothing)
+        Catch ex As FormatException
+            Throw New BackupException("The key that signs backups is damaged in the database settings.")
+        End Try
     End Function
 
     ' ================================================================== restore
     ''' <summary>
     ''' Replaces the data with the backup's. Run CreateBackup first (the screen does).
     ''' All-or-nothing: if any statement fails, the database stays as it was.
+    ''' Works on a private copy of the file, so the file cannot change between the check and the restore.
+    ''' <paramref name="allowOlderUnsigned"/>: the user confirmed restoring a backup made before backups were signed.
     ''' </summary>
-    Public Sub Restore(file As String, progress As Action(Of String))
+    Public Sub Restore(file As String, progress As Action(Of String), Optional allowOlderUnsigned As Boolean = False)
+        If Not System.IO.File.Exists(file) Then Throw New BackupException("The backup file no longer exists.")
+        Dim copy As String = Path.Combine(Path.GetTempPath(), "dtsims2-restore-" & Guid.NewGuid().ToString("N") & ".sql")
+        Try
+            Try
+                System.IO.File.Copy(file, copy, False)
+            Catch ex As Exception
+                Throw New BackupException("The backup file cannot be read: " & ex.Message)
+            End Try
+            RestoreFromCopy(copy, progress, allowOlderUnsigned)
+        Finally
+            TryDelete(copy)
+        End Try
+    End Sub
+
+    Private Sub RestoreFromCopy(file As String, progress As Action(Of String), allowOlderUnsigned As Boolean)
         Dim problem As String = ValidateForRestore(file)
+        If allowOlderUnsigned AndAlso problem = LegacyBackupMessage Then problem = ""
         If problem.Length > 0 Then Throw New BackupException(problem)
 
         Try
@@ -680,7 +789,7 @@ Public Module BackupService
         Return s.Substring(0, n)
     End Function
 
-    Friend Function ToHex(b As Byte()) As String
+    Public Function ToHex(b As Byte()) As String
         Dim sb As New StringBuilder(b.Length * 2)
         For Each x As Byte In b
             sb.Append(x.ToString("x2", Inv))
@@ -698,33 +807,35 @@ Public Module BackupService
 
 End Module
 
-''' <summary>Writes UTF-8 lines ending in \n and keeps a SHA-256 of everything written; Finish() adds the checksum line.</summary>
-Friend Class HashedLineWriter
+''' <summary>Writes UTF-8 lines ending in \n and keeps an HMAC-SHA256 of everything written; Finish() adds the signature line.</summary>
+Public Class HashedLineWriter
     Implements IDisposable
 
     Private ReadOnly _out As Stream
-    Private ReadOnly _sha As SHA256 = SHA256.Create()
+    Private ReadOnly _mac As HMACSHA256
     Private ReadOnly _enc As New UTF8Encoding(False)
 
-    Public Sub New(output As Stream)
+    ''' <param name="key">The shop's signing key (BackupService keeps it in settings).</param>
+    Public Sub New(output As Stream, key As Byte())
         _out = output
+        _mac = New HMACSHA256(key)
     End Sub
 
     Public Sub Line(text As String)
         Dim b As Byte() = _enc.GetBytes(text & ChrW(10))
-        _sha.TransformBlock(b, 0, b.Length, Nothing, 0)
+        _mac.TransformBlock(b, 0, b.Length, Nothing, 0)
         _out.Write(b, 0, b.Length)
     End Sub
 
     Public Sub Finish()
-        _sha.TransformFinalBlock(New Byte() {}, 0, 0)
-        Dim b As Byte() = _enc.GetBytes("-- @@CHECKSUM " & BackupService.ToHex(_sha.Hash) & ChrW(10))
+        _mac.TransformFinalBlock(New Byte() {}, 0, 0)
+        Dim b As Byte() = _enc.GetBytes(BackupService.SignatureMarker & BackupService.ToHex(_mac.Hash) & ChrW(10))
         _out.Write(b, 0, b.Length)
         _out.Flush()
     End Sub
 
     Public Sub Dispose() Implements IDisposable.Dispose
-        _sha.Dispose()
+        _mac.Dispose()
     End Sub
 End Class
 

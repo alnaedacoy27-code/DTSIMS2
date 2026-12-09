@@ -568,7 +568,12 @@ Public Class DatabaseSettingsForm
         Finally
             Cursor = Cursors.Default
         End Try
-        If problem.Length > 0 Then
+        Dim olderUnsigned As Boolean = (problem = BackupService.LegacyBackupMessage)
+        If olderUnsigned Then
+            ' made before backups were signed: the app cannot prove nobody changed it, so the owner decides
+            If Not Confirm(Me, "Restore a backup", problem & Environment.NewLine & Environment.NewLine &
+                           "Restore it anyway?", MessageBoxIcon.Warning) Then Return
+        ElseIf problem.Length > 0 Then
             Notify(Me, "Restore a backup", problem, MessageBoxIcon.Warning)
             Return
         End If
@@ -587,7 +592,7 @@ Public Class DatabaseSettingsForm
             Sub(report As Action(Of String))
                 report("Backing up the current system first...")
                 safety = BackupService.CreateBackup(folder, "pre_restore", "Automatic backup before restoring " & info.FileName, report)
-                BackupService.Restore(file, report)
+                BackupService.Restore(file, report, olderUnsigned)
             End Sub)
 
         If err IsNot Nothing Then
