@@ -559,6 +559,31 @@ Public Module PosRepository
 
                     ' ---- items, stock out, movements, oldest delivery first
                     For Each pl As Priced In priced
+                        ' oldest delivery first; the line's cost is what those batches cost, not the newest price
+                        Dim remaining As Decimal = pl.Qty
+                        Dim takes As New List(Of Tuple(Of Decimal, Decimal))()
+                        Dim batches As DataTable = Rows(conn, tx,
+                            "SELECT di.id, di.qty_remaining, di.cost_price FROM delivery_items di " &
+                            "INNER JOIN deliveries d ON d.id = di.delivery_id AND d.status = 'sent' " &
+                            "WHERE di.product_id = @p AND di.qty_remaining > 0 ORDER BY d.sent_at, di.id FOR UPDATE", "@p", pl.ProductId)
+                        For Each b As DataRow In batches.Rows
+                            If remaining <= 0D Then Exit For
+                            Dim take As Decimal = Math.Min(remaining, Convert.ToDecimal(b("qty_remaining")))
+                            Run(conn, tx, "UPDATE delivery_items SET qty_remaining = qty_remaining - @t WHERE id = @i", "@t", take, "@i", Convert.ToInt32(b("id")))
+                            takes.Add(Tuple.Create(take, Convert.ToDecimal(b("cost_price"))))
+                            remaining -= take
+                        Next
+                        If remaining > 0D Then
+                            ' the stock check passed, so the sale goes through; record that the batches and the stock disagree
+                            Run(conn, tx,
+                                "INSERT INTO audit_trail (user_id, username, action, module, description, device_name) VALUES (@u, @n, 'STOCK_DRIFT', 'POS', @d, @dev)",
+                                "@u", If(req.CashierId > 0, CObj(req.CashierId), Nothing), "@n", If(String.IsNullOrEmpty(AppSession.Username), Nothing, AppSession.Username),
+                                "@d", "Sold " & Units.Format(pl.Qty, pl.Unit) & " of " & (pl.Name & " " & pl.Size).Trim() & " on " & receiptNo &
+                                      " but delivery batches only had " & Units.Format(pl.Qty - remaining, pl.Unit) & " left",
+                                "@dev", Environment.MachineName)
+                        End If
+                        pl.Cost = FifoCost.UnitCost(takes, Math.Max(0D, remaining), pl.Cost)
+
                         Run(conn, tx,
                             "INSERT INTO sale_items (sale_id, product_id, product_name, measurement, unit, qty, unit_price, cost_price, line_total) " &
                             "VALUES (@s, @p, @n, @m, @un, @q, @u, @c, @l)",
@@ -574,18 +599,6 @@ Public Module PosRepository
                             "INSERT INTO inventory_movements (product_id, movement_type, qty_change, balance_after, reference_type, reference_id, user_id) " &
                             "VALUES (@p, 'sale_out', @q, @b, 'sale', @s, @u)",
                             "@p", pl.ProductId, "@q", -pl.Qty, "@b", balance, "@s", saleId, "@u", If(req.CashierId > 0, CObj(req.CashierId), Nothing))
-
-                        Dim remaining As Decimal = pl.Qty
-                        Dim batches As DataTable = Rows(conn, tx,
-                            "SELECT di.id, di.qty_remaining FROM delivery_items di " &
-                            "INNER JOIN deliveries d ON d.id = di.delivery_id AND d.status = 'sent' " &
-                            "WHERE di.product_id = @p AND di.qty_remaining > 0 ORDER BY d.sent_at, di.id FOR UPDATE", "@p", pl.ProductId)
-                        For Each b As DataRow In batches.Rows
-                            If remaining <= 0D Then Exit For
-                            Dim take As Decimal = Math.Min(remaining, Convert.ToDecimal(b("qty_remaining")))
-                            Run(conn, tx, "UPDATE delivery_items SET qty_remaining = qty_remaining - @t WHERE id = @i", "@t", take, "@i", Convert.ToInt32(b("id")))
-                            remaining -= take
-                        Next
                     Next
 
                     ' ---- the customer's points (and a line in the points history)
