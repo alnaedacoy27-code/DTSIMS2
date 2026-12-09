@@ -5,6 +5,7 @@ Imports System.Collections.Generic
 Imports System.Data
 Imports System.Drawing
 Imports System.Globalization
+Imports System.Threading.Tasks
 Imports System.Windows.Forms
 
 ''' <summary>
@@ -762,15 +763,27 @@ Public Class PosForm
     End Sub
 
     Private Sub LoadCategories()
+        Dim dt As DataTable = Nothing
+        Try
+            dt = CategoryRepository.GetAll()
+        Catch
+            dt = Nothing
+        End Try
+        ShowCategories(dt)
+    End Sub
+
+    ''' <summary>Fills the category list (Nothing = the read failed: keep at least "All categories").</summary>
+    Private Sub ShowCategories(dt As DataTable)
         Dim keep As Integer = CurrentCategoryId()
         _loading = True
         Try
+            If dt Is Nothing Then Throw New InvalidOperationException("no categories")
             _cat.Items.Clear()
             _catIds.Clear()
             _cat.Items.Add("All categories")
             _catIds.Add(0)
             Dim idx As Integer = 0
-            For Each r As DataRow In CategoryRepository.GetAll().Rows
+            For Each r As DataRow In dt.Rows
                 _cat.Items.Add(r("name").ToString())
                 _catIds.Add(Convert.ToInt32(r("id")))
                 If Convert.ToInt32(r("id")) = keep Then idx = _cat.Items.Count - 1
@@ -806,9 +819,21 @@ Public Class PosForm
     End Function
 
     Private Sub LoadDiscounts()
+        Dim dt As DataTable = Nothing
+        Try
+            dt = PosRepository.GetActiveDiscounts()
+        Catch
+            dt = Nothing
+        End Try
+        ShowDiscounts(dt)
+    End Sub
+
+    ''' <summary>Fills the discount list (Nothing = the read failed: keep at least "No discount").</summary>
+    Private Sub ShowDiscounts(dt As DataTable)
         Dim keep As Integer = CurrentDiscountId()
         _loading = True
         Try
+            If dt Is Nothing Then Throw New InvalidOperationException("no discounts")
             _cmbDiscount.Items.Clear()
             _discIds.Clear()
             _discPct.Clear()
@@ -816,7 +841,7 @@ Public Class PosForm
             _discIds.Add(0)
             _discPct.Add(0D)
             Dim idx As Integer = 0
-            For Each r As DataRow In PosRepository.GetActiveDiscounts().Rows
+            For Each r As DataRow In dt.Rows
                 Dim pct As Decimal = Convert.ToDecimal(r("percentage"))
                 _cmbDiscount.Items.Add(r("name").ToString() & "  (" & Percent.Format(pct) & ")")
                 _discIds.Add(Convert.ToInt32(r("id")))
@@ -848,19 +873,36 @@ Public Class PosForm
 
     Private Sub LoadStats()
         Try
-            Dim s As MyStats = PosRepository.GetMyStats(AppSession.UserId)
-            _cardCount.Value = s.Count.ToString()
-            _cardAmount.Value = Currency.Format(s.Amount)
+            ShowStats(PosRepository.GetMyStats(AppSession.UserId))
         Catch
             ' offline: keep what is shown
         End Try
     End Sub
 
+    Private Sub ShowStats(s As MyStats)
+        If s Is Nothing Then Return   ' offline: keep what is shown
+        _cardCount.Value = s.Count.ToString()
+        _cardAmount.Value = Currency.Format(s.Amount)
+    End Sub
+
     Private Sub LoadTiles()
+        If _loading Then Return
+        Dim dt As DataTable = Nothing
+        Dim problem As String = ""
+        Try
+            dt = PosRepository.GetSellable(_search.Value.Trim(), CurrentCategoryId())
+        Catch ex As Exception
+            problem = ex.Message
+        End Try
+        ShowTiles(dt, problem)
+    End Sub
+
+    ''' <summary>Shows the product tiles read for the current search and category (or why they could not be read).</summary>
+    Private Sub ShowTiles(dt As DataTable, problem As String)
         If _loading Then Return
         Dim scroll As Integer = _tiles.VerticalScroll.Value
         Try
-            Dim dt As DataTable = PosRepository.GetSellable(_search.Value.Trim(), CurrentCategoryId())
+            If dt Is Nothing Then Throw New InvalidOperationException(problem)
 
             _tiles.SuspendLayout()
             For i As Integer = _tiles.Controls.Count - 1 To 0 Step -1
@@ -913,14 +955,110 @@ Public Class PosForm
         LoadTiles()
     End Sub
 
+    ''' <summary>Everything the till shows from the database, read in one go away from the screen thread.</summary>
+    Private NotInheritable Class PosSnapshot
+        Public Search As String = ""
+        Public CategoryId As Integer
+        Public Categories As DataTable      ' Nothing = could not be read
+        Public Discounts As DataTable
+        Public VatRead As Boolean
+        Public VatPct As Decimal
+        Public Peso As Decimal
+        Public Spend As Decimal
+        Public Stats As MyStats
+        Public Tiles As DataTable
+        Public TilesProblem As String = ""
+    End Class
+
+    ''' <summary>Database reads only: no control is touched here (it runs on a worker thread).</summary>
+    Private Shared Function ReadSnapshot(search As String, categoryId As Integer, userId As Integer) As PosSnapshot
+        Dim s As New PosSnapshot()
+        s.Search = search
+        s.CategoryId = categoryId
+        Try
+            s.Categories = CategoryRepository.GetAll()
+        Catch
+            s.Categories = Nothing
+        End Try
+        Try
+            s.Discounts = PosRepository.GetActiveDiscounts()
+        Catch
+            s.Discounts = Nothing
+        End Try
+        Try
+            s.VatPct = VatRepository.GetActivePercentage()
+            s.Peso = Loyalty.PesoPerPoint()
+            s.Spend = Loyalty.SpendPerPoint()
+            s.VatRead = True
+        Catch
+            s.VatRead = False
+        End Try
+        Try
+            s.Stats = PosRepository.GetMyStats(userId)
+        Catch
+            s.Stats = Nothing
+        End Try
+        Try
+            s.Tiles = PosRepository.GetSellable(search, categoryId)
+        Catch ex As Exception
+            s.Tiles = Nothing
+            s.TilesProblem = ex.Message
+        End Try
+        Return s
+    End Function
+
+    ''' <summary>Puts a snapshot on screen, keeping the chosen category, discount and the search text.</summary>
+    Private Sub ShowSnapshot(s As PosSnapshot)
+        ShowCategories(s.Categories)
+        ShowDiscounts(s.Discounts)
+        If s.VatRead Then
+            _vatPct = s.VatPct
+            _peso = s.Peso
+            _spend = s.Spend
+        End If
+        ' the cashier typed or picked another category while reading: those tiles are out of date, and the
+        ' search / category change reloads them by itself
+        If _search.Value.Trim() = s.Search AndAlso CurrentCategoryId() = s.CategoryId Then
+            ShowTiles(s.Tiles, s.TilesProblem)
+        End If
+        ShowStats(s.Stats)
+        UpdateTotals()
+    End Sub
+
+    Private _liveBusy As Boolean
+    Private _liveAgain As Boolean
+
+    ''' <summary>Another laptop changed data: read it on a worker thread so the till never freezes.</summary>
     Private Sub OnLiveTimer(sender As Object, e As EventArgs)
         _liveTimer.Stop()
-        LoadCategories()
-        LoadDiscounts()
-        LoadVat()
-        LoadTiles()
-        LoadStats()
-        UpdateTotals()
+        If _liveBusy Then
+            _liveAgain = True
+            Return
+        End If
+        _liveBusy = True
+        _liveAgain = False
+        Dim search As String = _search.Value.Trim()
+        Dim categoryId As Integer = CurrentCategoryId()
+        Dim userId As Integer = AppSession.UserId
+        Task.Run(Function() ReadSnapshot(search, categoryId, userId)).ContinueWith(
+            Sub(t As Task(Of PosSnapshot))
+                Try
+                    If IsDisposed OrElse Not IsHandleCreated Then Return
+                    BeginInvoke(New Action(Sub() OnSnapshotRead(If(t.IsFaulted, Nothing, t.Result))))
+                Catch ex As InvalidOperationException
+                    ' the POS was closed meanwhile
+                End Try
+            End Sub)
+    End Sub
+
+    Private Sub OnSnapshotRead(s As PosSnapshot)
+        _liveBusy = False
+        If IsDisposed Then Return
+        If s IsNot Nothing Then ShowSnapshot(s)
+        If _liveAgain Then
+            _liveAgain = False
+            _liveTimer.Start()
+        End If
     End Sub
 
     ''' <summary>A barcode scanner types the code and presses Enter: add that item. Otherwise add the only match.</summary>

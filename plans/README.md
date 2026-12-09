@@ -16,7 +16,7 @@ Plan numbers match the findings in the audit. Plans 002, 003, 006, 013 and 014 a
 | 007 | Record sale cost from the batches sold (FIFO) | P2 | M | 005, owner decision | DONE (owner approved; manual two-delivery check pending) |
 | 010 | Sign backups and restore from a private copy | P2 | M | 005 | BLOCKED (STOP: settings is not in KeepOnRestore, so a restore would replace the signing key) |
 | 011 | Split supplier refunds without negative shares | P3 | S | 005 | DONE |
-| 012 | Keep the till responsive on live refresh | P3 | M | 005 | TODO |
+| 012 | Keep the till responsive on live refresh | P3 | M | 005 | DONE (two-laptop checks pending) |
 | 015 | Replace the stale README, add AGENTS.md | P3 | S | after 005 and 009 | TODO |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale)

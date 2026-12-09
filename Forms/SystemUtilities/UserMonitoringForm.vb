@@ -54,6 +54,25 @@ End Module
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class UserMonitoringForm
     Inherits Form
+    Implements ILiveForm
+
+    ''' <summary>Logins, logouts and heartbeats (user_sessions) and the activity feed (audit_trail).</summary>
+    Public ReadOnly Property WatchedTables As String() Implements ILiveForm.WatchedTables
+        Get
+            Return New String() {"user_sessions", "audit_trail"}
+        End Get
+    End Property
+
+    ''' <summary>Someone logged in or out, or did something: refresh straight away (no polling needed).</summary>
+    Public Sub RefreshData() Implements ILiveForm.RefreshData
+        Try
+            If _dutyHost.Visible Then Return    ' the duty records tab refreshes on the slow timer
+            RefreshSessions(False)
+            RefreshFeed(False)
+        Catch
+            ' database offline: the main window already shows it
+        End Try
+    End Sub
 
     Private Shared ReadOnly FeedWidth As Integer = Theme.S(360)
 
@@ -84,7 +103,6 @@ Public Class UserMonitoringForm
     Private ReadOnly _modeTabs As New PillTabs()
     Private ReadOnly _dutyHost As New Panel()
     Private _duty As DutyRecordsForm
-    Private _dutyPolls As Integer
     Private ReadOnly _tick As New Timer()
     Private ReadOnly _sinceFetch As New Stopwatch()
 
@@ -290,7 +308,8 @@ Public Class UserMonitoringForm
         RefreshSessions(True)
         RefreshFeed(True)
 
-        _poll.Interval = 2000
+        ' changes arrive through the live feed (RefreshData); this slow timer is only a safety net
+        _poll.Interval = 30000
         AddHandler _poll.Tick, AddressOf OnPoll
         _poll.Start()
 
@@ -302,12 +321,8 @@ Public Class UserMonitoringForm
     Private Sub OnPoll(sender As Object, e As EventArgs)
         Try
             If _dutyHost.Visible Then
-                ' on the duty records tab: refresh it about every 30 seconds (this timer runs every 2)
-                _dutyPolls += 1
-                If _dutyPolls >= 15 AndAlso _duty IsNot Nothing Then
-                    _dutyPolls = 0
-                    _duty.RefreshData()
-                End If
+                ' on the duty records tab: refresh it every poll (every 30 seconds)
+                If _duty IsNot Nothing Then _duty.RefreshData()
                 Return
             End If
             RefreshSessions(False)
