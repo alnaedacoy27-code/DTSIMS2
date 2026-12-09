@@ -51,11 +51,11 @@ $SUDO service mysql start > /dev/null 2>&1 || true
 for i in $(seq 1 30); do mysqladmin ping > /dev/null 2>&1 && break; sleep 1; done
 mysqladmin ping > /dev/null
 
-"$HERE/reset-db.sh"
+bash "$HERE/reset-db.sh"
 
 if [ "$API" = 1 ]; then
   [ -d "$MOBILE_REPO/DarwinTradingMobileAPI" ] || { echo "Phone app repo not found at $MOBILE_REPO (set MOBILE_REPO)"; exit 1; }
-  "$HERE/api.sh" restart
+  bash "$HERE/api.sh" restart
 fi
 
 cat <<EOF

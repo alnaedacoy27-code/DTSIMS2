@@ -9,8 +9,8 @@ about 30 days, so everything is recreated from these scripts.
 
 ```bash
 # both repos side by side: DTSIMS2/ and dtsim_mobile_app/ (or set MOBILE_REPO)
-DTSIMS2/sandbox/setup.sh       # installs MySQL 8, .NET 10 SDK and Flutter if missing, builds the DB, starts the server
-DTSIMS2/sandbox/run-tests.sh   # all checks, ends with SANDBOX OK or SANDBOX FAILED
+bash DTSIMS2/sandbox/setup.sh       # installs MySQL 8, .NET 10 SDK and Flutter if missing, builds the DB, starts the server
+bash DTSIMS2/sandbox/run-tests.sh   # all checks, ends with SANDBOX OK or SANDBOX FAILED
 ```
 
 | Script | What it does |

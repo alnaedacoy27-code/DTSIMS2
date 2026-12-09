@@ -35,8 +35,8 @@ if want flutter; then
     bash -c "cd '$MOBILE_REPO/darwin_trading_mobile' && flutter test"
 fi
 if want smoke; then
-  "$HERE/reset-db.sh" > /tmp/t-reset.log 2>&1 || { tail /tmp/t-reset.log; }
-  step "Phone server against the sandbox database (smoke)" /tmp/t-smoke.log "$HERE/smoke-api.sh"
+  bash "$HERE/reset-db.sh" > /tmp/t-reset.log 2>&1 || { tail /tmp/t-reset.log; }
+  step "Phone server against the sandbox database (smoke)" /tmp/t-smoke.log bash "$HERE/smoke-api.sh"
 fi
 
 echo; echo "Summary"; printf '  %s\n' "${RESULTS[@]}"
