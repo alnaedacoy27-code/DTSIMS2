@@ -250,6 +250,7 @@ Public Class MainMenuForm
         _content.Controls.Add(homeView)
         _currentKey = ""
         MarkCurrentMenu()
+        KeepKeyboardHere(Nothing)    ' the home screen: the window itself takes the keys
         SessionTracker.SetModuleAsync("Home")
     End Sub
 
@@ -281,6 +282,7 @@ Public Class MainMenuForm
         frm.Show()
         _currentKey = info.Key
         MarkCurrentMenu()
+        KeepKeyboardHere(frm)
         SessionTracker.SetModuleAsync(info.Title)
 
         ' after a restore the accounts may be different: log in again
@@ -566,6 +568,8 @@ Public Class MainMenuForm
     Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
         ' the POS has its own keys, and leaving it by accident would lose the sale
         If Not _posMode AndAlso (msg.Msg = &H100 OrElse msg.Msg = &H104) Then   ' WM_KEYDOWN / WM_SYSKEYDOWN
+            ' any other key after Alt: Windows sees it, so letting go of Alt does not open the menu bar
+            If keyData <> (Keys.Menu Or Keys.Alt) Then _eatAltRelease = False
             ' opened after this key is finished: the screen that has the key is closed by the switch
             If keyData = HomeShortcut Then
                 If _currentKey.Length > 0 Then
@@ -573,6 +577,7 @@ Public Class MainMenuForm
                                                If Not BlockedByDatabaseTask() Then ShowHome()
                                            End Sub))
                 End If
+                _eatAltRelease = True
                 Return True
             End If
             For Each m As ModuleInfo In ModuleCatalog.All
@@ -580,11 +585,50 @@ Public Class MainMenuForm
                 If Not Permissions.CanAccess(AppSession.Role, m.Key) Then Exit For   ' not theirs: let the key through
                 Dim target As ModuleInfo = m
                 If target.Key <> _currentKey Then BeginInvoke(New Action(Sub() OpenModule(target)))   ' already open: keep what is typed
+                _eatAltRelease = (keyData And Keys.Alt) = Keys.Alt
                 Return True
             Next
         End If
         Return MyBase.ProcessCmdKey(msg, keyData)
     End Function
+
+    ' True right after an Alt+letter shortcut was used here.
+    Private _eatAltRelease As Boolean
+
+    ''' <summary>
+    ''' Why the shortcuts stopped working and the menu needed two clicks: an Alt shortcut (Alt+P ...) is used up here,
+    ''' so Windows never sees the letter and thinks Alt was pressed on its own. Letting go of Alt then put the menu bar
+    ''' in keyboard mode (as if Alt alone was pressed), which swallowed the next shortcuts and the first click on the
+    ''' menu. That one "Alt alone" message is ignored now when it follows a shortcut.
+    ''' </summary>
+    Protected Overrides Sub WndProc(ByRef m As Message)
+        Const WM_SYSCOMMAND As Integer = &H112
+        Const SC_KEYMENU As Long = &HF100
+        If m.Msg = WM_SYSCOMMAND AndAlso (m.WParam.ToInt64() And &HFFF0L) = SC_KEYMENU AndAlso _eatAltRelease Then
+            _eatAltRelease = False
+            If m.LParam = IntPtr.Zero Then      ' Alt let go (not Alt+letter for a menu mnemonic)
+                m.Result = IntPtr.Zero
+                Return
+            End If
+        End If
+        MyBase.WndProc(m)
+    End Sub
+
+    ''' <summary>
+    ''' After switching screens, makes sure the keyboard is somewhere in this window. The screen that had the keyboard
+    ''' was just closed, and without this the keys went nowhere: shortcuts stopped and the menu took two clicks.
+    ''' Screens that put the keyboard somewhere themselves (a search box) are left as they are.
+    ''' </summary>
+    Private Sub KeepKeyboardHere(screen As Control)
+        BeginInvoke(New Action(
+            Sub()
+                If IsDisposed OrElse _posMode OrElse ContainsFocus OrElse Form.ActiveForm IsNot Me Then Return
+                If screen IsNot Nothing AndAlso Not screen.IsDisposed AndAlso screen.Parent Is _content Then
+                    screen.SelectNextControl(Nothing, True, True, True, False)
+                End If
+                If Not ContainsFocus Then Focus()
+            End Sub))
+    End Sub
 
     Protected Overrides Sub OnKeyDown(e As KeyEventArgs)
 #If DEBUG Then
