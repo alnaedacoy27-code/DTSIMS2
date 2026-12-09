@@ -1,5 +1,17 @@
 # Changes added to DTSIMS2
 
+## The DARWIN TRADING name on screen (no database change)
+
+- Text people see now says DARWIN TRADING instead of DTSIMS2: the unlock email and text, the test email,
+  the backup and restore windows, "not a backup file", the printer test page, "already open on this computer"
+  and "newer version" messages.
+- New backups start with `-- DARWIN TRADING BACKUP`, are named `DARWIN-TRADING_<date>.sql` and go by default
+  to `Documents\DARWIN TRADING Backups`. Older backups (`-- DTSIMS2 BACKUP`, `DTSIMS2_<date>.sql`) still restore,
+  and when no folder is chosen in Settings the old `Documents\DTSIMS2 Backups` folder is still listed. Nothing is
+  moved or deleted. A folder chosen in Settings is used as before.
+- Unchanged on purpose (existing installs rely on them): the program file `DTSIMS2.exe`, the project and code
+  names, the `%APPDATA%\DTSIMS2` folder (connection and device settings), the database and its settings keys.
+
 ## A growing wait after wrong passwords (no database change)
 
 - Every 3 wrong passwords in a row make the account wait, and each round waits longer:

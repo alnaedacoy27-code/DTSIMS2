@@ -549,8 +549,8 @@ Public Class DatabaseSettingsForm
     Private Sub OnRestoreFromFile(sender As Object, e As EventArgs)
         If BackupService.IsBusy Then Return
         Using ofd As New OpenFileDialog()
-            ofd.Title = "Choose a DTSIMS2 backup to restore"
-            ofd.Filter = "DTSIMS2 backup (*.sql)|*.sql"
+            ofd.Title = "Choose a DARWIN TRADING backup to restore"
+            ofd.Filter = "DARWIN TRADING backup (*.sql)|*.sql"
             ofd.CheckFileExists = True
             If Directory.Exists(_folder) Then ofd.InitialDirectory = _folder
             If ofd.ShowDialog(OwnerOf(Me)) <> DialogResult.OK Then Return

@@ -152,7 +152,7 @@ Public Module PrinterTools
         Using doc As New PrintDocument()
             doc.PrinterSettings.PrinterName = printerName
             If Not doc.PrinterSettings.IsValid Then Throw New InvalidOperationException("Windows does not know a printer named '" & printerName & "'.")
-            doc.DocumentName = "DTSIMS2 printer test"
+            doc.DocumentName = "DARWIN TRADING printer test"
             doc.PrintController = New StandardPrintController()
             doc.OriginAtMargins = True
             doc.DefaultPageSettings.Margins = New Margins(24, 24, 6, 6)

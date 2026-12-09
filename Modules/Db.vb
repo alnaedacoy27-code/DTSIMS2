@@ -129,7 +129,7 @@ Public Module Db
                     If v > RequiredSchemaVersion Then
                         ' an older copy of the app must not keep working on a database a newer version has changed
                         ' (it would skip newer rules: one computer per account, payment checks ...)
-                        message = "This database is used by a newer version of DTSIMS2 (database version " & v &
+                        message = "This database is used by a newer version of the DARWIN TRADING app (database version " & v &
                                   ", this copy knows up to " & RequiredSchemaVersion & "). Install the latest version of the app."
                         Return DbStatus.SchemaOutdated
                     End If

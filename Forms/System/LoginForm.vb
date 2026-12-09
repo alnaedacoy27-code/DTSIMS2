@@ -108,11 +108,11 @@ Public Class LoginForm
                          "another window on this computer", d))
         Next
         Dim where As String = String.Join(", ", names.ToArray())
-        ' only an old DTSIMS2 window left open on this same PC: say that, not "another computer"
+        ' only an old app window left open on this same PC: say that, not "another computer"
         Dim sameComputer As Boolean = devices.TrueForAll(Function(d As String) String.Equals(d, Environment.MachineName, StringComparison.OrdinalIgnoreCase))
         Dim answer As DialogResult = MessageBox.Show(Me,
             If(sameComputer,
-               "DTSIMS2 is already open on this computer with this account, in another window." & Environment.NewLine & Environment.NewLine &
+               "DARWIN TRADING is already open on this computer with this account, in another window." & Environment.NewLine & Environment.NewLine &
                "If you continue, that window will be logged off (anything not saved in it is lost).",
                "This account is already logged in on another computer: " & where & "." & Environment.NewLine & Environment.NewLine &
                "One account can be used on one computer and one phone at the same time. If you continue, it will be logged off " &

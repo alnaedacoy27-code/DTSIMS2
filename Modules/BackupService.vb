@@ -61,7 +61,7 @@ End Class
 ''' <summary>
 ''' Backups of the whole database as one .sql file, written by the app itself (no mysqldump needed).
 ''' The file can also be run in MySQL Workbench. Layout:
-'''   -- DTSIMS2 BACKUP                       first line (signature)
+'''   -- DARWIN TRADING BACKUP                first line (signature; older files: -- DTSIMS2 BACKUP)
 '''   -- @@key: value                          details (date, kind, who, schema version ...)
 '''   -- @@TABLE `name`                        then CREATE TABLE IF NOT EXISTS, DELETE FROM, INSERT INTO ... per table
 '''   -- @@TRIGGERS                            the triggers (for Workbench only; the app keeps the ones it has)
@@ -72,7 +72,13 @@ End Class
 ''' </summary>
 Public Module BackupService
 
-    Public Const FileSignature As String = "-- DTSIMS2 BACKUP"
+    Public Const FileSignature As String = "-- DARWIN TRADING BACKUP"
+    ''' <summary>The first line of backups made before the DARWIN TRADING name: still accepted.</summary>
+    Public Const OldFileSignature As String = "-- DTSIMS2 BACKUP"
+    ''' <summary>The default backup folder under Documents (when Settings has none).</summary>
+    Public Const DefaultFolderName As String = "DARWIN TRADING Backups"
+    ''' <summary>The default folder before the DARWIN TRADING name: its backups are still listed and restorable.</summary>
+    Public Const OldDefaultFolderName As String = "DTSIMS2 Backups"
     Private Const MetaPrefix As String = "-- @@"
     Private Const TableMarker As String = "-- @@TABLE "
     Private Const TriggersMarker As String = "-- @@TRIGGERS"
@@ -125,9 +131,42 @@ Public Module BackupService
             v = ""
         End Try
         If v.Length = 0 Then
-            v = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "DTSIMS2 Backups")
+            v = DefaultFolder()
         End If
         Return v.Replace("/"c, "\"c)
+    End Function
+
+    ''' <summary>The default backup folder under Documents (used when Settings has no folder).</summary>
+    Public Function DefaultFolder() As String
+        Return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), DefaultFolderName)
+    End Function
+
+    ''' <summary>
+    ''' The folders whose backups are shown: the chosen folder and, when that is the default one, also the old
+    ''' default "DTSIMS2 Backups" folder, so backups made before the DARWIN TRADING name can still be restored.
+    ''' Nothing is moved or deleted.
+    ''' </summary>
+    Public Function FoldersToList(folder As String) As List(Of String)
+        Dim result As New List(Of String)()
+        If String.IsNullOrWhiteSpace(folder) Then Return result
+        result.Add(folder)
+        If SameFolder(folder, DefaultFolder()) Then
+            result.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), OldDefaultFolderName))
+        End If
+        Return result
+    End Function
+
+    Private Function SameFolder(a As String, b As String) As Boolean
+        Try
+            Return String.Equals(Path.GetFullPath(a).TrimEnd("\"c), Path.GetFullPath(b).TrimEnd("\"c), StringComparison.OrdinalIgnoreCase)
+        Catch
+            Return False
+        End Try
+    End Function
+
+    ''' <summary>True for the first line of a backup: the DARWIN TRADING one, or the DTSIMS2 one of older backups.</summary>
+    Public Function IsSignatureLine(line As String) As Boolean
+        Return line = FileSignature OrElse line = OldFileSignature
     End Function
 
     Public Sub SetFolder(folder As String)
@@ -149,19 +188,21 @@ Public Module BackupService
     End Function
 
     ' ================================================================== list / read
-    ''' <summary>Every DTSIMS2 backup in the folder, newest first. Other .sql files are ignored.</summary>
+    ''' <summary>Every DARWIN TRADING backup in the folder (and, for the default folder, the old "DTSIMS2 Backups" one), newest first. Other .sql files are ignored.</summary>
     Public Function ListBackups(folder As String) As List(Of BackupInfo)
         Dim result As New List(Of BackupInfo)()
-        If String.IsNullOrWhiteSpace(folder) OrElse Not Directory.Exists(folder) Then Return result
-        For Each f As String In Directory.GetFiles(folder, "*.sql", SearchOption.TopDirectoryOnly)
-            Dim info As BackupInfo = ReadInfo(f)
-            If info.IsBackup Then result.Add(info)
+        For Each d As String In FoldersToList(folder)
+            If Not Directory.Exists(d) Then Continue For
+            For Each f As String In Directory.GetFiles(d, "*.sql", SearchOption.TopDirectoryOnly)
+                Dim info As BackupInfo = ReadInfo(f)
+                If info.IsBackup Then result.Add(info)
+            Next
         Next
         result.Sort(Function(a, b) b.CreatedAt.CompareTo(a.CreatedAt))
         Return result
     End Function
 
-    ''' <summary>Reads the details at the top of a file. IsBackup = False when it is not a DTSIMS2 backup.</summary>
+    ''' <summary>Reads the details at the top of a file. IsBackup = False when it is not a DARWIN TRADING (or older DTSIMS2) backup.</summary>
     Public Function ReadInfo(file As String) As BackupInfo
         Dim info As New BackupInfo()
         info.FilePath = file
@@ -171,7 +212,7 @@ Public Module BackupService
             info.SizeBytes = fi.Length
             info.CreatedAt = fi.LastWriteTime
             Using sr As New StreamReader(file, New UTF8Encoding(False), False)
-                If sr.ReadLine() <> FileSignature Then Return info
+                If Not IsSignatureLine(sr.ReadLine()) Then Return info
                 For i As Integer = 1 To 30
                     Dim line As String = sr.ReadLine()
                     If line Is Nothing OrElse Not line.StartsWith(MetaPrefix) Then Exit For
@@ -219,7 +260,7 @@ Public Module BackupService
 
         Dim stamp As DateTime = DateTime.Now
         Dim suffix As String = If(kind = "manual", "", "_" & kind.Replace("pre_", "before-"))
-        Dim name As String = "DTSIMS2_" & stamp.ToString("yyyy-MM-dd_HHmmss", Inv) & suffix & ".sql"
+        Dim name As String = "DARWIN-TRADING_" & stamp.ToString("yyyy-MM-dd_HHmmss", Inv) & suffix & ".sql"
         Dim full As String = Path.Combine(folder, name)
         Dim n As Integer = 2
         While File.Exists(full)
@@ -259,7 +300,7 @@ Public Module BackupService
                         w.Line(MetaPrefix & "rows: " & total)
                         w.Line(MetaPrefix & "computer: " & OneLine(Environment.MachineName))
                         w.Line("--")
-                        w.Line("-- Restore it from the DTSIMS2 app: Settings > Database Settings > Restore.")
+                        w.Line("-- Restore it from the DARWIN TRADING app: Settings > Database Settings > Restore.")
                         w.Line("-- Do not edit this file: the last line is a checksum and an edited file is refused.")
                         w.Line("-- It holds every record, including password hashes: keep it somewhere safe.")
                         w.Line("SET NAMES utf8mb4;")
@@ -446,7 +487,7 @@ Public Module BackupService
     Public Function ValidateForRestore(file As String) As String
         If Not System.IO.File.Exists(file) Then Return "The backup file no longer exists."
         Dim info As BackupInfo = ReadInfo(file)
-        If Not info.IsBackup Then Return "This is not a DTSIMS2 backup file."
+        If Not info.IsBackup Then Return "This is not a DARWIN TRADING backup file."
         If info.SchemaVersion > Db.RequiredSchemaVersion Then
             Return "This backup was made by a newer version of the app (database version " & info.SchemaVersion & "). Update the app first."
         End If
@@ -717,14 +758,17 @@ Public Module BackupService
     End Function
 
     ' ================================================================== delete
-    ''' <summary>Moves a backup file to the Recycle Bin (only DTSIMS2 backups inside the backup folder).</summary>
+    ''' <summary>Moves a backup file to the Recycle Bin (only backups inside the backup folder, or the old default one).</summary>
     Public Sub DeleteBackup(file As String, folder As String)
         Dim full As String = Path.GetFullPath(file)
-        Dim dir As String = Path.GetFullPath(folder).TrimEnd("\"c)
-        If Not String.Equals(Path.GetDirectoryName(full), dir, StringComparison.OrdinalIgnoreCase) Then
+        Dim inside As Boolean = False
+        For Each d As String In FoldersToList(folder)
+            If SameFolder(Path.GetDirectoryName(full), d) Then inside = True
+        Next
+        If Not inside Then
             Throw New BackupException("Only backups in the backup folder can be deleted here.")
         End If
-        If Not ReadInfo(full).IsBackup Then Throw New BackupException("This is not a DTSIMS2 backup file.")
+        If Not ReadInfo(full).IsBackup Then Throw New BackupException("This is not a DARWIN TRADING backup file.")
         Try
             Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(full, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
                                                               Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin)
