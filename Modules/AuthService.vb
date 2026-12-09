@@ -10,6 +10,25 @@ Public Module AuthService
     Public Const MaxFailedAttempts As Integer = 5
     Public Const LockMinutes As Integer = 15
 
+    ''' <summary>
+    ''' The Superadmin is never locked out, but every wrong password makes the next try wait longer:
+    ''' 3 wrong = 30 seconds, then 1, 2, 4 ... up to 15 minutes. It is kept in the database, so restarting the app does not reset it.
+    ''' </summary>
+    Public Sub RecordSuperadminFailure(userId As Integer)
+        Try
+            ' MySQL runs SET left to right: in locked_until, failed_attempts already holds the new count
+            Db.NonQuery(
+                "UPDATE users SET " &
+                "failed_attempts = failed_attempts + 1, " &
+                "locked_until = IF(failed_attempts >= 3, " &
+                "DATE_ADD(NOW(), INTERVAL LEAST(900, 30 * POW(2, failed_attempts - 3)) SECOND), locked_until) " &
+                "WHERE id = @id",
+                Db.Params("@id", userId))
+        Catch ex As Exception
+            AuditLog.Write("ERROR", "Login", "Could not record a wrong Superadmin password: " & ex.Message)
+        End Try
+    End Sub
+
     Public Function SuperadminExists() As Boolean
         Return Convert.ToInt32(Db.Scalar("SELECT COUNT(*) FROM users WHERE role = 'superadmin'")) > 0
     End Function
@@ -100,9 +119,14 @@ Public Module AuthService
         ' the Superadmin can never be locked out, however many wrong passwords are typed
         Dim isSuper As Boolean = (Permissions.NormalizeRole(row("role").ToString()) = "superadmin")
 
-        If Not isSuper AndAlso Convert.ToInt32(row("temp_locked")) = 1 Then
+        If Convert.ToInt32(row("temp_locked")) = 1 Then
             Dim mins As Integer = Math.Max(1, Convert.ToInt32(row("mins_left")))
-            message = "Too many failed attempts. Try again in about " & mins & " minute(s)."
+            If isSuper Then
+                ' not a lock: only a wait that grows with each wrong password
+                message = "Too many wrong passwords. Wait about " & mins & " minute(s) and try again."
+            Else
+                message = "Too many failed attempts. Try again in about " & mins & " minute(s)."
+            End If
             Return False
         End If
         If Not isSuper AndAlso Convert.ToInt32(row("is_locked")) = 1 Then
@@ -116,9 +140,9 @@ Public Module AuthService
 
         If Not PasswordHasher.Verify(password, row("password_hash").ToString()) Then
             If isSuper Then
-                ' never locked: a short pause only slows down guessing; every attempt is recorded
+                ' never locked: a growing wait (kept in the database) slows down guessing; every attempt is recorded
                 AuditLog.Write("LOGIN_FAILED", "Login", "Wrong password for the Superadmin '" & realName & "'", userId, realName)
-                System.Threading.Thread.Sleep(1200)
+                RecordSuperadminFailure(userId)
                 message = "Invalid username or password."
                 Return False
             End If
@@ -131,8 +155,8 @@ Public Module AuthService
                     "failed_attempts = IF(failed_attempts + 1 >= " & MaxFailedAttempts & ", 0, failed_attempts + 1) " &
                     "WHERE id = @id",
                     Db.Params("@id", userId))
-            Catch
-                ' ignore
+            Catch ex As Exception
+                AuditLog.Write("ERROR", "Login", "Could not record a failed login: " & ex.Message)
             End Try
 
             AuditLog.Write("LOGIN_FAILED", "Login", "Wrong password for '" & realName & "'", userId, realName)

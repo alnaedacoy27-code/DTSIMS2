@@ -605,6 +605,12 @@ Public Module SupervisorAuth
         Dim row As DataRow = dt.Rows(0)
         Dim id As Integer = Convert.ToInt32(row("id"))
         Dim isSuper As Boolean = (Permissions.NormalizeRole(row("role").ToString()) = "superadmin")
+        If isSuper AndAlso Convert.ToInt32(row("temp_locked")) = 1 Then
+            ' the Superadmin is waiting after wrong passwords: do not say so here
+            AuditLog.Write("OVERRIDE_FAILED", "POS", "Superadmin approval tried during the wait after wrong passwords")
+            message = "Invalid username or password."
+            Return False
+        End If
         If Not isSuper AndAlso (Convert.ToInt32(row("temp_locked")) = 1 OrElse Convert.ToInt32(row("is_locked")) = 1) Then
             message = "This account is locked."
             Return False
@@ -617,24 +623,22 @@ Public Module SupervisorAuth
         If Not PasswordHasher.Verify(password, row("password_hash").ToString()) Then
             If isSuper Then
                 AuditLog.Write("OVERRIDE_FAILED", "POS", "Wrong password for the Superadmin '" & username & "'")
-                System.Threading.Thread.Sleep(1200)
+                AuthService.RecordSuperadminFailure(id)
                 message = "Invalid username or password."
                 Return False
             End If
-            Dim previous As Integer = Convert.ToInt32(row("failed_attempts"))
             Try
                 Db.NonQuery(
                     "UPDATE users SET " &
                     "locked_until = IF(failed_attempts + 1 >= " & AuthService.MaxFailedAttempts & ", DATE_ADD(NOW(), INTERVAL " & AuthService.LockMinutes & " MINUTE), locked_until), " &
                     "failed_attempts = IF(failed_attempts + 1 >= " & AuthService.MaxFailedAttempts & ", 0, failed_attempts + 1) WHERE id = @id",
                     Db.Params("@id", id))
-            Catch
-                ' ignore
+            Catch ex As Exception
+                AuditLog.Write("ERROR", "POS", "Could not record a failed approval: " & ex.Message)
             End Try
             AuditLog.Write("OVERRIDE_FAILED", "POS", "Wrong password while approving a special price for '" & username & "'")
-            Dim attemptsLeft As Integer = AuthService.MaxFailedAttempts - (previous + 1)
-            message = If(attemptsLeft <= 0, "Too many failed attempts. This account is locked for " & AuthService.LockMinutes.ToString() & " minutes.",
-                         "Invalid username or password. " & attemptsLeft.ToString() & " attempt(s) left.")
+            ' the same words as for a username that does not exist, so nobody can tell which usernames are real
+            message = "Invalid username or password."
             Return False
         End If
 
@@ -645,9 +649,9 @@ Public Module SupervisorAuth
         End If
 
         Try
-            Db.NonQuery("UPDATE users SET failed_attempts = 0 WHERE id = @id", Db.Params("@id", id))
-        Catch
-            ' ignore
+            Db.NonQuery("UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = @id", Db.Params("@id", id))
+        Catch ex As Exception
+            AuditLog.Write("ERROR", "POS", "Could not reset the failed approvals: " & ex.Message)
         End Try
         approverId = id
         approverName = row("full_name").ToString()
