@@ -1,5 +1,22 @@
 # Changes added to DTSIMS2
 
+## A new look for the dashboard and the menu bar (no database change)
+
+- Dashboard: a soft off-white page with white cards (slightly rounded corners, a light shadow), set closer
+  together. Each figure has a small maroon icon, and the note under it is a coloured tag (green good, red needs
+  action, amber waiting, grey for information). The "?" moved to the top-right corner of each card.
+- Two small maroon headings group the figures ("Sales" and "Stock, deliveries and customers").
+- Taller charts: rounded bars, today's column shaded, the week's totals under the title; top products numbered
+  1 to 5 on a light track. "Online now" shows each person with their initials and a green dot.
+- The lists have a small "Open" button and tinted column names, and end where their 6 rows end. The broken
+  border lines on the boxes are gone.
+- Menu bar: a rounded highlight under the mouse, a white line under the part that is open (Home, Reports ...),
+  rounded drop-downs where the item under the mouse turns pale maroon, and the Account menu shows your initials
+  and name.
+- The "?" explanation popup has slightly rounded corners (on the dashboard and in the reports).
+- Unchanged: every figure, list, "?" text, Open link, permission rule, shortcut and the live refresh. The report
+  charts look exactly as before.
+
 ## The DARWIN TRADING name on screen (no database change)
 
 - Text people see now says DARWIN TRADING instead of DTSIMS2: the unlock email and text, the test email,

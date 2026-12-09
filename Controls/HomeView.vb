@@ -169,11 +169,13 @@ Public Class HomeView
                 _dash.RefreshData()
             End If
             _host.Visible = False
+            _header.BackColor = Theme.PageBack      ' the greeting sits on the same soft page as the dashboard cards
             _updated.Visible = True
             _timer.Start()
         Else
             If _dash IsNot Nothing Then _dash.Visible = False
             _host.Visible = True
+            _header.BackColor = Color.White
             _host.BringToFront()
             _updated.Visible = False
             _timer.Stop()

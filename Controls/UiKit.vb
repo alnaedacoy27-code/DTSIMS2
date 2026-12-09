@@ -469,6 +469,7 @@ Public Module FigureHelpPopup
         dd.DropShadowEnabled = True
         dd.Items.Add(host)
         AddHandler dd.Closed, Sub(s, e) If ReferenceEquals(_open, dd) Then _open = Nothing
+        AddHandler dd.Opened, Sub(s, e) RoundCorners(dd)
         _open = dd
 
         ' right edge under the "?", kept on screen
@@ -478,6 +479,16 @@ Public Module FigureHelpPopup
         Dim top As Integer = screenPt.Y
         If top + panel.Height > area.Bottom - 4 Then top = Math.Max(area.Top + 4, card.PointToScreen(Point.Empty).Y - panel.Height - 4)
         dd.Show(New Point(left, top))
+    End Sub
+
+    ''' <summary>Cuts the popup to slightly rounded corners (the same radius as the dashboard cards).</summary>
+    Public Sub RoundCorners(c As Control)
+        If c.Width <= 0 OrElse c.Height <= 0 Then Return
+        Using path As GraphicsPath = Theme.RoundedRect(New Rectangle(0, 0, c.Width, c.Height), Theme.S(Theme.CardRadius))
+            Dim old As Region = c.Region
+            c.Region = New Region(path)
+            If old IsNot Nothing Then old.Dispose()
+        End Using
     End Sub
 
     ''' <summary>The contents of the popup: title, the number shown now, how it is calculated, where it comes from.</summary>
@@ -530,11 +541,17 @@ Public Module FigureHelpPopup
         panel.Height = y + pad
         AddHandler panel.Paint,
             Sub(s As Object, e As PaintEventArgs)
-                Using pen As New Pen(Theme.Maroon, 2.0F)
-                    e.Graphics.DrawLine(pen, 0, 1, panel.Width, 1)
-                End Using
-                Using pen As New Pen(Theme.BorderColor, 1.0F)
-                    e.Graphics.DrawRectangle(pen, 0, 0, panel.Width - 1, panel.Height - 1)
+                ' rounded border (the popup window is cut to the same shape), maroon line along the top
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias
+                Using path As GraphicsPath = Theme.RoundedRect(New Rectangle(0, 0, panel.Width - 1, panel.Height - 1), Theme.S(Theme.CardRadius))
+                    e.Graphics.SetClip(path)
+                    Using b As New SolidBrush(Theme.Maroon)
+                        e.Graphics.FillRectangle(b, 0, 0, panel.Width, 3)
+                    End Using
+                    e.Graphics.ResetClip()
+                    Using pen As New Pen(Theme.BorderColor, 1.0F)
+                        e.Graphics.DrawPath(pen, path)
+                    End Using
                 End Using
             End Sub
         Return panel

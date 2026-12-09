@@ -19,6 +19,20 @@ Public Module Theme
     Public ReadOnly AlertRed As Color = Color.FromArgb(200, 30, 30)
     Public ReadOnly AlertBack As Color = Color.FromArgb(255, 240, 240)
 
+    ' ---- dashboard and menu bar (soft page behind white cards; coloured tags under the figures)
+    Public ReadOnly PageBack As Color = Color.FromArgb(246, 243, 243)
+    Public ReadOnly CardBorder As Color = Color.FromArgb(232, 224, 224)
+    Public ReadOnly CardShadow As Color = Color.FromArgb(226, 216, 216)
+    Public ReadOnly GoodGreen As Color = Color.FromArgb(22, 130, 60)
+    Public ReadOnly GoodBack As Color = Color.FromArgb(232, 245, 236)
+    Public ReadOnly WaitAmber As Color = Color.FromArgb(160, 100, 10)
+    Public ReadOnly WaitBack As Color = Color.FromArgb(253, 243, 226)
+    Public ReadOnly BadBack As Color = Color.FromArgb(253, 234, 234)
+    Public ReadOnly NeutralBack As Color = Color.FromArgb(241, 240, 241)
+    Public ReadOnly HeaderTint As Color = Color.FromArgb(250, 246, 246)
+    ''' <summary>Corner radius of the dashboard cards and boxes, the menu drop-downs and the "?" popup.</summary>
+    Public Const CardRadius As Integer = 7
+
     ''' <summary>Text size multiplier from Settings > Text Size (Default 1.12, Medium 1.26, Large 1.40).</summary>
     Public ReadOnly FontScale As Single = TextSize.CurrentScale()
 

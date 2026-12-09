@@ -140,7 +140,11 @@ Public Class MainMenuForm
             If group.DropDownItems.Count > 0 Then _menu.Items.Add(group)
         Next
 
-        Dim acct As New ToolStripMenuItem("Account")
+        ' the person's initials in a white circle and their name (the drop-down still has Log out and Exit)
+        Dim acct As New ToolStripMenuItem(AppSession.FullName & "  " & ChrW(&H25BE))
+        acct.ToolTipText = "Account"
+        acct.Image = InitialsBadge(AppSession.FullName)
+        acct.ImageScaling = ToolStripItemImageScaling.None
         acct.Alignment = ToolStripItemAlignment.Right
         Dim who As New ToolStripMenuItem(AppSession.FullName & "  (" & Permissions.RoleDisplay(AppSession.Role) & ")")
         who.Enabled = False
@@ -152,6 +156,49 @@ Public Class MainMenuForm
         _menu.Items.Add(acct)
 
         StyleMenu()
+        MarkCurrentMenu()
+    End Sub
+
+    ''' <summary>A white circle with the person's initials in maroon, for the Account menu.</summary>
+    Private Shared Function InitialsBadge(name As String) As Bitmap
+        Dim d As Integer = Theme.S(26)
+        Dim bmp As New Bitmap(d, d)
+        Using g As Graphics = Graphics.FromImage(bmp)
+            g.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
+            g.TextRenderingHint = Drawing.Text.TextRenderingHint.AntiAliasGridFit
+            g.Clear(Color.Transparent)
+            Using b As New SolidBrush(Color.White)
+                g.FillEllipse(b, 0, 0, d - 1, d - 1)
+            End Using
+            Using f As Font = Theme.MakeFont(Theme.HeadingFamily, 8.0F)
+                Using b As New SolidBrush(Theme.Maroon)
+                    Using sf As New StringFormat()
+                        sf.Alignment = StringAlignment.Center
+                        sf.LineAlignment = StringAlignment.Center
+                        g.DrawString(DashPaint.Initials(name), f, b, New RectangleF(0, 0, d, d), sf)
+                    End Using
+                End Using
+            End Using
+        End Using
+        Return bmp
+    End Function
+
+    ''' <summary>Puts the white line under Home, or under the menu of the screen that is open.</summary>
+    Private Sub MarkCurrentMenu()
+        Dim r As MaroonMenuRenderer = TryCast(_menu.Renderer, MaroonMenuRenderer)
+        If r Is Nothing Then Return
+        Dim wanted As String = "Home"
+        If _currentKey.Length > 0 Then
+            wanted = ""
+            For Each m As ModuleInfo In ModuleCatalog.All
+                If m.Key = _currentKey Then wanted = m.Group
+            Next
+        End If
+        r.CurrentItem = Nothing
+        For Each top As ToolStripItem In _menu.Items
+            If top.Text = wanted Then r.CurrentItem = top
+        Next
+        _menu.Invalidate()
     End Sub
 
     Private Sub StyleMenu()
@@ -171,6 +218,8 @@ Public Class MainMenuForm
                 dd.BackColor = Color.White
                 dd.Font = Theme.FontMenu
                 dd.Renderer = _menu.Renderer
+                dd.Padding = New Padding(0, Theme.S(4), 0, Theme.S(4))
+                AddHandler dd.Opened, Sub(s, e) FigureHelpPopup.RoundCorners(DirectCast(s, Control))
             End If
 
             For Each child As ToolStripItem In topItem.DropDownItems
@@ -200,6 +249,7 @@ Public Class MainMenuForm
         ClearContent()
         _content.Controls.Add(homeView)
         _currentKey = ""
+        MarkCurrentMenu()
         SessionTracker.SetModuleAsync("Home")
     End Sub
 
@@ -230,6 +280,7 @@ Public Class MainMenuForm
         _content.Controls.Add(frm)
         frm.Show()
         _currentKey = info.Key
+        MarkCurrentMenu()
         SessionTracker.SetModuleAsync(info.Title)
 
         ' after a restore the accounts may be different: log in again
