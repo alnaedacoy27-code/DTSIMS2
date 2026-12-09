@@ -89,6 +89,7 @@
     <Compile Include="Program.vb" />
     <Compile Include="Modules\AppSession.vb" />
     <Compile Include="Modules\FifoCost.vb" />
+    <Compile Include="Modules\MoneySplit.vb" />
     <Compile Include="Modules\ModuleCatalog.vb" />
     <Compile Include="Modules\Permissions.vb" />
     <Compile Include="Modules\Theme.vb" />

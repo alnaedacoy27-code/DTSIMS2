@@ -14,8 +14,8 @@ Plan numbers match the findings in the audit. Plans 002, 003, 006, 013 and 014 a
 | 004 | Slow down Superadmin password guessing (desktop) | P1 | S | — | DONE (manual login check pending) |
 | 008 | Unique payment references and a safe "Done" retry (schema v12) | P2 | S-M | 009, 005 | DONE (code; duplicate check on live DB and manual retry checks pending) |
 | 007 | Record sale cost from the batches sold (FIFO) | P2 | M | 005, owner decision | DONE (owner approved; manual two-delivery check pending) |
-| 010 | Sign backups and restore from a private copy | P2 | M | 005 | TODO |
-| 011 | Split supplier refunds without negative shares | P3 | S | 005 | TODO |
+| 010 | Sign backups and restore from a private copy | P2 | M | 005 | BLOCKED (STOP: settings is not in KeepOnRestore, so a restore would replace the signing key) |
+| 011 | Split supplier refunds without negative shares | P3 | S | 005 | DONE |
 | 012 | Keep the till responsive on live refresh | P3 | M | 005 | TODO |
 | 015 | Replace the stale README, add AGENTS.md | P3 | S | after 005 and 009 | TODO |
 

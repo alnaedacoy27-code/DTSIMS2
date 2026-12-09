@@ -355,15 +355,13 @@ Public Module SupplierReturnRepository
                         lines.Add(r.Rows(0))
                     Next
 
-                    ' a refund is shared over the lines by their value (the last line takes the centavos left)
+                    ' a refund is shared over the lines by their value: no share below 0, and they add up to the refund exactly
                     Dim values As New List(Of Decimal)()
-                    Dim valueSum As Decimal = 0D
                     For Each l As DataRow In lines
-                        Dim v As Decimal = Math.Round(Convert.ToDecimal(l("qty")) * Convert.ToDecimal(l("unit_cost")), 2, MidpointRounding.AwayFromZero)
-                        values.Add(v)
-                        valueSum += v
+                        values.Add(Math.Round(Convert.ToDecimal(l("qty")) * Convert.ToDecimal(l("unit_cost")), 2, MidpointRounding.AwayFromZero))
                     Next
-                    Dim given As Decimal = 0D
+                    Dim shares As List(Of Decimal) = Nothing
+                    If outcome = "refunded" Then shares = MoneySplit.ByWeight(refundTotal, values)
 
                     For k As Integer = 0 To lines.Count - 1
                         Dim l As DataRow = lines(k)
@@ -373,16 +371,7 @@ Public Module SupplierReturnRepository
                         Dim refund As Object = Nothing
 
                         If outcome = "refunded" Then
-                            Dim share As Decimal
-                            If k = lines.Count - 1 Then
-                                share = refundTotal - given
-                            ElseIf valueSum > 0D Then
-                                share = Math.Round(refundTotal * values(k) / valueSum, 2, MidpointRounding.AwayFromZero)
-                            Else
-                                share = Math.Round(refundTotal / lines.Count, 2, MidpointRounding.AwayFromZero)
-                            End If
-                            given += share
-                            refund = share
+                            refund = shares(k)
                         Else
                             ' the items are back on the shelf: stock, and what is left of the delivery they came from
                             Run(conn, tx, "UPDATE products SET qty_on_hand = qty_on_hand + @q WHERE id = @p", "@q", qty, "@p", productId)
