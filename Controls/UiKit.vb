@@ -359,6 +359,52 @@ Public Class StatCard
     End Sub
 
     Protected Overrides Sub OnPaint(e As PaintEventArgs)
+        If ClassicLook.IsPos(Me) Then
+            PaintClassic(e)
+            Return
+        End If
+        ' the system's design: a soft tile, the caption in small capitals on top, the number under it
+        Dim g As Graphics = e.Graphics
+        g.SmoothingMode = SmoothingMode.AntiAlias
+        g.Clear(ClassicLook.BackBehind(Me))
+        Using path As GraphicsPath = Theme.RoundedRect(New Rectangle(0, 0, Width - 1, Height - 1), Theme.S(Theme.CardRadius))
+            Using b As New SolidBrush(Theme.SoftBack)
+                g.FillPath(b, path)
+            End Using
+        End Using
+        Dim hasHelp As Boolean = Explanation() IsNot Nothing
+        Dim padX As Integer = Theme.S(12)
+        Dim capW As Integer = Width - padX * 2 - If(hasHelp, Theme.S(24), 0)
+        Dim capFont As Font = FitFont(g, _caption.ToUpperInvariant(), capW, Theme.Small12Semi, 75)
+        Dim capH As Integer = Theme.LineHeight(capFont)
+        Dim valH As Integer = Theme.LineHeight(Theme.Value16)
+        Dim top As Integer = Math.Max(Theme.S(4), (Height - capH - valH - Theme.S(4)) \ 2)
+        TextRenderer.DrawText(g, _caption.ToUpperInvariant(), capFont, New Rectangle(padX, top, capW, capH), Theme.TextMuted,
+                              TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix Or TextFormatFlags.EndEllipsis Or TextFormatFlags.SingleLine)
+        Dim valW As Integer = Width - padX * 2
+        Dim vf As Font = FitFont(g, _value, valW, Theme.Value16, 45)
+        TextRenderer.DrawText(g, _value, vf, New Rectangle(padX, top + capH + Theme.S(4), valW, valH), If(_warn, Theme.AlertRed, Theme.TextDark),
+                              TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix Or TextFormatFlags.EndEllipsis Or TextFormatFlags.SingleLine)
+        If hasHelp Then PaintHelp(g)
+    End Sub
+
+    Private Sub PaintHelp(g As Graphics)
+        Dim h As Rectangle = HelpRect()
+        Dim accent As Color = If(_hoverHelp, Theme.Maroon, Color.FromArgb(170, 170, 170))
+        If _hoverHelp Then
+            Using b As New SolidBrush(Theme.MaroonTint)
+                g.FillEllipse(b, h)
+            End Using
+        End If
+        Using p As New Pen(accent, 1.3F)
+            g.DrawEllipse(p, h)
+        End Using
+        TextRenderer.DrawText(g, "?", Theme.FontCaption, h, accent,
+                              TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
+    End Sub
+
+    ''' <summary>The look before the system's design (kept for the POS).</summary>
+    Private Sub PaintClassic(e As PaintEventArgs)
         Dim g As Graphics = e.Graphics
         g.SmoothingMode = SmoothingMode.AntiAlias
         g.Clear(If(Parent IsNot Nothing, Parent.BackColor, Color.White))
@@ -605,7 +651,7 @@ Public Class SearchBox
         BackColor = Color.White
 
         _text.BorderStyle = BorderStyle.None
-        _text.Font = Theme.FontBase
+        _text.Font = Theme.Body14
         _text.BackColor = Color.White
         _text.ForeColor = Theme.TextDark
         Controls.Add(_text)
@@ -670,14 +716,14 @@ Public Class SearchBox
     Protected Overrides Sub OnPaint(e As PaintEventArgs)
         Dim g As Graphics = e.Graphics
         g.SmoothingMode = SmoothingMode.AntiAlias
-        g.Clear(If(Parent IsNot Nothing, Parent.BackColor, Color.White))
+        g.Clear(ClassicLook.BackBehind(Me))
 
         Dim r As New Rectangle(0, 0, Width - 1, Height - 1)
-        Using path As GraphicsPath = Theme.RoundedRect(r, 8)
+        Using path As GraphicsPath = Theme.RoundedRect(r, Theme.S(Theme.CardRadius))
             Using b As New SolidBrush(Color.White)
                 g.FillPath(b, path)
             End Using
-            Using p As New Pen(If(_focused, Theme.Maroon, Theme.BorderColor), If(_focused, 1.8F, 1.0F))
+            Using p As New Pen(If(_focused, Theme.Maroon, Theme.InputLine), If(_focused, 1.8F, 1.0F))
                 g.DrawPath(p, path)
             End Using
         End Using

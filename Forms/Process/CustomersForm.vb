@@ -9,37 +9,41 @@ Imports System.Windows.Forms
 ''' <summary>
 ''' Customer Accounts: members with a loyalty card, their points and their history.
 ''' Add / edit / delete, and view, save or print the card.
+''' Layout (the system's design): page header with the search and Add, the list in a card, the chosen customer in a card on the right.
 ''' </summary>
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class CustomersForm
     Inherits Form
     Implements ILiveForm
 
-    Private Shared ReadOnly DetailsWidth As Integer = Theme.S(360)
-    Private Shared ReadOnly ContentW As Integer = Theme.S(288)
+    Private Shared ReadOnly DetailsWidth As Integer = Theme.S(380)
+    ' the details card's inner width (card padding 16 each side, scroll padding)
+    Private Shared ReadOnly ContentW As Integer = DetailsWidth - Theme.S(3) * 2 - Theme.S(16) * 2 - Theme.S(4) - SystemInformation.VerticalScrollBarWidth
 
-    Private Shared ReadOnly NameFont As Font = Theme.MakeFont("Segoe UI Semibold", 10.0F)
-    Private Shared ReadOnly PointsFont As Font = Theme.MakeFont("Segoe UI Semibold", 13.0F)
-    Private Shared ReadOnly BigNameFont As Font = Theme.MakeFont("Segoe UI Semibold", 14.0F)
-    Private Shared ReadOnly BigPointsFont As Font = Theme.MakeFont("Segoe UI Semibold", 26.0F)
+    Private Shared ReadOnly NameFont As Font = Theme.Body14Semi
+    Private Shared ReadOnly PointsFont As Font = Theme.Body14Semi
+    Private Shared ReadOnly BigNameFont As Font = Theme.RecordTitleFont
+    Private Shared ReadOnly BigPointsFont As Font = Theme.FontPx(30, True)
 
-    Private ReadOnly _header As New Panel()
-    Private ReadOnly _title As New Label()
-    Private ReadOnly _subtitle As New Label()
+    Private ReadOnly _header As New PageHeader("Customer Accounts", "Loyalty members, their cards and their points")
     Private ReadOnly _search As New SearchBox("Search name, number, card...")
     Private ReadOnly _add As New MaroonButton()
 
-    Private ReadOnly _stats As New FlowLayoutPanel()
+    Private ReadOnly _body As New Panel()
+    Private ReadOnly _main As New CardPanel()
+    Private ReadOnly _gap As New Panel()
+
+    Private ReadOnly _stats As New Panel()
     Private ReadOnly _cardMembers As New StatCard()
     Private ReadOnly _cardPoints As New StatCard()
     Private ReadOnly _cardNew As New StatCard()
+    Private ReadOnly _statsGap As New Panel()
 
-    Private ReadOnly _listHost As New Panel()
     Private ReadOnly _grid As New DataGridView()
     Private ReadOnly _empty As New Label()
     Private ReadOnly _lblSms As New Label()
 
-    Private ReadOnly _details As New Panel()
+    Private ReadOnly _details As New CardPanel()
     Private ReadOnly _scroll As New FlowLayoutPanel()
     Private ReadOnly _bar As New FlowLayoutPanel()
     Private ReadOnly _cardView As New CardPreview()
@@ -63,25 +67,33 @@ Public Class CustomersForm
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
 
-        BackColor = Color.White
+        BackColor = Theme.PageBack
         Font = Theme.FontBase
 
         BuildHeader()
         BuildStats()
         BuildGrid()
         BuildDetailsTop()
-        _vPoints = BuildRow("POINTS", 40, BigPointsFont, Theme.Maroon)
-        _vContact = BuildRow("MOBILE NUMBER", 22, Theme.FontBase, Theme.TextDark)
-        _vAddress = BuildRow("ADDRESS", 44, Theme.FontBase, Theme.TextDark)
-        _vSince = BuildRow("MEMBER SINCE", 22, Theme.FontBase, Theme.TextDark)
-        _vLast = BuildRow("LAST PURCHASE", 22, Theme.FontBase, Theme.TextDark)
-        _vTotals = BuildRow("POINTS EARNED / USED", 22, Theme.FontBase, Theme.TextDark)
-        _vActivity = BuildRow("RECENT POINTS", 92, Theme.FontSmall, Theme.TextDark)
+        _vPoints = BuildRow("POINTS", BigPointsFont, Theme.Maroon)
+        _vContact = BuildRow("MOBILE NUMBER", Theme.Body14, Theme.TextDark)
+        _vAddress = BuildRow("ADDRESS", Theme.Body14, Theme.TextDark)
+        _vSince = BuildRow("MEMBER SINCE", Theme.Body14, Theme.TextDark)
+        _vLast = BuildRow("LAST PURCHASE", Theme.Body14, Theme.TextDark)
+        _vTotals = BuildRow("POINTS EARNED / USED", Theme.Body14, Theme.TextDark)
+        _vActivity = BuildRow("RECENT POINTS", Theme.Body13, Theme.TextDark)
         BuildActions()
 
-        Controls.Add(_listHost)
-        Controls.Add(_details)
-        Controls.Add(_stats)
+        _gap.Dock = DockStyle.Right
+        _gap.Width = Theme.S(8) - Theme.S(3)
+        _gap.BackColor = Theme.PageBack
+
+        _body.Dock = DockStyle.Fill
+        _body.BackColor = Theme.PageBack
+        _body.Padding = New Padding(Theme.S(38), 0, Theme.S(24), Theme.S(18))
+        _body.Controls.Add(_main)
+        _body.Controls.Add(_gap)
+        _body.Controls.Add(_details)
+        Controls.Add(_body)
         Controls.Add(_header)
     End Sub
 
@@ -97,60 +109,51 @@ Public Class CustomersForm
 
     ' ------------------------------------------------------------------ building
     Private Sub BuildHeader()
-        _header.Dock = DockStyle.Top
-        _header.Height = Theme.S(80)
-        _header.BackColor = Color.White
-
-        _title.AutoSize = True
-        _title.Font = Theme.FontTitle
-        _title.ForeColor = Theme.Maroon
-        _title.Text = "Customer Accounts"
-        _title.Location = New Point(Theme.S(32), Theme.S(10))
-
-        _subtitle.AutoSize = True
-        _subtitle.Font = Theme.FontBase
-        _subtitle.ForeColor = Theme.TextMuted
-        _subtitle.Text = "Loyalty members, their cards and their points"
-        _subtitle.Location = New Point(Theme.S(35), Theme.S(50))
-
-        _search.Size = New Size(Theme.S(300), Theme.S(40))
-        AddHandler _search.SearchChanged, AddressOf OnSearchChanged
-
         _add.Text = "+  Add customer"
-        _add.Size = New Size(Theme.S(170), Theme.S(40))
+        RecordHeader.StyleSmall(_add)
         AddHandler _add.Click, AddressOf OnAdd
 
-        _header.Controls.Add(_title)
-        _header.Controls.Add(_subtitle)
-        HeaderLayout.FitSubtitle(_header, _subtitle)
-        _header.Controls.Add(_search)
-        _header.Controls.Add(_add)
-        AddHandler _header.Resize, AddressOf OnHeaderResize
-        OnHeaderResize(Me, EventArgs.Empty)
-    End Sub
+        _search.Size = New Size(Theme.S(300), _add.Height)
+        AddHandler _search.SearchChanged, AddressOf OnSearchChanged
 
-    Private Sub OnHeaderResize(sender As Object, e As EventArgs)
-        _add.Location = New Point(Math.Max(Theme.S(300), _header.ClientSize.Width - Theme.S(32) - _add.Width), Theme.S(18))
-        _search.Location = New Point(Math.Max(0, _add.Left - Theme.S(16) - _search.Width), Theme.S(18))
+        _header.AddAction(_add)
+        _header.AddAction(_search)
     End Sub
 
     Private Sub BuildStats()
         _stats.Dock = DockStyle.Top
-        _stats.Height = Theme.S(84)
+        _stats.Height = Theme.LineHeight(Theme.Small12Semi) + Theme.LineHeight(Theme.Value16) + Theme.S(24)
         _stats.BackColor = Color.White
-        _stats.FlowDirection = FlowDirection.LeftToRight
-        _stats.WrapContents = False
-        _stats.Padding = New Padding(Theme.S(32), Theme.S(4), 0, 0)
-        AddHandler _stats.Layout, Sub(s, e) StatCard.FitRow(_stats)
+        AddHandler _stats.Resize, Sub(s, e) FitStats()
 
         For Each c As StatCard In New StatCard() {_cardMembers, _cardPoints, _cardNew}
             c.HelpArea = "Customer Accounts"
-            c.Margin = New Padding(0, 0, Theme.S(14), 0)
+            c.Margin = New Padding(0, 0, Theme.S(8), 0)
+            c.Height = _stats.Height
             _stats.Controls.Add(c)
         Next
         _cardMembers.Caption = "Members"
         _cardPoints.Caption = "Points held"
         _cardNew.Caption = "New this month"
+
+        _statsGap.Dock = DockStyle.Top
+        _statsGap.Height = Theme.S(12)
+        _statsGap.BackColor = Color.White
+    End Sub
+
+    ''' <summary>The tiles share the card's width evenly.</summary>
+    Private Sub FitStats()
+        Dim n As Integer = _stats.Controls.Count
+        If n = 0 Then Return
+        Dim gap As Integer = Theme.S(8)
+        Dim total As Integer = _stats.ClientSize.Width
+        Dim x As Integer = 0
+        For i As Integer = 0 To n - 1
+            ' the last tile takes what is left, so the row ends exactly at the card's edge
+            Dim w As Integer = If(i = n - 1, total - x, (total - gap * (n - 1)) \ n)
+            _stats.Controls(i).SetBounds(x, 0, Math.Max(Theme.S(60), w), _stats.Height)
+            x += w + gap
+        Next
     End Sub
 
     Private Sub AddColumn(name As String, headerText As String, dataProp As String, weight As Single)
@@ -165,23 +168,24 @@ Public Class CustomersForm
     End Sub
 
     Private Sub BuildGrid()
-        _listHost.Dock = DockStyle.Fill
-        _listHost.BackColor = Color.White
-        _listHost.Padding = New Padding(Theme.S(32), Theme.S(4), Theme.S(16), Theme.S(8))
+        _main.Dock = DockStyle.Fill
 
         _lblSms.Dock = DockStyle.Bottom
-        _lblSms.Height = Theme.S(26)
-        _lblSms.Font = Theme.FontSmall
+        _lblSms.Height = Theme.LineHeight(Theme.Body13) + Theme.S(12)
+        _lblSms.Font = Theme.Body13
         _lblSms.ForeColor = Theme.TextMuted
-        _lblSms.TextAlign = ContentAlignment.MiddleLeft
+        _lblSms.BackColor = Color.White
+        _lblSms.TextAlign = ContentAlignment.BottomLeft
 
         _grid.Dock = DockStyle.Fill
-        GridStyle.Apply(_grid, 64)
+        GridStyle.Apply(_grid, 60)
         AddColumn("customer", "CUSTOMER", "name", 34)
         AddColumn("contact", "CONTACT", "contact_number", 30)
         AddColumn("points", "POINTS", "points_balance", 16)
         AddColumn("last", "LAST PURCHASE", "last_purchase_at", 20)
         GridStyle.SetMinWidth(_grid.Columns("points"), Theme.S(104))
+        _grid.Columns("points").DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
+        _grid.Columns("points").HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
 
         AddHandler _grid.CellPainting, AddressOf OnCellPainting
         AddHandler _grid.CellFormatting, AddressOf OnCellFormatting
@@ -195,49 +199,52 @@ Public Class CustomersForm
         _empty.BackColor = Color.White
         _empty.Visible = False
 
-        _listHost.Controls.Add(_grid)
-        _listHost.Controls.Add(_empty)
-        _listHost.Controls.Add(_lblSms)
+        _main.Controls.Add(_grid)
+        _main.Controls.Add(_empty)
+        _main.Controls.Add(_lblSms)
+        _main.Controls.Add(_statsGap)
+        _main.Controls.Add(_stats)
     End Sub
 
     Private Sub BuildDetailsTop()
         _details.Dock = DockStyle.Right
         _details.Width = DetailsWidth
-        _details.BackColor = Color.FromArgb(251, 249, 249)
-        DetailsLayout.Setup(_details, _scroll, _bar, New Padding(Theme.S(24), Theme.S(20), Theme.S(8), Theme.S(16)))
-        AddHandler _scroll.Paint, AddressOf OnDetailsPaint
+        DetailsLayout.Setup(_details, _scroll, _bar, New Padding(0, Theme.S(2), Theme.S(4), Theme.S(8)))
+        _scroll.BackColor = Color.White
+        _bar.BackColor = Color.White
 
-        _cardView.Size = New Size(ContentW, Theme.S(188))
-        _cardView.BackColor = _details.BackColor
+        _cardView.Size = New Size(ContentW, ContentW * 188 \ 288)
+        _cardView.BackColor = Color.White
         _cardView.Margin = New Padding(0)
         _cardView.Model = _model
         _scroll.Controls.Add(_cardView)
 
         _dName.AutoSize = False
-        _dName.Size = New Size(ContentW, Theme.S(32))
+        _dName.Size = New Size(ContentW, Theme.LineHeight(BigNameFont) + Theme.S(4))
         _dName.TextAlign = ContentAlignment.MiddleLeft
         _dName.Font = BigNameFont
         _dName.ForeColor = Theme.TextDark
-        _dName.Margin = New Padding(0, Theme.S(8), 0, 0)
+        _dName.Margin = New Padding(0, Theme.S(12), 0, 0)
         _scroll.Controls.Add(_dName)
     End Sub
 
-    Private Function BuildRow(caption As String, valueHeight As Integer, f As Font, color As Color) As Label
+    ''' <summary>A caption in small capitals and its value under it (the value grows with its text).</summary>
+    Private Function BuildRow(caption As String, f As Font, color As Color) As Label
         Dim cap As New Label()
         cap.AutoSize = False
-        cap.Size = New Size(ContentW, Theme.S(18))
-        cap.Font = Theme.FontCaption
+        cap.Size = New Size(ContentW, Theme.LineHeight(Theme.Small12Semi) + Theme.S(2))
+        cap.Font = Theme.Small12Semi
         cap.ForeColor = Theme.TextMuted
         cap.Text = caption
-        cap.Margin = New Padding(0, Theme.S(10), 0, 0)
+        cap.Margin = New Padding(0, Theme.S(12), 0, 0)
         _scroll.Controls.Add(cap)
 
         Dim v As New Label()
         v.AutoSize = False
-        v.Size = New Size(ContentW, valueHeight)
+        v.Size = New Size(ContentW, Theme.LineHeight(f) + Theme.S(2))
         v.Font = f
         v.ForeColor = color
-        v.Margin = New Padding(0)
+        v.Margin = New Padding(0, Theme.S(2), 0, 0)
         _scroll.Controls.Add(v)
         Return v
     End Function
@@ -255,13 +262,13 @@ Public Class CustomersForm
 
         Dim first As Boolean = True
         For Each b As MaroonButton In New MaroonButton() {_btnCard, _btnEdit, _btnDelete}
-            b.Size = New Size(ContentW, Theme.S(40))
+            RecordHeader.StyleSmall(b)
+            b.Width = ContentW
             b.Margin = New Padding(0, If(first, 0, Theme.S(8)), 0, 0)
             first = False
             _bar.Controls.Add(b)
         Next
     End Sub
-
     ' ------------------------------------------------------------------ data
     Protected Overrides Sub OnLoad(e As EventArgs)
         MyBase.OnLoad(e)
@@ -334,28 +341,28 @@ Public Class CustomersForm
         Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
         If row Is Nothing Then Return
 
-        e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground)
-        Using pen As New Pen(Color.FromArgb(238, 238, 238))
-            e.Graphics.DrawLine(pen, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1)
-        End Using
-
+        e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground Or DataGridViewPaintParts.Border)
         Dim c As Rectangle = e.CellBounds
-        Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
+        Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine
+        Dim h1 As Integer = Theme.LineHeight(NameFont)
+        Dim h2 As Integer = Theme.LineHeight(Theme.Small12)
+        Dim top As Integer = c.Y + Math.Max(Theme.S(4), (c.Height - h1 - h2) \ 2)
+        Dim x As Integer = c.X + Theme.S(10)
+        Dim w As Integer = c.Width - Theme.S(16)
         Select Case colName
             Case "customer"
-                TextRenderer.DrawText(e.Graphics, row("name").ToString(), NameFont, New Rectangle(c.X + Theme.S(12), c.Y + Theme.S(11), c.Width - Theme.S(20), Theme.S(20)), Theme.TextDark, flags)
-                TextRenderer.DrawText(e.Graphics, "Card " & row("card_number").ToString(), Theme.FontSmall, New Rectangle(c.X + Theme.S(12), c.Y + Theme.S(33), c.Width - Theme.S(20), Theme.S(18)), Theme.TextMuted, flags)
+                TextRenderer.DrawText(e.Graphics, row("name").ToString(), NameFont, New Rectangle(x, top, w, h1), Theme.TextDark, flags)
+                TextRenderer.DrawText(e.Graphics, "Card " & row("card_number").ToString(), Theme.Small12, New Rectangle(x, top + h1, w, h2), Theme.TextMuted, flags)
             Case "contact"
-                TextRenderer.DrawText(e.Graphics, row("contact_number").ToString(), NameFont, New Rectangle(c.X + Theme.S(8), c.Y + Theme.S(11), c.Width - Theme.S(14), Theme.S(20)), Theme.TextDark, flags)
-                TextRenderer.DrawText(e.Graphics, row("address").ToString(), Theme.FontSmall, New Rectangle(c.X + Theme.S(8), c.Y + Theme.S(33), c.Width - Theme.S(14), Theme.S(18)), Theme.TextMuted, flags)
+                TextRenderer.DrawText(e.Graphics, row("contact_number").ToString(), Theme.Body14, New Rectangle(x, top, w, h1), Theme.TextDark, flags)
+                TextRenderer.DrawText(e.Graphics, row("address").ToString(), Theme.Small12, New Rectangle(x, top + h1, w, h2), Theme.TextMuted, flags)
             Case "points"
                 TextRenderer.DrawText(e.Graphics, Loyalty.Fmt(Convert.ToDecimal(row("points_balance"))), PointsFont,
-                                      New Rectangle(c.X + Theme.S(8), c.Y, c.Width - Theme.S(12), c.Height), Theme.Maroon,
-                                      TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
+                                      New Rectangle(x, c.Y, w, c.Height), Theme.Maroon,
+                                      TextFormatFlags.Right Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine)
         End Select
         e.Handled = True
     End Sub
-
     Private Sub OnCellFormatting(sender As Object, e As DataGridViewCellFormattingEventArgs)
         If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
         If _grid.Columns(e.ColumnIndex).Name = "last" Then
@@ -418,12 +425,6 @@ Public Class CustomersForm
             ' leave empty
         End Try
         _vActivity.Text = If(lines.Count = 0, "No points yet.", String.Join(Environment.NewLine, lines))
-    End Sub
-
-    Private Sub OnDetailsPaint(sender As Object, e As PaintEventArgs)
-        Using p As New Pen(Theme.BorderColor, 1.0F)
-            e.Graphics.DrawLine(p, 0, 0, 0, _details.Height)
-        End Using
     End Sub
 
     ' ------------------------------------------------------------------ actions

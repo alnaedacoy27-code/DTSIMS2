@@ -5,6 +5,7 @@ Imports System.Collections.Generic
 Imports System.Data
 Imports System.Drawing
 Imports System.Drawing.Drawing2D
+Imports System.Linq
 Imports System.Windows.Forms
 
 ''' <summary>Same look as InputField, but with a drop-down list.</summary>
@@ -206,6 +207,7 @@ Public Class ModalDialog
     ''' </summary>
     Private Sub ApplyDesign()
         GreyCancel(Me)
+        WidenButtons()
         Dim s As Label = _subtitle
         Dim firstTop As Integer = Integer.MaxValue
         For Each c As Control In Controls
@@ -234,6 +236,52 @@ Public Class ModalDialog
             kv.Key.Anchor = kv.Value
         Next
         ResumeLayout()
+    End Sub
+
+    ''' <summary>
+    ''' A button whose words do not fit (Large text) gets wider instead of cutting its label. Buttons on the right half
+    ''' grow to the left and push their neighbours left; buttons on the left half grow to the right.
+    ''' </summary>
+    Private Sub WidenButtons()
+        Dim rows As New Dictionary(Of Integer, List(Of MaroonButton))()
+        For Each c As Control In Controls
+            Dim b As MaroonButton = TryCast(c, MaroonButton)
+            If b Is Nothing OrElse Not b.Visible Then Continue For
+            If Not rows.ContainsKey(b.Top) Then rows(b.Top) = New List(Of MaroonButton)()
+            rows(b.Top).Add(b)
+        Next
+        Dim mid As Integer = ClientSize.Width \ 2
+        Dim gap As Integer = Theme.S(8)
+        For Each row As List(Of MaroonButton) In rows.Values
+            Dim changed As Boolean = False
+            For Each b As MaroonButton In row
+                Dim need As Integer = b.FitWidth()
+                If need <= b.Width Then Continue For
+                Dim extra As Integer = need - b.Width
+                If b.Left + b.Width \ 2 > mid Then b.Left -= extra
+                b.Width = need
+                changed = True
+            Next
+            If Not changed Then Continue For
+            ' right half: from the right edge inwards, nothing overlaps
+            Dim right As List(Of MaroonButton) = row.Where(Function(x) x.Left + x.Width \ 2 > mid).OrderByDescending(Function(x) x.Right).ToList()
+            For i As Integer = 1 To right.Count - 1
+                If right(i).Right > right(i - 1).Left - gap Then right(i).Left = right(i - 1).Left - gap - right(i).Width
+            Next
+            Dim left As List(Of MaroonButton) = row.Where(Function(x) x.Left + x.Width \ 2 <= mid).OrderBy(Function(x) x.Left).ToList()
+            For i As Integer = 1 To left.Count - 1
+                If left(i).Left < left(i - 1).Right + gap Then left(i).Left = left(i - 1).Right + gap
+            Next
+            ' never off the dialog's left side
+            Dim minLeft As Integer = row.Min(Function(x) x.Left)
+            If minLeft < Theme.S(8) Then
+                For Each b As MaroonButton In row
+                    b.Left += Theme.S(8) - minLeft
+                Next
+            End If
+            Dim maxRight As Integer = row.Max(Function(x) x.Right)
+            If maxRight > ClientSize.Width - Theme.S(8) Then ClientSize = New Size(maxRight + Theme.S(24), ClientSize.Height)
+        Next
     End Sub
 
     Private Sub GreyCancel(parent As Control)
