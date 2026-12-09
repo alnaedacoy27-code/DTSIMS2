@@ -620,6 +620,8 @@ Public Class MainMenuForm
     ''' Screens that put the keyboard somewhere themselves (a search box) are left as they are.
     ''' </summary>
     Private Sub KeepKeyboardHere(screen As Control)
+        ' the first screen is shown while the window is still being built: Windows gives it the keyboard itself
+        If IsDisposed OrElse Not IsHandleCreated Then Return
         BeginInvoke(New Action(
             Sub()
                 If IsDisposed OrElse _posMode OrElse ContainsFocus OrElse Form.ActiveForm IsNot Me Then Return
