@@ -27,3 +27,14 @@ ALTER TABLE `supplier_returns` ADD UNIQUE KEY `uq_supplier_returns_client_reques
 
 INSERT IGNORE INTO `schema_version` (`version`, `description`) VALUES (12, 'Unique payment references; safe retry of sales and phone returns');
 SELECT MAX(version) AS schema_version_now FROM schema_version;   -- should say 12
+
+-- 3. Unlock with a code by text or email (added to version 12; the app also adds these at every start)
+ALTER TABLE `users` ADD COLUMN `email` varchar(120) NULL AFTER `contact_number`;
+CREATE TABLE IF NOT EXISTS `unlock_codes` (
+  `user_id` int NOT NULL,
+  `code_hash` varchar(255) NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `tries` int NOT NULL DEFAULT 0,
+  `sent_at` datetime NOT NULL,
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

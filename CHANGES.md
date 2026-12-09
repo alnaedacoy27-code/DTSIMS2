@@ -14,6 +14,19 @@ fails, run `Database/13_v12_sale_tokens.sql` in MySQL Workbench.
 - **Every laptop and the mobile server must be updated together**: an older copy of the app refuses to open a
   version 12 database.
 
+### Unlock with a code by text or email (also schema version 12)
+- After too many wrong passwords the log-in screen shows **"Unlock with a code (text or email)"**. The person
+  chooses **Text me** or **Email me**, gets a 6-digit code and types it: the wait ends and they log in again.
+  The waits themselves are unchanged (Superadmin: growing wait, never locked; others: 15 minutes after 5 tries).
+- The code works for 10 minutes and for 5 tries; a new one can be asked for after 2 minutes. Only its hash is
+  saved (`unlock_codes`), and the code is never written to a log. An account locked or disabled by an
+  administrator still needs the administrator.
+- Users have an optional **Email** (Users > Add / Edit). Utilities > Devices has a new **Email** card: the
+  Superadmin enters the shop's email account (for Gmail: `smtp.gmail.com`, port 587, secure connection on, and an
+  **app password**, not the normal password) and can send a test email.
+- A text goes out only while the laptop with the SMS modem has DTSIMS2 open. An email goes out right away.
+- Restoring a backup keeps the shop's settings (backup folder, email account, backup signing key).
+
 
 ## Database Settings, Permission Maintenance and validation (schema version 7)
 

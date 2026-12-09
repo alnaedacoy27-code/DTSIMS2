@@ -90,8 +90,8 @@ Public Module BackupService
     ''' (backup folder and the key that signs backups: an old backup must never replace them).</summary>
     Private ReadOnly KeepOnRestore As String() = {"backup_log", "change_log", "sms_queue", "schema_version", "settings"}
 
-    ''' <summary>Structure only: the live-update log is not worth saving.</summary>
-    Private ReadOnly StructureOnly As String() = {"change_log"}
+    ''' <summary>Structure only: the live-update log and the short-lived unlock codes are not worth saving.</summary>
+    Private ReadOnly StructureOnly As String() = {"change_log", "unlock_codes"}
 
     Private ReadOnly SafeName As New Regex("^[A-Za-z0-9_]{1,64}$")
     Private ReadOnly Inv As CultureInfo = CultureInfo.InvariantCulture

@@ -118,7 +118,7 @@ Public Module UserRepository
     ' ------------------------------------------------------------------ reading
     Public Function GetUsers(viewerRole As String, search As String) As DataTable
         Dim sql As String =
-            "SELECT u.id, u.username, u.full_name, u.contact_number, u.address, u.role, u.is_active, u.is_locked, " &
+            "SELECT u.id, u.username, u.full_name, u.contact_number, u.email, u.address, u.role, u.is_active, u.is_locked, " &
             "u.last_login, u.created_at, (u.photo IS NOT NULL) AS has_photo, " &
             "CASE WHEN u.is_locked = 1 OR (u.locked_until IS NOT NULL AND u.locked_until > NOW()) THEN 'Locked' " &
             "WHEN u.is_active = 0 THEN 'Disabled' " &
@@ -175,7 +175,7 @@ Public Module UserRepository
     ''' <summary>One row for the edit window, or Nothing.</summary>
     Public Function GetUserForEdit(userId As Integer) As DataRow
         Dim dt As DataTable = Db.Table(
-            "SELECT id, username, full_name, contact_number, address, role FROM users WHERE id = @id",
+            "SELECT id, username, full_name, contact_number, email, address, role FROM users WHERE id = @id",
             Db.Params("@id", userId))
         If dt.Rows.Count = 0 Then Return Nothing
         Return dt.Rows(0)
@@ -189,18 +189,18 @@ Public Module UserRepository
 
     ' ------------------------------------------------------------------ writing
     ''' <summary>Adds an Admin or Cashier. The limit check and the insert are one statement.</summary>
-    Public Function CreateUser(fullName As String, username As String, contact As String, address As String,
+    Public Function CreateUser(fullName As String, username As String, contact As String, email As String, address As String,
                                role As String, password As String, photo As Byte()) As UserSaveResult
         Dim r As String = Permissions.NormalizeRole(role)
         If r <> "admin" AndAlso r <> "cashier" Then Return UserSaveResult.NotAllowed
 
         Try
             Dim rows As Integer = Db.NonQuery(
-                "INSERT INTO users (username, password_hash, full_name, contact_number, address, role, photo) " &
-                "SELECT @u, @p, @n, @c, @a, @r, @photo FROM DUAL " &
+                "INSERT INTO users (username, password_hash, full_name, contact_number, email, address, role, photo) " &
+                "SELECT @u, @p, @n, @c, @e, @a, @r, @photo FROM DUAL " &
                 "WHERE (SELECT COUNT(*) FROM users WHERE role = @r) < @max",
                 Db.Params("@u", username.Trim(), "@p", PasswordHasher.Hash(password), "@n", fullName.Trim(),
-                          "@c", NullIfBlank(contact), "@a", NullIfBlank(address), "@r", r,
+                          "@c", NullIfBlank(contact), "@e", NullIfBlank(email), "@a", NullIfBlank(address), "@r", r,
                           "@photo", photo, "@max", UserRules.LimitFor(r)))
             Return If(rows = 1, UserSaveResult.Ok, UserSaveResult.LimitReached)
         Catch ex As MySqlException When ex.Number = 1062
@@ -209,14 +209,14 @@ Public Module UserRepository
     End Function
 
     ''' <summary>Updates details. The role may only move between Admin and Cashier, within the limits.</summary>
-    Public Function UpdateUser(userId As Integer, fullName As String, username As String, contact As String, address As String,
+    Public Function UpdateUser(userId As Integer, fullName As String, username As String, contact As String, email As String, address As String,
                                role As String, photo As Byte(), changePhoto As Boolean) As UserSaveResult
         Dim r As String = Permissions.NormalizeRole(role)
         Dim current As String = GetRole(userId)
         If current.Length = 0 Then Return UserSaveResult.NotAllowed
 
         Dim sql As String =
-            "UPDATE users SET username = @u, full_name = @n, contact_number = @c, address = @a, role = @r" &
+            "UPDATE users SET username = @u, full_name = @n, contact_number = @c, email = @e, address = @a, role = @r" &
             If(changePhoto, ", photo = @photo", "") &
             " WHERE id = @id " &
             "AND ((role = 'superadmin' AND @r = 'superadmin') OR (role <> 'superadmin' AND @r <> 'superadmin')) " &
@@ -225,7 +225,7 @@ Public Module UserRepository
         Try
             Dim rows As Integer = Db.NonQuery(sql,
                 Db.Params("@u", username.Trim(), "@n", fullName.Trim(),
-                          "@c", NullIfBlank(contact), "@a", NullIfBlank(address), "@r", r,
+                          "@c", NullIfBlank(contact), "@e", NullIfBlank(email), "@a", NullIfBlank(address), "@r", r,
                           "@photo", photo, "@max", UserRules.LimitFor(r), "@id", userId))
             If rows = 1 Then Return UserSaveResult.Ok
             Return If(Permissions.NormalizeRole(current) <> r, UserSaveResult.LimitReached, UserSaveResult.NotAllowed)

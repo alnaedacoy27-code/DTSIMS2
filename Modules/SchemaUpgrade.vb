@@ -43,6 +43,23 @@ Public Module SchemaUpgrade
         Return v
     End Function
 
+    ''' <summary>
+    ''' Version 12 also adds what "unlock with a code" needs: an email address per user and one code per user
+    ''' (only its hash is kept). Also run at every start, for a database that reached 12 before this was added.
+    ''' </summary>
+    Friend Sub EnsureUnlockSupport(conn As MySqlConnection)
+        AddColumnIfMissing(conn, "users", "email", "varchar(120) NULL AFTER `contact_number`")
+        Exec(conn,
+            "CREATE TABLE IF NOT EXISTS `unlock_codes` (" &
+            "`user_id` int NOT NULL, " &
+            "`code_hash` varchar(255) NOT NULL, " &
+            "`expires_at` datetime NOT NULL, " &
+            "`tries` int NOT NULL DEFAULT 0, " &
+            "`sent_at` datetime NOT NULL, " &
+            "PRIMARY KEY (`user_id`)" &
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci")
+    End Sub
+
     ' 12: one e-wallet / bank reference number per sale (unique key), and a token per checkout so pressing
     ' "Done" twice never saves a sale twice. supplier_returns gets the same kind of token for the phone app.
     Private Sub UpgradeTo12(conn As MySqlConnection)
@@ -68,6 +85,7 @@ Public Module SchemaUpgrade
         End If
 
         AddColumnIfMissing(conn, "supplier_returns", "client_request_id", "char(32) NULL")
+        EnsureUnlockSupport(conn)
         If Not IndexExists(conn, "supplier_returns", "uq_supplier_returns_client_request") Then
             Exec(conn, "ALTER TABLE `supplier_returns` ADD UNIQUE KEY `uq_supplier_returns_client_request` (`client_request_id`)")
         End If
@@ -220,6 +238,8 @@ Public Module SchemaUpgrade
         For Each t As String In RetiredTables
             DropIfEmpty(conn, t)
         Next
+        ' unlock codes (version 12): a database that was already at 12 before they were added
+        EnsureUnlockSupport(conn)
     End Sub
 
     Public ReadOnly RetiredTables As String() = {"loss_records", "product_images", "mobile_sync_requests", "mobile_devices"}

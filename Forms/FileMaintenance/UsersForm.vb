@@ -51,6 +51,7 @@ Public Class UsersForm
     Private ReadOnly _pillRole As New PillLabel()
     Private ReadOnly _pillStatus As New PillLabel()
     Private ReadOnly _vContact As Label
+    Private ReadOnly _vEmail As Label
     Private ReadOnly _vAddress As Label
     Private ReadOnly _vLogin As Label
     Private ReadOnly _vDevice As Label
@@ -77,6 +78,7 @@ Public Class UsersForm
         BuildStats()
         BuildGrid()
         _vContact = BuildDetails("CONTACT NUMBER", 24)
+        _vEmail = BuildDetailsRow("EMAIL", 24)
         _vAddress = BuildDetailsRow("ADDRESS", 44)
         _vLogin = BuildDetailsRow("LAST LOGIN", 24)
         _vDevice = BuildDetailsRow("LOGGED IN ON", 44)
@@ -511,6 +513,7 @@ Public Class UsersForm
         _pillStatus.Location = New Point(startX + _pillRole.Width + Theme.S(8), Theme.S(4))
 
         _vContact.Text = TextOrDash(row("contact_number"))
+        _vEmail.Text = TextOrDash(row("email"))
         _vAddress.Text = TextOrDash(row("address"))
         _vLogin.Text = If(row("last_login") Is DBNull.Value, "Never", FriendlyDate(Convert.ToDateTime(row("last_login"))))
         _vCreated.Text = Convert.ToDateTime(row("created_at")).ToString("MMM d, yyyy")

@@ -254,6 +254,7 @@ Public Class UserEditForm
     Private ReadOnly _username As New InputField("Username", InputKind.Username, 228, True)
     Private ReadOnly _role As New ChoiceField("Role", 228)
     Private ReadOnly _contact As New InputField("Contact number", InputKind.MobilePH, 228, False)
+    Private ReadOnly _email As New InputField("Email (for unlock codes)", InputKind.Email, 228, False)
     Private ReadOnly _address As New InputField("Address", InputKind.Address, 470, False)
     Private ReadOnly _password As New InputField("Password (8+ characters)", InputKind.Password, 228, True)
     Private ReadOnly _confirm As New InputField("Confirm password", InputKind.Text, 228, True)
@@ -316,6 +317,7 @@ Public Class UserEditForm
         _username.Location = New Point(x0, Theme.S(186))
         _role.Location = New Point(x0 + Theme.S(242), Theme.S(186))
         _contact.Location = New Point(x0, Theme.S(260))
+        _email.Location = New Point(x0 + Theme.S(242), Theme.S(260))
         _address.Location = New Point(x0, Theme.S(334))
 
         Controls.Add(_avatar)
@@ -325,6 +327,7 @@ Public Class UserEditForm
         Controls.Add(_username)
         Controls.Add(_role)
         Controls.Add(_contact)
+        Controls.Add(_email)
         Controls.Add(_address)
 
         Dim nextY As Integer = Theme.S(408)
@@ -400,6 +403,7 @@ Public Class UserEditForm
         _fullName.Value = row("full_name").ToString()
         _username.Value = row("username").ToString()
         _contact.Value = If(row("contact_number") Is DBNull.Value, "", row("contact_number").ToString())
+        _email.Value = If(row("email") Is DBNull.Value, "", row("email").ToString())
         _address.Value = If(row("address") Is DBNull.Value, "", row("address").ToString())
         _avatar.DisplayName = _fullName.Value
 
@@ -472,9 +476,9 @@ Public Class UserEditForm
 
         Dim problem As String
         If _isEdit Then
-            problem = InputField.CheckAll(_fullName, _username, _contact, _address)
+            problem = InputField.CheckAll(_fullName, _username, _contact, _email, _address)
         Else
-            problem = InputField.CheckAll(_fullName, _username, _contact, _address, _password, _confirm)
+            problem = InputField.CheckAll(_fullName, _username, _contact, _email, _address, _password, _confirm)
         End If
         If problem.Length > 0 Then
             ShowMessage(problem, True)
@@ -508,10 +512,10 @@ Public Class UserEditForm
         Try
             Dim result As UserSaveResult
             If _isEdit Then
-                result = UserRepository.UpdateUser(_userId, fullName, username, _contact.Value, _address.Value,
+                result = UserRepository.UpdateUser(_userId, fullName, username, _contact.Value, _email.Value, _address.Value,
                                                    role, _photoBytes, _photoChanged)
             Else
-                result = UserRepository.CreateUser(fullName, username, _contact.Value, _address.Value,
+                result = UserRepository.CreateUser(fullName, username, _contact.Value, _email.Value, _address.Value,
                                                    role, _password.Value, _photoBytes)
             End If
 

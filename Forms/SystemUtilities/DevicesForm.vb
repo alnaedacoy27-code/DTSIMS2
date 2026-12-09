@@ -119,6 +119,11 @@ Public Class DevicesForm
     Private ReadOnly _scanLines As New List(Of String)()
     Private _scanChars As Integer
 
+    ' ---- email (unlock codes)
+    Private ReadOnly _mail As New DeviceCard("Email (for unlock codes)")
+    Private ReadOnly _mailInfo As New Label()
+    Private ReadOnly _btnMail As New MaroonButton()
+
     Private _status As ModemStatus
     Private _balanceText As String = "not checked yet"
     Private _balanceAmount As Decimal = -1D
@@ -157,8 +162,9 @@ Public Class DevicesForm
         BuildSms()
         BuildPrinter()
         BuildScanner()
+        BuildMail()
 
-        For Each c As Control In New Control() {_sms, _prn, _scn}
+        For Each c As Control In New Control() {_sms, _mail, _prn, _scn}
             c.Margin = New Padding(0, 0, 0, Theme.S(16))
             _body.Controls.Add(c)
         Next
@@ -169,7 +175,7 @@ Public Class DevicesForm
 
     Private Sub OnBodySize(sender As Object, e As EventArgs)
         Dim w As Integer = Math.Max(Theme.S(640), _body.ClientSize.Width - Theme.S(56))
-        For Each c As Control In New Control() {_sms, _prn, _scn}
+        For Each c As Control In New Control() {_sms, _mail, _prn, _scn}
             c.Width = w
         Next
         _smsInfo.Width = w - Theme.S(40)
@@ -180,6 +186,7 @@ Public Class DevicesForm
         _scanLog.Width = w - Theme.S(40)
         _scanHints.Width = w - Theme.S(40)
         _scanHelp.Width = w - Theme.S(40)
+        _mailInfo.Width = w - Theme.S(40)
     End Sub
 
     Private Function MakeText(f As Font, color As Color, height As Integer) As Label
@@ -741,6 +748,52 @@ Public Class DevicesForm
                                   "Most scanners pose as a plain keyboard, so Windows cannot always tell them apart: scanning a code here is the real test."
                 _scanHints.Text = t
             End Sub)
+    End Sub
+
+    ' ------------------------------------------------------------------ email (unlock codes)
+    Private Sub BuildMail()
+        _mail.Height = Theme.S(170)
+        _mailInfo.AutoSize = False
+        _mailInfo.Font = Theme.FontBase
+        _mailInfo.ForeColor = Theme.TextDark
+        _mailInfo.Location = New Point(Theme.S(20), Theme.S(56))
+        _mailInfo.Size = New Size(Theme.S(800), Theme.S(48))
+
+        _btnMail.Text = "Email settings"
+        _btnMail.MakeSecondary()
+        _btnMail.Size = New Size(Theme.S(170), Theme.S(44))
+        _btnMail.Location = New Point(Theme.S(20), Theme.S(110))
+        AddHandler _btnMail.Click, AddressOf OnMailSettings
+        ' the account's password is kept here: only the Superadmin may see or change these settings
+        _btnMail.Enabled = (Permissions.NormalizeRole(AppSession.Role) = "superadmin")
+
+        _mail.Controls.Add(_mailInfo)
+        _mail.Controls.Add(_btnMail)
+        ShowMailStatus()
+    End Sub
+
+    Private Sub ShowMailStatus()
+        Dim s As EmailSettings = Nothing
+        Try
+            s = EmailService.LoadSettings()
+        Catch
+        End Try
+        Dim onlySuper As String = If(_btnMail.Enabled, "", " Only the Superadmin can change it.")
+        If s IsNot Nothing AndAlso s.IsSetUp Then
+            _mail.SetStatus("Set up", "ok")
+            _mailInfo.Text = "Unlock codes are emailed from " & s.FromAddress & " through " & s.Host & "." & onlySuper
+        Else
+            _mail.SetStatus("Not set up", "warn")
+            _mailInfo.Text = "People who typed too many wrong passwords can get an unlock code by email once this is set up " &
+                             "(for example a Gmail address with an app password)." & onlySuper
+        End If
+    End Sub
+
+    Private Sub OnMailSettings(sender As Object, e As EventArgs)
+        Using f As New EmailSettingsDialog()
+            f.ShowDialog(Me)
+        End Using
+        ShowMailStatus()
     End Sub
 
     Protected Overrides Sub OnShown(e As EventArgs)

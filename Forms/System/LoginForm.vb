@@ -13,6 +13,8 @@ Public Class LoginForm
     Private ReadOnly _login As New MaroonButton()
     Private ReadOnly _settingsLink As New LinkLabel()
     Private ReadOnly _exitLink As New LinkLabel()
+    Private ReadOnly _unlockLink As New LinkLabel()
+    Private _waitingUser As String = ""
 
     Public Sub New()
         MyBase.New()
@@ -43,6 +45,10 @@ Public Class LoginForm
         AddHandler _settingsLink.LinkClicked, AddressOf OnServerSettings
         AddLink(_exitLink, "Exit", LeftMargin + FieldWidth - 24, 560)
         AddHandler _exitLink.LinkClicked, AddressOf OnExit
+        ' too many wrong passwords: offer a code by text or email instead of waiting
+        AddLink(_unlockLink, "Unlock with a code (text or email)", LeftMargin, Theme.S(446))
+        _unlockLink.Visible = False
+        AddHandler _unlockLink.LinkClicked, AddressOf OnUnlockLink
 
         Body.Controls.Add(_username)
         Body.Controls.Add(_password)
@@ -123,6 +129,17 @@ Public Class LoginForm
         Return False
     End Function
 
+    Private Sub OnUnlockLink(sender As Object, e As LinkLabelLinkClickedEventArgs)
+        If _waitingUser.Length = 0 Then Return
+        Using f As New UnlockCodeDialog(_waitingUser)
+            If f.ShowDialog(Me) = DialogResult.OK Then
+                _unlockLink.Visible = False
+                ShowMessage(UnlockRules.UnlockedMessage, False)
+                _password.FocusInput()
+            End If
+        End Using
+    End Sub
+
     Private Sub OnLogin(sender As Object, e As EventArgs)
         ShowMessage("", False)
         _login.Enabled = False
@@ -138,6 +155,8 @@ Public Class LoginForm
                 DialogResult = DialogResult.OK
             Else
                 ShowMessage(msg, True)
+                _waitingUser = If(UnlockRules.IsWaitMessage(msg), _username.Value.Trim(), "")
+                _unlockLink.Visible = (_waitingUser.Length > 0)
                 _password.Value = ""
                 _password.FocusInput()
             End If

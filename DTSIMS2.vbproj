@@ -90,6 +90,9 @@
     <Compile Include="Modules\AppSession.vb" />
     <Compile Include="Modules\FifoCost.vb" />
     <Compile Include="Modules\MoneySplit.vb" />
+    <Compile Include="Modules\UnlockRules.vb" />
+    <Compile Include="Modules\UnlockService.vb" />
+    <Compile Include="Modules\EmailService.vb" />
     <Compile Include="Modules\ModuleCatalog.vb" />
     <Compile Include="Modules\Permissions.vb" />
     <Compile Include="Modules\Theme.vb" />
@@ -141,6 +144,12 @@
     <Compile Include="Forms\System\AuthShellForm.vb" />
     <Compile Include="Forms\System\ConnectionSettingsForm.vb" />
     <Compile Include="Forms\System\LoginForm.vb" />
+    <Compile Include="Forms\System\UnlockCodeDialog.vb">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\SystemUtilities\EmailSettingsDialog.vb">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Forms\System\SetupSuperadminForm.vb" />
     <Compile Include="Controls\UiKit.vb">
       <SubType>Component</SubType>
