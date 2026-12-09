@@ -7,27 +7,31 @@ Imports MySql.Data.MySqlClient
 ''' <summary>First-run superadmin creation and login.</summary>
 Public Module AuthService
 
-    Public Const MaxFailedAttempts As Integer = 5
-    Public Const LockMinutes As Integer = 15
-
     ''' <summary>
-    ''' The Superadmin is never locked out, but every wrong password makes the next try wait longer:
-    ''' 3 wrong = 30 seconds, then 1, 2, 4 ... up to 15 minutes. It is kept in the database, so restarting the app does not reset it.
+    ''' Counts one wrong password and, every 3 in a row, starts a wait that grows each round:
+    ''' 1, 5, 10, 30 minutes, then 1 hour every time (UnlockRules.WaitSecondsAfter). The same rule for every
+    ''' account; the Superadmin is never locked by an administrator, only made to wait. It is kept in the
+    ''' database, so restarting the app does not reset it; only a right password or an unlock code does.
+    ''' Returns the wait (seconds) this wrong password started, or 0.
     ''' </summary>
-    Public Sub RecordSuperadminFailure(userId As Integer)
+    Public Function RecordWrongPassword(userId As Integer) As Integer
         Try
             ' MySQL runs SET left to right: in locked_until, failed_attempts already holds the new count
+            Dim wait As String = UnlockRules.WaitSecondsSql("failed_attempts")
             Db.NonQuery(
                 "UPDATE users SET " &
                 "failed_attempts = failed_attempts + 1, " &
-                "locked_until = IF(failed_attempts >= 3, " &
-                "DATE_ADD(NOW(), INTERVAL LEAST(900, 30 * POW(2, failed_attempts - 3)) SECOND), locked_until) " &
+                "locked_until = IF(" & wait & " > 0, DATE_ADD(NOW(), INTERVAL " & wait & " SECOND), locked_until) " &
                 "WHERE id = @id",
                 Db.Params("@id", userId))
+            Dim count As Object = Db.Scalar("SELECT failed_attempts FROM users WHERE id = @id", Db.Params("@id", userId))
+            If count Is Nothing OrElse count Is DBNull.Value Then Return 0
+            Return UnlockRules.WaitSecondsAfter(Convert.ToInt32(count))
         Catch ex As Exception
-            AuditLog.Write("ERROR", "Login", "Could not record a wrong Superadmin password: " & ex.Message)
+            AuditLog.Write("ERROR", "Login", "Could not record a wrong password: " & ex.Message)
+            Return 0
         End Try
-    End Sub
+    End Function
 
     Public Function SuperadminExists() As Boolean
         Return Convert.ToInt32(Db.Scalar("SELECT COUNT(*) FROM users WHERE role = 'superadmin'")) > 0
@@ -99,7 +103,7 @@ Public Module AuthService
             dt = Db.Table(
                 "SELECT id, username, password_hash, full_name, role, is_active, is_locked, failed_attempts, " &
                 "COALESCE(locked_until > NOW(), 0) AS temp_locked, " &
-                "COALESCE(CEIL(TIMESTAMPDIFF(SECOND, NOW(), locked_until) / 60), 0) AS mins_left " &
+                "COALESCE(TIMESTAMPDIFF(SECOND, NOW(), locked_until), 0) AS secs_left " &
                 "FROM users WHERE username = @u",
                 Db.Params("@u", username))
         Catch ex As Exception
@@ -120,13 +124,9 @@ Public Module AuthService
         Dim isSuper As Boolean = (Permissions.NormalizeRole(row("role").ToString()) = "superadmin")
 
         If Convert.ToInt32(row("temp_locked")) = 1 Then
-            Dim mins As Integer = Math.Max(1, Convert.ToInt32(row("mins_left")))
-            If isSuper Then
-                ' not a lock: only a wait that grows with each wrong password
-                message = "Too many wrong passwords. Wait about " & mins & " minute(s) and try again."
-            Else
-                message = "Too many failed attempts. Try again in about " & mins & " minute(s)."
-            End If
+            ' a wait after wrong passwords (for the Superadmin too: never a lock, only a wait).
+            ' Tries during the wait are not counted, so they can neither lengthen nor shorten it.
+            message = UnlockRules.WaitMessage(Convert.ToInt64(row("secs_left")))
             Return False
         End If
         If Not isSuper AndAlso Convert.ToInt32(row("is_locked")) = 1 Then
@@ -139,30 +139,12 @@ Public Module AuthService
         End If
 
         If Not PasswordHasher.Verify(password, row("password_hash").ToString()) Then
-            If isSuper Then
-                ' never locked: a growing wait (kept in the database) slows down guessing; every attempt is recorded
-                AuditLog.Write("LOGIN_FAILED", "Login", "Wrong password for the Superadmin '" & realName & "'", userId, realName)
-                RecordSuperadminFailure(userId)
-                message = "Invalid username or password."
-                Return False
-            End If
-            Dim previous As Integer = Convert.ToInt32(row("failed_attempts"))
-            Try
-                ' locked_until is assigned first so it still sees the old failed_attempts value
-                Db.NonQuery(
-                    "UPDATE users SET " &
-                    "locked_until = IF(failed_attempts + 1 >= " & MaxFailedAttempts & ", DATE_ADD(NOW(), INTERVAL " & LockMinutes & " MINUTE), locked_until), " &
-                    "failed_attempts = IF(failed_attempts + 1 >= " & MaxFailedAttempts & ", 0, failed_attempts + 1) " &
-                    "WHERE id = @id",
-                    Db.Params("@id", userId))
-            Catch ex As Exception
-                AuditLog.Write("ERROR", "Login", "Could not record a failed login: " & ex.Message)
-            End Try
-
-            AuditLog.Write("LOGIN_FAILED", "Login", "Wrong password for '" & realName & "'", userId, realName)
-            Dim attemptsLeft As Integer = MaxFailedAttempts - (previous + 1)
-            If attemptsLeft <= 0 Then
-                message = "Too many failed attempts. This account is locked for " & LockMinutes & " minutes."
+            AuditLog.Write("LOGIN_FAILED", "Login",
+                           If(isSuper, "Wrong password for the Superadmin '", "Wrong password for '") & realName & "'",
+                           userId, realName)
+            Dim waitSeconds As Integer = RecordWrongPassword(userId)
+            If waitSeconds > 0 Then
+                message = UnlockRules.WaitMessage(waitSeconds)
             Else
                 ' the same words as for a username that does not exist, so nobody can tell which usernames are real
                 message = "Invalid username or password."

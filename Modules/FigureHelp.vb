@@ -258,7 +258,7 @@ Public Module FigureHelp
             "The audit trail: 'Logged in' entries.")
         add(au, "Failed logins",
             "Counts the log-ins refused because of a wrong username or password in " & Period & ". " &
-            "Five wrong passwords in a row lock an account for 15 minutes.",
+            "Every 3 wrong passwords in a row make the account wait: 1, 5, 10, 30 minutes, then 1 hour each time.",
             "The audit trail: 'Failed login' entries.")
         add(au, "Deletions",
             "Counts the records deleted in " & Period & " (users, products, suppliers, discounts ...).",
@@ -318,7 +318,7 @@ Public Module FigureHelp
             "People whose app reported in during the last 30 seconds: they are logged in right now.",
             "The log-in history (each running app reports in every 5 seconds).")
         add(us, "Locked accounts",
-            "Accounts locked by an administrator, plus accounts locked for 15 minutes after 5 wrong passwords in a row.",
+            "Accounts locked by an administrator, plus accounts waiting after wrong passwords (1, 5, 10, 30 minutes, then 1 hour).",
             "File Maintenance > Users (Unlock account clears it).")
 
         ' ============================================================ File Maintenance > Products

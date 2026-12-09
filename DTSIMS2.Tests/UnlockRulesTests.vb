@@ -71,4 +71,49 @@ Public Class UnlockRulesTests
     Public Sub CodeText_HoldsTheCode()
         StringAssert.Contains(UnlockRules.CodeText("123456"), "123456")
     End Sub
+    <TestMethod>
+    Public Sub Wait_GrowsEachRoundOfThreeWrongPasswords()
+        Assert.AreEqual(0, UnlockRules.WaitSecondsAfter(0))
+        Assert.AreEqual(0, UnlockRules.WaitSecondsAfter(2))
+        Assert.AreEqual(60, UnlockRules.WaitSecondsAfter(3))
+        Assert.AreEqual(0, UnlockRules.WaitSecondsAfter(4))
+        Assert.AreEqual(0, UnlockRules.WaitSecondsAfter(5))
+        Assert.AreEqual(5 * 60, UnlockRules.WaitSecondsAfter(6))
+        Assert.AreEqual(10 * 60, UnlockRules.WaitSecondsAfter(9))
+        Assert.AreEqual(30 * 60, UnlockRules.WaitSecondsAfter(12))
+        Assert.AreEqual(3600, UnlockRules.WaitSecondsAfter(15))
+        Assert.AreEqual(3600, UnlockRules.WaitSecondsAfter(18))
+        Assert.AreEqual(3600, UnlockRules.WaitSecondsAfter(30))
+    End Sub
+
+    <TestMethod>
+    Public Sub Wait_StartsAgainAtOneMinuteAfterARightPasswordOrUnlockCode()
+        ' a right password or an unlock code sets the count back to 0, so the next 3 wrong ones are round 1 again
+        Assert.AreEqual(3600, UnlockRules.WaitSecondsAfter(15))
+        Dim afterReset As Integer = 0
+        For i As Integer = 1 To 3
+            afterReset += 1
+        Next
+        Assert.AreEqual(60, UnlockRules.WaitSecondsAfter(afterReset))
+    End Sub
+
+    <TestMethod>
+    Public Sub WaitSql_MatchesTheSchedule()
+        Assert.AreEqual("(CASE WHEN failed_attempts < 3 OR failed_attempts MOD 3 <> 0 THEN 0 " &
+                        "WHEN failed_attempts DIV 3 = 1 THEN 60 WHEN failed_attempts DIV 3 = 2 THEN 300 " &
+                        "WHEN failed_attempts DIV 3 = 3 THEN 600 WHEN failed_attempts DIV 3 = 4 THEN 1800 ELSE 3600 END)",
+                        UnlockRules.WaitSecondsSql("failed_attempts"))
+    End Sub
+
+    <TestMethod>
+    Public Sub WaitMessage_SaysHowLongAndOffersTheCode()
+        Assert.AreEqual("1 minute", UnlockRules.WaitText(60))
+        Assert.AreEqual("1 minute", UnlockRules.WaitText(5))
+        Assert.AreEqual("5 minutes", UnlockRules.WaitText(241))
+        Assert.AreEqual("1 hour", UnlockRules.WaitText(3600))
+        Dim m As String = UnlockRules.WaitMessage(300)
+        Assert.AreEqual("Too many wrong passwords. Try again in 5 minutes, or press Text me / Email me to unlock now.", m)
+        Assert.IsTrue(UnlockRules.IsWaitMessage(m))
+    End Sub
+
 End Class

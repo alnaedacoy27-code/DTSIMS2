@@ -691,22 +691,11 @@ Public Module SupervisorAuth
         End If
 
         If Not PasswordHasher.Verify(password, row("password_hash").ToString()) Then
-            If isSuper Then
-                AuditLog.Write("OVERRIDE_FAILED", "POS", "Wrong password for the Superadmin '" & username & "'")
-                AuthService.RecordSuperadminFailure(id)
-                message = "Invalid username or password."
-                Return False
-            End If
-            Try
-                Db.NonQuery(
-                    "UPDATE users SET " &
-                    "locked_until = IF(failed_attempts + 1 >= " & AuthService.MaxFailedAttempts & ", DATE_ADD(NOW(), INTERVAL " & AuthService.LockMinutes & " MINUTE), locked_until), " &
-                    "failed_attempts = IF(failed_attempts + 1 >= " & AuthService.MaxFailedAttempts & ", 0, failed_attempts + 1) WHERE id = @id",
-                    Db.Params("@id", id))
-            Catch ex As Exception
-                AuditLog.Write("ERROR", "POS", "Could not record a failed approval: " & ex.Message)
-            End Try
-            AuditLog.Write("OVERRIDE_FAILED", "POS", "Wrong password while approving a special price for '" & username & "'")
+            ' the same count and growing wait as the log-in screen (1, 5, 10, 30 minutes, then 1 hour)
+            AuthService.RecordWrongPassword(id)
+            AuditLog.Write("OVERRIDE_FAILED", "POS",
+                           If(isSuper, "Wrong password for the Superadmin '" & username & "'",
+                              "Wrong password while approving a special price for '" & username & "'"))
             ' the same words as for a username that does not exist, so nobody can tell which usernames are real
             message = "Invalid username or password."
             Return False

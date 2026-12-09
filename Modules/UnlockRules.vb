@@ -97,4 +97,56 @@ Public Module UnlockRules
     Public Function MissingContactMessage(channel As String) As String
         Return If(channel = ChannelEmail, NoEmailMessage, NoMobileMessage)
     End Function
+
+    ' ---- The wait after wrong passwords (log-in, POS approval, phone). Every 3 wrong passwords in a row
+    ' ---- start a wait, and each round waits longer: 1, 5, 10, 30 minutes, then 1 hour every time.
+    ' ---- Only a right password or an unlock code starts the count again from zero.
+
+    ''' <summary>How many wrong passwords in a row start a wait.</summary>
+    Public Const TriesPerRound As Integer = 3
+    ''' <summary>The wait for round 1, 2, 3 ... in minutes; after the last round it stays at the last value.</summary>
+    Public ReadOnly WaitMinutes As Integer() = {1, 5, 10, 30, 60}
+
+    ''' <summary>
+    ''' The wait (seconds) that starts right after this many wrong passwords in a row; 0 = no wait yet.
+    ''' 3 = 1 minute, 6 = 5 minutes, 9 = 10 minutes, 12 = 30 minutes, 15 and more = 1 hour.
+    ''' </summary>
+    Public Function WaitSecondsAfter(wrongInARow As Integer) As Integer
+        If wrongInARow < TriesPerRound OrElse wrongInARow Mod TriesPerRound <> 0 Then Return 0
+        Dim round As Integer = wrongInARow \ TriesPerRound
+        Return WaitMinutes(Math.Min(round, WaitMinutes.Length) - 1) * 60
+    End Function
+
+    ''' <summary>
+    ''' The same schedule as a MySQL expression over a count column, so the database can start the wait in the
+    ''' same statement that counts the wrong password. Only constants and the given column name go in.
+    ''' </summary>
+    Public Function WaitSecondsSql(countColumn As String) As String
+        Dim sb As New Text.StringBuilder()
+        sb.Append("(CASE WHEN ").Append(countColumn).Append(" < ").Append(TriesPerRound).
+           Append(" OR ").Append(countColumn).Append(" MOD ").Append(TriesPerRound).Append(" <> 0 THEN 0")
+        For i As Integer = 0 To WaitMinutes.Length - 2
+            sb.Append(" WHEN ").Append(countColumn).Append(" DIV ").Append(TriesPerRound).Append(" = ").Append(i + 1).
+               Append(" THEN ").Append(WaitMinutes(i) * 60)
+        Next
+        sb.Append(" ELSE ").Append(WaitMinutes(WaitMinutes.Length - 1) * 60).Append(" END)")
+        Return sb.ToString()
+    End Function
+
+    ''' <summary>"1 minute", "5 minutes", "1 hour" (rounded up to whole minutes).</summary>
+    Public Function WaitText(seconds As Long) As String
+        Dim mins As Long = Math.Max(1L, (seconds + 59L) \ 60L)
+        If mins >= 60L AndAlso mins Mod 60L = 0L Then
+            Dim hours As Long = mins \ 60L
+            Return hours & If(hours = 1L, " hour", " hours")
+        End If
+        Return mins & If(mins = 1L, " minute", " minutes")
+    End Function
+
+    ''' <summary>The log-in message during a wait (it starts with "Too many", so the screen offers Text me / Email me).</summary>
+    Public Function WaitMessage(secondsLeft As Long) As String
+        Return "Too many wrong passwords. Try again in " & WaitText(secondsLeft) &
+               ", or press Text me / Email me to unlock now."
+    End Function
+
 End Module

@@ -1,5 +1,17 @@
 # Changes added to DTSIMS2
 
+## A growing wait after wrong passwords (no database change)
+
+- Every 3 wrong passwords in a row make the account wait, and each round waits longer:
+  **1 minute, then 5, 10, 30 minutes, then 1 hour** every time after that. This is the same for every account
+  (the Superadmin too: never locked, only made to wait) on the log-in screen, the POS approval box and the phone.
+- Passwords typed during a wait are not counted: they neither lengthen nor shorten it.
+- The count is kept in the database (`users.failed_attempts`), so restarting the app does not reset it. Only a
+  right password, an unlock code (Text me / Email me) or an administrator's "Unlock account" starts it again.
+- The log-in screen says how long is left: "Try again in 5 minutes, or press Text me / Email me to unlock now."
+- Replaces the old rules (other accounts: 5 wrong = 15 minutes; Superadmin: 30 seconds doubling to 15 minutes).
+  Update every laptop and the phone server together so they all use the same schedule.
+
 ## Unique payment references and a safe "Done" (schema version 12)
 
 The app now needs schema version 12. On a version 11 database it **upgrades itself at startup**. If that ever

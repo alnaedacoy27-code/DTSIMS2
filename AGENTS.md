@@ -47,12 +47,14 @@ Change both sides together:
 | `Modules/SupplierReturnData.vb` | `SupplierReturnService.cs` |
 | `Modules/PasswordHasher.vb` | `PasswordHasher.cs` |
 | `Modules/Permissions.vb` defaults | `MobileAccess.cs` |
-| `AuthService.RecordSuperadminFailure` (wait after wrong passwords) | `AuthService.cs` login |
+| `AuthService.RecordWrongPassword`, `UnlockRules.WaitSecondsAfter` (wait after wrong passwords) | `AuthService.cs` login |
 | `Modules/UnlockRules.vb`, `UnlockService.vb` (unlock code by text or email) | `UnlockRules.cs`, `UnlockService.cs` |
 
 ## Security rules
 
-- The Superadmin is never locked out; wrong passwords only add a growing wait (`AuthService.RecordSuperadminFailure`).
+- The Superadmin is never locked out; wrong passwords only add a growing wait.
+- Every account: each 3 wrong passwords in a row start a wait of 1, 5, 10, 30 minutes, then 1 hour each time
+  (`UnlockRules.WaitSecondsAfter`, kept in `users.failed_attempts`). Only a right password or an unlock code resets it.
 - Login and approval messages never reveal whether a username exists.
 - Exception, by the owner's choice: the unlock-code dialog (shown only after a wait message) says plainly whether a
   code was sent and whether the account has no email or mobile number. Codes are stored hashed and never logged.
