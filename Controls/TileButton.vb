@@ -39,29 +39,37 @@ Public Class TileButton
         g.Clear(If(Parent IsNot Nothing, Parent.BackColor, Color.White))
 
         Dim rect As New Rectangle(1, 1, Width - Theme.S(3), Height - Theme.S(3))
-        Using path As GraphicsPath = Theme.RoundedRect(rect, 12)
+        Using path As GraphicsPath = Theme.RoundedRect(rect, Theme.S(Theme.CardRadius))
             Using fill As New SolidBrush(If(_hover, Theme.MaroonTint, Color.White))
                 g.FillPath(fill, path)
             End Using
 
             g.SetClip(path)
             Using accent As New SolidBrush(Theme.Maroon)
-                g.FillRectangle(accent, rect.X, rect.Y, Theme.S(6), rect.Height)
+                g.FillRectangle(accent, rect.X, rect.Y, Theme.S(5), rect.Height)
             End Using
             g.ResetClip()
 
-            Using pen As New Pen(If(_hover, Theme.Maroon, Theme.BorderColor), 1.0F)
+            Using pen As New Pen(If(_hover, Theme.Maroon, Theme.CardLine), 1.0F)
                 g.DrawPath(pen, path)
             End Using
         End Using
 
-        Dim titleRect As New Rectangle(Theme.S(22), Theme.S(16), Width - Theme.S(36), Theme.S(28))
-        TextRenderer.DrawText(g, Title, Theme.FontTileTitle, titleRect, Theme.Maroon,
-                              TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
+        ' title, then two lines of explanation under it (both follow the text size)
+        Dim titleH As Integer = Theme.LineHeight(Theme.Value16)
+        Dim titleRect As New Rectangle(Theme.S(22), Theme.S(16), Width - Theme.S(36), titleH)
+        TextRenderer.DrawText(g, Title, Theme.Value16, titleRect, Theme.TextDark,
+                              TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix)
 
-        Dim subRect As New Rectangle(Theme.S(22), Theme.S(48), Width - Theme.S(36), Height - Theme.S(58))
-        TextRenderer.DrawText(g, Subtitle, Theme.FontSmall, subRect, Theme.TextMuted,
-                              TextFormatFlags.Left Or TextFormatFlags.Top Or TextFormatFlags.WordBreak Or TextFormatFlags.EndEllipsis)
+        Dim subTop As Integer = titleRect.Bottom + Theme.S(6)
+        Dim subRect As New Rectangle(Theme.S(22), subTop, Width - Theme.S(36), Math.Max(Theme.S(10), Height - subTop - Theme.S(10)))
+        TextRenderer.DrawText(g, Subtitle, Theme.Body13, subRect, Theme.TextMuted,
+                              TextFormatFlags.Left Or TextFormatFlags.Top Or TextFormatFlags.WordBreak Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix)
     End Sub
+
+    ''' <summary>Height that fits the title and two lines of explanation.</summary>
+    Public Shared Function NaturalHeight() As Integer
+        Return Theme.S(16) + Theme.LineHeight(Theme.Value16) + Theme.S(6) + Theme.LineHeight(Theme.Body13) * 2 + Theme.S(18)
+    End Function
 
 End Class

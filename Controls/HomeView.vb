@@ -18,10 +18,8 @@ Public Class HomeView
 
     Private Const ViewSetting As String = "home_view"
 
-    Private ReadOnly _header As New Panel()
-    Private ReadOnly _hello As New Label()
-    Private ReadOnly _subtitle As New Label()
-    Private ReadOnly _switch As New PillTabs()
+    Private _header As PageHeader
+    Private ReadOnly _switch As New ChipBar()
     Private ReadOnly _updated As New Label()
     Private ReadOnly _host As New FlowLayoutPanel()
     Private ReadOnly _groupFlows As New List(Of FlowLayoutPanel)()
@@ -30,47 +28,37 @@ Public Class HomeView
 
     Public Sub New(fullName As String, role As String, modules As List(Of ModuleInfo))
         Dock = DockStyle.Fill
-        BackColor = Color.White
+        BackColor = Theme.PageBack
 
-        ' ---------------------------------------------------------------- header: greeting + switch
-        _header.Dock = DockStyle.Top
-        _header.Height = Theme.S(84)
-        _header.BackColor = Color.White
+        ' ---------------------------------------------------------------- header: greeting + switch (the page header of the design)
+        _header = New PageHeader("Welcome back, " & fullName,
+                                 Permissions.RoleDisplay(role) & "  |  " & DateTime.Now.ToString("dddd, MMMM d, yyyy"))
 
-        _hello.AutoSize = True
-        _hello.Font = Theme.FontTitle
-        _hello.ForeColor = Theme.TextDark
-        _hello.Text = "Welcome back, " & fullName
-        _hello.Location = New Point(Theme.S(33), Theme.S(14))
-
-        _subtitle.AutoSize = True
-        _subtitle.Font = Theme.FontBase
-        _subtitle.ForeColor = Theme.TextMuted
-        _subtitle.Text = Permissions.RoleDisplay(role) & "  |  " & DateTime.Now.ToString("dddd, MMMM d, yyyy")
-        _subtitle.Location = New Point(Theme.S(36), Theme.S(54))
-
-        _switch.SetItems("Menu", "Dashboard")
+        _switch.SetItems(New String() {"Menu", "Dashboard"})
+        _switch.Width = _switch.NaturalWidth()
         _updated.AutoSize = False
+        _updated.UseMnemonic = False
         _updated.TextAlign = ContentAlignment.MiddleRight
-        _updated.Font = Theme.FontSmall
+        _updated.Font = Theme.Small12
         _updated.ForeColor = Theme.TextMuted
-        _updated.Size = New Size(Theme.S(320), Theme.S(20))
+        _updated.BackColor = Theme.PageBack
+        _updated.Size = New Size(Theme.S(300), _switch.Height)
 
-        _header.Controls.AddRange(New Control() {_hello, _subtitle, _switch, _updated})
-        AddHandler _header.Resize, Sub(s, e) PlaceSwitch()
+        _header.AddAction(_switch)
+        _header.AddAction(_updated)
 
         ' ---------------------------------------------------------------- menu tiles
         _host.Dock = DockStyle.Fill
         _host.FlowDirection = FlowDirection.TopDown
         _host.WrapContents = False
         _host.AutoScroll = True
-        _host.Padding = New Padding(Theme.S(36), Theme.S(4), Theme.S(24), Theme.S(24))
-        _host.BackColor = Color.White
+        _host.Padding = New Padding(Theme.S(38), Theme.S(4), Theme.S(24), Theme.S(24))
+        _host.BackColor = Theme.PageBack
 
         If modules.Count = 0 Then
             Dim none As New Label()
             none.AutoSize = True
-            none.Font = Theme.FontBase
+            none.Font = Theme.Body14
             none.ForeColor = Theme.TextMuted
             none.Text = "There are no modules available for this account."
             _host.Controls.Add(none)
@@ -85,9 +73,10 @@ Public Class HomeView
                 If flow Is Nothing Then
                     Dim header As New Label()
                     header.AutoSize = True
-                    header.Font = Theme.FontHeading
-                    header.ForeColor = Theme.Maroon
-                    header.Text = groupName
+                    header.Font = Theme.Small12Semi
+                    header.ForeColor = Theme.TextMuted
+                    header.UseMnemonic = False
+                    header.Text = groupName.ToUpperInvariant()
                     header.Margin = New Padding(0, Theme.S(8), 0, Theme.S(8))
                     _host.Controls.Add(header)
 
@@ -96,7 +85,7 @@ Public Class HomeView
                     flow.AutoSizeMode = AutoSizeMode.GrowAndShrink
                     flow.WrapContents = True
                     flow.FlowDirection = FlowDirection.LeftToRight
-                    flow.BackColor = Color.White
+                    flow.BackColor = Theme.PageBack
                     flow.Margin = New Padding(0, 0, 0, Theme.S(4))
                     _host.Controls.Add(flow)
                     _groupFlows.Add(flow)
@@ -153,13 +142,11 @@ Public Class HomeView
                     Sub(at As DateTime)
                         _updated.ForeColor = Theme.TextMuted
                         _updated.Text = "Updated " & at.ToString("h:mm:ss tt")
-                        PlaceSwitch()
                     End Sub
                 AddHandler _dash.LoadFailed,
                     Sub(message As String)
                         _updated.ForeColor = Theme.AlertRed
                         _updated.Text = "Could not update at " & DateTime.Now.ToString("h:mm:ss tt") & " - retrying"
-                        PlaceSwitch()
                     End Sub
                 Controls.Add(_dash)
                 _dash.BringToFront()
@@ -169,24 +156,15 @@ Public Class HomeView
                 _dash.RefreshData()
             End If
             _host.Visible = False
-            _header.BackColor = Theme.PageBack      ' the greeting sits on the same soft page as the dashboard cards
             _updated.Visible = True
             _timer.Start()
         Else
             If _dash IsNot Nothing Then _dash.Visible = False
             _host.Visible = True
-            _header.BackColor = Color.White
             _host.BringToFront()
             _updated.Visible = False
             _timer.Stop()
         End If
-        PlaceSwitch()
-    End Sub
-
-    Private Sub PlaceSwitch()
-        Dim right As Integer = _header.ClientSize.Width - Theme.S(24)
-        _switch.Location = New Point(right - _switch.Width, Theme.S(16))
-        _updated.Location = New Point(right - _updated.Width, _switch.Bottom + Theme.S(4))
     End Sub
 
     Private Sub OnOpenRequested(moduleKey As String)
@@ -225,7 +203,7 @@ Public Class HomeView
             f.SuspendLayout()
             f.MaximumSize = New Size(w, 0)
             For Each c As Control In f.Controls
-                If TypeOf c Is TileButton Then c.Size = New Size(tileW, Theme.S(108))
+                If TypeOf c Is TileButton Then c.Size = New Size(tileW, TileButton.NaturalHeight())
             Next
             f.ResumeLayout()
         Next

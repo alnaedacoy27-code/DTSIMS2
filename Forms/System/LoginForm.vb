@@ -22,33 +22,36 @@ Public Class LoginForm
 
         AddHeading("Welcome back", "Log in to continue.")
 
-        _username.Location = New Point(LeftMargin, Theme.S(150))
-        _password.Location = New Point(LeftMargin, Theme.S(228))
+        ' each part goes under the one before it, so nothing overlaps at any text size
+        _username.Location = New Point(LeftMargin, ContentTop)
+        _password.Location = New Point(LeftMargin, _username.Bottom + Theme.S(8))
         _username.MaxLength = 30
         _password.MaxLength = 64
 
         _show.Text = "Show password"
         _show.AutoSize = True
-        _show.Font = Theme.FontSmall
+        _show.Font = Theme.Body13
         _show.ForeColor = Theme.TextMuted
-        _show.Location = New Point(LeftMargin, Theme.S(306))
+        _show.Location = New Point(LeftMargin, _password.Bottom + Theme.S(6))
         AddHandler _show.CheckedChanged, AddressOf OnShowChanged
 
-        Message.Location = New Point(LeftMargin, Theme.S(338))
+        Message.Location = New Point(LeftMargin, _show.Top + _show.PreferredSize.Height + Theme.S(8))
 
         _login.Text = "Log in"
-        _login.Size = New Size(FieldWidth, Theme.S(46))
-        _login.Location = New Point(LeftMargin, Theme.S(386))
+        _login.Font = Theme.Body14Semi
+        _login.Size = New Size(FieldWidth, MainButtonHeight())
+        _login.Location = New Point(LeftMargin, Message.Bottom + Theme.S(6))
         AddHandler _login.Click, AddressOf OnLogin
 
-        AddLink(_settingsLink, "Server settings", LeftMargin, 560)
+        AddLink(_settingsLink, "Server settings", LeftMargin, 0)
         AddHandler _settingsLink.LinkClicked, AddressOf OnServerSettings
-        AddLink(_exitLink, "Exit", LeftMargin + FieldWidth - 24, 560)
+        AddLink(_exitLink, "Exit", LeftMargin, 0)
         AddHandler _exitLink.LinkClicked, AddressOf OnExit
         ' too many wrong passwords: offer a code by text or email instead of waiting
-        AddLink(_unlockLink, "Unlock with a code (text or email)", LeftMargin, Theme.S(446))
+        AddLink(_unlockLink, "Unlock with a code (text or email)", LeftMargin, _login.Bottom + Theme.S(16))
         _unlockLink.Visible = False
         AddHandler _unlockLink.LinkClicked, AddressOf OnUnlockLink
+        PlaceBottomLinks(_unlockLink.Top + _unlockLink.PreferredSize.Height, _settingsLink, _exitLink)
 
         Body.Controls.Add(_username)
         Body.Controls.Add(_password)

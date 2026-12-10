@@ -41,29 +41,34 @@ Public Class ConnectionSettingsForm
         _user.Value = cur.User
         _password.Value = cur.Password
 
-        _server.Location = New Point(LeftMargin, Theme.S(136))
-        _port.Location = New Point(LeftMargin + Theme.S(356), Theme.S(136))
-        _database.Location = New Point(LeftMargin, Theme.S(210))
-        _user.Location = New Point(LeftMargin, Theme.S(284))
-        _password.Location = New Point(LeftMargin, Theme.S(358))
+        ' each part goes under the one before it, so nothing overlaps at any text size
+        _server.Location = New Point(LeftMargin, ContentTop)
+        _port.Location = New Point(LeftMargin + Theme.S(356), ContentTop)
+        _database.Location = New Point(LeftMargin, _server.Bottom + Theme.S(4))
+        _user.Location = New Point(LeftMargin, _database.Bottom + Theme.S(4))
+        _password.Location = New Point(LeftMargin, _user.Bottom + Theme.S(4))
 
-        Message.Location = New Point(LeftMargin, Theme.S(436))
-        Message.Size = New Size(FieldWidth, Theme.S(56))
+        Message.Location = New Point(LeftMargin, _password.Bottom + Theme.S(8))
+        Message.Size = New Size(FieldWidth, Theme.LineHeight(Theme.Body13) * 3 + Theme.S(4))
         If Not String.IsNullOrEmpty(problem) Then ShowMessage(problem, True)
 
+        Dim gap As Integer = Theme.S(12)
         _test.Text = "Test connection"
         _test.MakeSecondary()
-        _test.Size = New Size(Theme.S(200), Theme.S(46))
-        _test.Location = New Point(LeftMargin, Theme.S(504))
+        _test.Font = Theme.Body14Semi
+        _test.Size = New Size((FieldWidth - gap) * 46 \ 100, MainButtonHeight())
+        _test.Location = New Point(LeftMargin, Message.Bottom + Theme.S(6))
         AddHandler _test.Click, AddressOf OnTest
 
         _save.Text = "Save and connect"
-        _save.Size = New Size(Theme.S(236), Theme.S(46))
-        _save.Location = New Point(LeftMargin + Theme.S(212), Theme.S(504))
+        _save.Font = Theme.Body14Semi
+        _save.Size = New Size(FieldWidth - gap - _test.Width, MainButtonHeight())
+        _save.Location = New Point(_test.Right + gap, _test.Top)
         AddHandler _save.Click, AddressOf OnSave
 
-        AddLink(_exitLink, "Exit", LeftMargin, 564)
+        AddLink(_exitLink, "Exit", LeftMargin, 0)
         AddHandler _exitLink.LinkClicked, AddressOf OnExit
+        PlaceBottomLinks(_save.Bottom, _exitLink, Nothing)
 
         Body.Controls.Add(_server)
         Body.Controls.Add(_port)

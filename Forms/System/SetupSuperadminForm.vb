@@ -23,29 +23,32 @@ Public Class SetupSuperadminForm
         AddHeading("Create the Superadmin",
                    "No Superadmin account was found. Create one first. It has full control of the system.")
 
-        _fullName.Location = New Point(LeftMargin, Theme.S(138))
-        _username.Location = New Point(LeftMargin, Theme.S(212))
-        _password.Location = New Point(LeftMargin, Theme.S(286))
-        _confirm.Location = New Point(LeftMargin, Theme.S(360))
+        ' each part goes under the one before it, so nothing overlaps at any text size
+        _fullName.Location = New Point(LeftMargin, ContentTop)
+        _username.Location = New Point(LeftMargin, _fullName.Bottom + Theme.S(4))
+        _password.Location = New Point(LeftMargin, _username.Bottom + Theme.S(4))
+        _confirm.Location = New Point(LeftMargin, _password.Bottom + Theme.S(4))
         _confirm.IsPassword = True
         _confirm.MaxLength = 64
 
         _show.Text = "Show passwords"
         _show.AutoSize = True
-        _show.Font = Theme.FontSmall
+        _show.Font = Theme.Body13
         _show.ForeColor = Theme.TextMuted
-        _show.Location = New Point(LeftMargin, Theme.S(434))
+        _show.Location = New Point(LeftMargin, _confirm.Bottom + Theme.S(6))
         AddHandler _show.CheckedChanged, AddressOf OnShowChanged
 
-        Message.Location = New Point(LeftMargin, Theme.S(460))
+        Message.Location = New Point(LeftMargin, _show.Top + _show.PreferredSize.Height + Theme.S(8))
 
         _create.Text = "Create Superadmin"
-        _create.Size = New Size(FieldWidth, Theme.S(46))
-        _create.Location = New Point(LeftMargin, Theme.S(504))
+        _create.Font = Theme.Body14Semi
+        _create.Size = New Size(FieldWidth, MainButtonHeight())
+        _create.Location = New Point(LeftMargin, Message.Bottom + Theme.S(6))
         AddHandler _create.Click, AddressOf OnCreate
 
-        AddLink(_exitLink, "Exit", LeftMargin, 560)
+        AddLink(_exitLink, "Exit", LeftMargin, 0)
         AddHandler _exitLink.LinkClicked, AddressOf OnExit
+        PlaceBottomLinks(_create.Bottom, _exitLink, Nothing)
 
         Body.Controls.Add(_fullName)
         Body.Controls.Add(_username)
