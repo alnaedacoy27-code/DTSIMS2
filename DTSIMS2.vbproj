@@ -141,7 +141,9 @@
     <Compile Include="Controls\MaroonButton.vb">
       <SubType>Component</SubType>
     </Compile>
-    <Compile Include="Controls\DesignKit.vb" />
+    <Compile Include="Controls\DesignKit.vb">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="Forms\System\AuthShellForm.vb" />
     <Compile Include="Forms\System\ConnectionSettingsForm.vb" />
     <Compile Include="Forms\System\LoginForm.vb" />
@@ -225,9 +227,7 @@
     <Compile Include="Controls\DetailsLayout.vb" />
     <Compile Include="Modules\ModemParsers.vb" />
     <Compile Include="Modules\DeviceTools.vb" />
-    <Compile Include="Forms\SystemUtilities\DevicesForm.vb">
-      <SubType>Component</SubType>
-    </Compile>
+    <Compile Include="Forms\SystemUtilities\DevicesForm.vb" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="MySql.Data">
@@ -257,4 +257,4 @@
   </ItemGroup>
   <ItemGroup />
   <Import Project="$(MSBuildToolsPath)\Microsoft.VisualBasic.targets" />
-</Project>
+</Project>
