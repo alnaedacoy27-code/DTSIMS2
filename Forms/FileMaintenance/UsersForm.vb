@@ -8,27 +8,22 @@ Imports System.Windows.Forms
 ''' <summary>
 ''' File Maintenance > Users. Minimal list on the left, details of the selected person on the right.
 ''' Refreshes by itself when anyone changes a user (ILiveForm).
+''' Layout (the system's design): page header with the search and Add, the figures and the list in a card,
+''' the chosen user in a card on the right.
 ''' </summary>
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class UsersForm
     Inherits Form
     Implements ILiveForm
 
-    Private Shared ReadOnly DetailsWidth As Integer = Theme.S(340)
-    Private Shared ReadOnly ContentW As Integer = Theme.S(268)
-
-    Private Shared ReadOnly NameFont As Font = Theme.MakeFont("Segoe UI Semibold", 10.0F)
-    Private Shared ReadOnly BigNameFont As Font = Theme.MakeFont("Segoe UI Semibold", 15.0F)
+    Private Shared ReadOnly ContentW As Integer = ListScreen.ContentWidth()
 
     ' header
-    Private ReadOnly _header As New Panel()
-    Private ReadOnly _title As New Label()
-    Private ReadOnly _subtitle As New Label()
+    Private ReadOnly _header As New PageHeader("Users", "Manage who can log in and what they can do")
     Private ReadOnly _search As New SearchBox("Search users...")
     Private ReadOnly _add As New MaroonButton()
 
     ' counters
-    Private ReadOnly _stats As New FlowLayoutPanel()
     Private ReadOnly _cardSuper As New StatCard()
     Private ReadOnly _cardAdmin As New StatCard()
     Private ReadOnly _cardCashier As New StatCard()
@@ -36,12 +31,12 @@ Public Class UsersForm
     Private ReadOnly _cardLocked As New StatCard()
 
     ' list
-    Private ReadOnly _listHost As New Panel()
+    Private ReadOnly _listHost As New CardPanel()
     Private ReadOnly _grid As New DataGridView()
     Private ReadOnly _empty As New Label()
 
     ' details
-    Private ReadOnly _details As New Panel()
+    Private ReadOnly _details As New CardPanel()
     Private ReadOnly _scroll As New FlowLayoutPanel()
     Private ReadOnly _bar As New FlowLayoutPanel()
     Private ReadOnly _avatar As New Avatar()
@@ -71,25 +66,20 @@ Public Class UsersForm
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
 
-        BackColor = Color.White
         Font = Theme.FontBase
 
         BuildHeader()
-        BuildStats()
         BuildGrid()
-        _vContact = BuildDetails("CONTACT NUMBER", 24)
-        _vEmail = BuildDetailsRow("EMAIL", 24)
-        _vAddress = BuildDetailsRow("ADDRESS", 44)
-        _vLogin = BuildDetailsRow("LAST LOGIN", 24)
-        _vDevice = BuildDetailsRow("LOGGED IN ON", 44)
-        _vCreated = BuildDetailsRow("ACCOUNT CREATED", 24)
+        BuildDetailsTop()
+        _vContact = ListScreen.Row(_scroll, "CONTACT NUMBER")
+        _vEmail = ListScreen.Row(_scroll, "EMAIL")
+        _vAddress = ListScreen.Row(_scroll, "ADDRESS")
+        _vLogin = ListScreen.Row(_scroll, "LAST LOGIN")
+        _vDevice = ListScreen.Row(_scroll, "LOGGED IN ON")
+        _vCreated = ListScreen.Row(_scroll, "ACCOUNT CREATED")
         BuildActions()
 
-        ' Fill first; header ends up back-most so it docks first (top-most).
-        Controls.Add(_listHost)
-        Controls.Add(_details)
-        Controls.Add(_stats)
-        Controls.Add(_header)
+        ListScreen.Assemble(Me, _header, _listHost, _details)
     End Sub
 
     ' ------------------------------------------------------------------ live
@@ -105,64 +95,16 @@ Public Class UsersForm
 
     ' ------------------------------------------------------------------ building the screen
     Private Sub BuildHeader()
-        _header.Dock = DockStyle.Top
-        _header.Height = Theme.S(80)
-        _header.BackColor = Color.White
-
-        _title.AutoSize = True
-        _title.Font = Theme.FontTitle
-        _title.ForeColor = Theme.Maroon
-        _title.Text = "Users"
-        _title.Location = New Point(Theme.S(32), Theme.S(10))
-
-        _subtitle.AutoSize = True
-        _subtitle.Font = Theme.FontBase
-        _subtitle.ForeColor = Theme.TextMuted
-        _subtitle.Text = "Manage who can log in and what they can do"
-        _subtitle.Location = New Point(Theme.S(35), Theme.S(50))
-
-        _search.Size = New Size(Theme.S(280), Theme.S(40))
-        AddHandler _search.SearchChanged, AddressOf OnSearchChanged
-
         _add.Text = "+  Add user"
-        _add.Size = New Size(Theme.S(130), Theme.S(40))
+        RecordHeader.StyleSmall(_add)
         AddHandler _add.Click, AddressOf OnAdd
-
-        _header.Controls.Add(_title)
-        _header.Controls.Add(_subtitle)
-        HeaderLayout.FitSubtitle(_header, _subtitle)
-        _header.Controls.Add(_search)
-        _header.Controls.Add(_add)
-        AddHandler _header.Resize, AddressOf OnHeaderResize
-        OnHeaderResize(Me, EventArgs.Empty)
-    End Sub
-
-    Private Sub OnHeaderResize(sender As Object, e As EventArgs)
-        _add.Location = New Point(Math.Max(Theme.S(300), _header.ClientSize.Width - Theme.S(32) - _add.Width), Theme.S(18))
-        _search.Location = New Point(Math.Max(0, _add.Left - Theme.S(16) - _search.Width), Theme.S(18))
-    End Sub
-
-    Private Sub BuildStats()
-        _stats.Dock = DockStyle.Top
-        _stats.Height = Theme.S(84)
-        _stats.BackColor = Color.White
-        _stats.FlowDirection = FlowDirection.LeftToRight
-        _stats.WrapContents = False
-        _stats.Padding = New Padding(Theme.S(32), Theme.S(4), 0, 0)
-        AddHandler _stats.Layout, Sub(s, e) StatCard.FitRow(_stats)
-
-        For Each c As StatCard In New StatCard() {_cardSuper, _cardAdmin, _cardCashier, _cardOnline, _cardLocked}
-            c.HelpArea = "Users"
-            c.Margin = New Padding(0, 0, Theme.S(14), 0)
-            _stats.Controls.Add(c)
-        Next
+        _search.Size = New Size(Theme.S(280), _add.Height)
+        AddHandler _search.SearchChanged, AddressOf OnSearchChanged
+        _header.AddAction(_add)
+        _header.AddAction(_search)
     End Sub
 
     Private Sub BuildGrid()
-        _listHost.Dock = DockStyle.Fill
-        _listHost.BackColor = Color.White
-        _listHost.Padding = New Padding(Theme.S(32), Theme.S(4), Theme.S(16), Theme.S(16))
-
         _grid.Dock = DockStyle.Fill
         GridStyle.Apply(_grid, 60)
 
@@ -172,7 +114,7 @@ Public Class UsersForm
         AddColumn("status", "STATUS", "status", 16)
         AddColumn("last_login", "LAST LOGIN", "last_login", 18)
         ' the widest role and status pills always fit
-        GridStyle.SetMinWidth(_grid.Columns("user"), Theme.S(160))
+        GridStyle.SetMinWidth(_grid.Columns("user"), Theme.S(180))
         GridStyle.SetMinWidth(_grid.Columns("contact"), Theme.S(112))
         GridStyle.SetMinWidth(_grid.Columns("role"), Pills.Measure("Superadmin") + Theme.S(16))
         GridStyle.SetMinWidth(_grid.Columns("status"), Pills.Measure("Inactive") + Theme.S(16))
@@ -182,15 +124,11 @@ Public Class UsersForm
         AddHandler _grid.SelectionChanged, AddressOf OnGridSelectionChanged
         AddHandler _grid.CellDoubleClick, AddressOf OnGridDoubleClick
 
-        _empty.Dock = DockStyle.Fill
-        _empty.TextAlign = ContentAlignment.MiddleCenter
-        _empty.Font = Theme.FontHeading
-        _empty.ForeColor = Theme.TextMuted
-        _empty.BackColor = Color.White
-        _empty.Visible = False
+        ListScreen.StyleEmpty(_empty)
 
         _listHost.Controls.Add(_grid)
         _listHost.Controls.Add(_empty)
+        _listHost.Controls.Add(ListScreen.StatsRow("Users", _cardSuper, _cardAdmin, _cardCashier, _cardOnline, _cardLocked))
     End Sub
 
     Private Sub AddColumn(name As String, headerText As String, dataProp As String, weight As Single)
@@ -203,63 +141,34 @@ Public Class UsersForm
         _grid.Columns.Add(c)
     End Sub
 
-    Private Function BuildDetails(caption As String, valueHeight As Integer) As Label
-        ' the top of the details panel: avatar, name, username, pills, then the first info row
-        _details.Dock = DockStyle.Right
-        _details.Width = DetailsWidth
-        _details.BackColor = Color.FromArgb(251, 249, 249)
-        DetailsLayout.Setup(_details, _scroll, _bar, New Padding(Theme.S(28), Theme.S(22), Theme.S(12), Theme.S(16)))
-        AddHandler _scroll.Paint, AddressOf OnDetailsPaint
+    ''' <summary>The top of the details card: picture, name, username and the role and status pills.</summary>
+    Private Sub BuildDetailsTop()
+        ListScreen.SetupDetails(_details, _scroll, _bar)
 
         _avatar.Size = New Size(Theme.S(96), Theme.S(96))
-        _avatar.Margin = New Padding((ContentW - Theme.S(96)) \ 2, 0, 0, Theme.S(10))
+        _avatar.Margin = New Padding((ContentW - Theme.S(96)) \ 2, Theme.S(8), 0, Theme.S(10))
         _scroll.Controls.Add(_avatar)
 
-        _dName.AutoSize = False
-        _dName.Size = New Size(ContentW, Theme.S(30))
-        _dName.TextAlign = ContentAlignment.MiddleCenter
-        _dName.Font = BigNameFont
-        _dName.ForeColor = Theme.TextDark
-        _dName.Margin = New Padding(0)
+        ListScreen.StyleName(_dName, True)
+        _dName.Height = Theme.LineHeight(Theme.RecordTitleFont) + Theme.S(4)
         _scroll.Controls.Add(_dName)
 
         _dUser.AutoSize = False
-        _dUser.Size = New Size(ContentW, Theme.S(22))
+        _dUser.UseMnemonic = False
+        _dUser.Size = New Size(ContentW, Theme.LineHeight(Theme.Body14) + Theme.S(2))
         _dUser.TextAlign = ContentAlignment.MiddleCenter
-        _dUser.Font = Theme.FontBase
+        _dUser.Font = Theme.Body14
         _dUser.ForeColor = Theme.TextMuted
         _dUser.Margin = New Padding(0, 0, 0, Theme.S(6))
         _scroll.Controls.Add(_dUser)
 
-        _pillRow.Size = New Size(ContentW, Theme.S(32))
-        _pillRow.BackColor = _details.BackColor
-        _pillRow.Margin = New Padding(0, 0, 0, Theme.S(8))
+        _pillRow.Size = New Size(ContentW, Tags.Height() + Theme.S(10))
+        _pillRow.BackColor = Color.White
+        _pillRow.Margin = New Padding(0, 0, 0, Theme.S(4))
         _pillRow.Controls.Add(_pillRole)
         _pillRow.Controls.Add(_pillStatus)
         _scroll.Controls.Add(_pillRow)
-
-        Return BuildDetailsRow(caption, valueHeight)
-    End Function
-
-    Private Function BuildDetailsRow(caption As String, valueHeight As Integer) As Label
-        Dim cap As New Label()
-        cap.AutoSize = False
-        cap.Size = New Size(ContentW, Theme.S(18))
-        cap.Font = Theme.FontCaption
-        cap.ForeColor = Theme.TextMuted
-        cap.Text = caption
-        cap.Margin = New Padding(0, Theme.S(12), 0, 0)
-        _scroll.Controls.Add(cap)
-
-        Dim v As New Label()
-        v.AutoSize = False
-        v.Size = New Size(ContentW, valueHeight)
-        v.Font = Theme.FontBase
-        v.ForeColor = Theme.TextDark
-        v.Margin = New Padding(0)
-        _scroll.Controls.Add(v)
-        Return v
-    End Function
+    End Sub
 
     Private Sub BuildActions()
         _btnEdit.Text = "Edit user"
@@ -281,13 +190,10 @@ Public Class UsersForm
 
         Dim first As Boolean = True
         For Each b As MaroonButton In New MaroonButton() {_btnEdit, _btnReset, _btnDisable, _btnUnlock, _btnDelete}
-            b.Size = New Size(ContentW, Theme.S(40))
-            b.Margin = New Padding(0, If(first, 0, Theme.S(8)), 0, 0)
+            ListScreen.AddAction(_bar, b, first)
             first = False
-            _bar.Controls.Add(b)
         Next
     End Sub
-
     ' ------------------------------------------------------------------ data
     Protected Overrides Sub OnLoad(e As EventArgs)
         MyBase.OnLoad(e)
@@ -400,10 +306,7 @@ Public Class UsersForm
         Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
         If row Is Nothing Then Return
 
-        e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground)
-        Using pen As New Pen(Color.FromArgb(238, 238, 238))
-            e.Graphics.DrawLine(pen, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1)
-        End Using
+        ListScreen.PaintCellBack(e)
         e.Graphics.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
 
         Select Case colName
@@ -418,15 +321,10 @@ Public Class UsersForm
             Case "user"
                 Dim c As Rectangle = e.CellBounds
                 Dim fullName As String = row("full_name").ToString()
-                Dim circle As New Rectangle(c.X + Theme.S(12), c.Y + (c.Height - Theme.S(38)) \ 2, Theme.S(38), Theme.S(38))
+                Dim d As Integer = Math.Min(Theme.S(36), c.Height - Theme.S(12))
+                Dim circle As New Rectangle(c.X + Theme.S(10), c.Y + (c.Height - d) \ 2, d, d)
                 Avatar.PaintInitials(e.Graphics, circle, fullName, 10.0F)
-
-                Dim textX As Integer = circle.Right + Theme.S(12)
-                Dim textW As Integer = Math.Max(Theme.S(10), c.Right - textX - Theme.S(8))
-                TextRenderer.DrawText(e.Graphics, fullName, NameFont, New Rectangle(textX, c.Y + Theme.S(11), textW, Theme.S(20)),
-                                      Theme.TextDark, TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
-                TextRenderer.DrawText(e.Graphics, "@" & row("username").ToString(), Theme.FontSmall, New Rectangle(textX, c.Y + Theme.S(32), textW, Theme.S(18)),
-                                      Theme.TextMuted, TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
+                ListScreen.PaintTwoLines(e, circle.Right + Theme.S(12), fullName, "@" & row("username").ToString())
         End Select
 
         e.Handled = True
@@ -526,12 +424,6 @@ Public Class UsersForm
         _btnDisable.Text = If(status = "Disabled", "Enable account", "Disable account")
         _btnUnlock.Enabled = manage AndAlso status = "Locked"
         _btnDelete.Enabled = manage
-    End Sub
-
-    Private Sub OnDetailsPaint(sender As Object, e As PaintEventArgs)
-        Using p As New Pen(Theme.BorderColor, 1.0F)
-            e.Graphics.DrawLine(p, 0, 0, 0, _details.Height)
-        End Using
     End Sub
 
     ' ------------------------------------------------------------------ actions

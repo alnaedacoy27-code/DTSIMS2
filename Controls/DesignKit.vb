@@ -1139,3 +1139,185 @@ Public Module ListCards
     End Sub
 
 End Module
+
+''' <summary>
+''' The list screens of File Maintenance and Customers (header, figures, list, details on the right) in the system's
+''' design: the page header, the figures and the list in one card, the chosen record in a card on the right.
+''' </summary>
+Public Module ListScreen
+
+    ''' <summary>Width of the details card on the right.</summary>
+    Public Function DetailsWidth() As Integer
+        Return Theme.S(380)
+    End Function
+
+    ''' <summary>Width of a text row inside the details card.</summary>
+    Public Function ContentWidth() As Integer
+        Return DetailsWidth() - Theme.S(3) * 2 - Theme.S(16) * 2 - Theme.S(4) - SystemInformation.VerticalScrollBarWidth
+    End Function
+
+    ''' <summary>Puts the header and the two cards on the form, with the page's paddings.</summary>
+    Public Sub Assemble(form As Form, header As PageHeader, main As CardPanel, details As CardPanel)
+        form.BackColor = Theme.PageBack
+        main.Dock = DockStyle.Fill
+        details.Dock = DockStyle.Right
+        details.Width = DetailsWidth()
+        Dim gap As New Panel()
+        gap.Dock = DockStyle.Right
+        gap.Width = Theme.S(8) - Theme.S(3)
+        gap.BackColor = Theme.PageBack
+        Dim body As New Panel()
+        body.Dock = DockStyle.Fill
+        body.BackColor = Theme.PageBack
+        body.Padding = New Padding(Theme.S(38), 0, Theme.S(24), Theme.S(18))
+        body.Controls.Add(main)
+        body.Controls.Add(gap)
+        body.Controls.Add(details)
+        form.Controls.Add(body)
+        form.Controls.Add(header)
+    End Sub
+
+    ''' <summary>Height of a row of figure tiles.</summary>
+    Public Function TileHeight() As Integer
+        Return Theme.LineHeight(Theme.Small12Semi) + Theme.LineHeight(Theme.Value16) + Theme.S(24)
+    End Function
+
+    ''' <summary>
+    ''' A row of figure tiles at the top of the list card (docked Top, with the gap under it). The tiles share the
+    ''' width evenly; the last one ends exactly at the card's edge.
+    ''' </summary>
+    Public Function StatsRow(helpArea As String, ParamArray cards As StatCard()) As Panel
+        Dim row As New Panel()
+        row.Dock = DockStyle.Top
+        row.BackColor = Color.White
+        row.Height = TileHeight() + Theme.S(12)
+        For Each c As StatCard In cards
+            c.HelpArea = helpArea
+            c.Margin = New Padding(0)
+            row.Controls.Add(c)
+            AddHandler c.VisibleChanged, Sub(s, e) FitTiles(row)
+        Next
+        AddHandler row.Resize, Sub(s, e) FitTiles(row)
+        AddHandler row.VisibleChanged, Sub(s, e) FitTiles(row)
+        Return row
+    End Function
+
+    Public Sub FitTiles(row As Panel)
+        Dim shown As New List(Of Control)()
+        ' a tile hidden on purpose leaves its place to the others (Visible is False for all of them before the screen shows)
+        For Each c As Control In row.Controls
+            If c.Visible OrElse Not row.Visible Then shown.Add(c)
+        Next
+        If shown.Count = 0 Then Return
+        Dim gap As Integer = Theme.S(8)
+        Dim total As Integer = row.ClientSize.Width
+
+        ' the widest caption decides how narrow a tile may get; when they do not fit side by side they go on two rows
+        Dim need As Integer = Theme.S(120)
+        For Each c As Control In shown
+            Dim sc As StatCard = TryCast(c, StatCard)
+            If sc IsNot Nothing AndAlso sc.Caption IsNot Nothing Then
+                need = Math.Max(need, TextRenderer.MeasureText(sc.Caption.ToUpperInvariant(), Theme.Small12Semi).Width + Theme.S(56))
+            End If
+        Next
+        Dim per As Integer = shown.Count
+        While per > 1 AndAlso (total - gap * (per - 1)) \ per < need
+            per = If(per > 2, (per + 1) \ 2, 1)
+        End While
+        Dim rows As Integer = CInt(Math.Ceiling(shown.Count / CDbl(per)))
+
+        For r As Integer = 0 To rows - 1
+            Dim first As Integer = r * per
+            Dim n As Integer = Math.Min(per, shown.Count - first)
+            Dim x As Integer = 0
+            Dim y As Integer = r * (TileHeight() + gap)
+            For i As Integer = 0 To n - 1
+                Dim w As Integer = If(i = n - 1, total - x, (total - gap * (n - 1)) \ n)
+                shown(first + i).SetBounds(x, y, Math.Max(Theme.S(60), w), TileHeight())
+                x += w + gap
+            Next
+        Next
+        Dim h As Integer = rows * TileHeight() + (rows - 1) * gap + Theme.S(12)
+        If row.Height <> h Then row.Height = h
+    End Sub
+
+    ''' <summary>The details card: the information scrolls, the buttons stay at the bottom (DetailsLayout).</summary>
+    Public Sub SetupDetails(details As CardPanel, scroll As FlowLayoutPanel, bar As FlowLayoutPanel)
+        DetailsLayout.Setup(details, scroll, bar, New Padding(0, Theme.S(2), Theme.S(4), Theme.S(8)))
+        scroll.BackColor = Color.White
+        bar.BackColor = Color.White
+    End Sub
+
+    ''' <summary>A caption in small capitals and its value under it (the value grows with its text).</summary>
+    Public Function Row(scroll As FlowLayoutPanel, caption As String, Optional f As Font = Nothing, Optional color As Color = Nothing) As Label
+        If f Is Nothing Then f = Theme.Body14
+        If color = Nothing Then color = Theme.TextDark
+        Dim cap As New Label()
+        cap.AutoSize = False
+        cap.Size = New Size(ContentWidth(), Theme.LineHeight(Theme.Small12Semi) + Theme.S(2))
+        cap.Font = Theme.Small12Semi
+        cap.ForeColor = Theme.TextMuted
+        cap.Text = caption
+        cap.Margin = New Padding(0, Theme.S(12), 0, 0)
+        scroll.Controls.Add(cap)
+
+        Dim v As New Label()
+        v.AutoSize = False
+        v.UseMnemonic = False
+        v.Size = New Size(ContentWidth(), Theme.LineHeight(f) + Theme.S(2))
+        v.Font = f
+        v.ForeColor = color
+        v.Margin = New Padding(0, Theme.S(2), 0, 0)
+        scroll.Controls.Add(v)
+        Return v
+    End Function
+
+    ''' <summary>The record's name under its picture: 20px, centred.</summary>
+    Public Sub StyleName(lbl As Label, centred As Boolean)
+        lbl.AutoSize = False
+        lbl.UseMnemonic = False
+        lbl.Font = Theme.RecordTitleFont
+        lbl.ForeColor = Theme.TextDark
+        lbl.TextAlign = If(centred, ContentAlignment.TopCenter, ContentAlignment.TopLeft)
+        lbl.Size = New Size(ContentWidth(), Theme.LineHeight(Theme.RecordTitleFont) * 2 + Theme.S(4))
+        lbl.Margin = New Padding(0, Theme.S(4), 0, 0)
+    End Sub
+
+    ''' <summary>A full-width button in the bar under the details.</summary>
+    Public Sub AddAction(bar As FlowLayoutPanel, b As MaroonButton, first As Boolean)
+        RecordHeader.StyleSmall(b)
+        b.Width = ContentWidth()
+        b.Margin = New Padding(0, If(first, 0, Theme.S(8)), 0, 0)
+        bar.Controls.Add(b)
+    End Sub
+
+    ''' <summary>The "nothing here" text that covers an empty list.</summary>
+    Public Sub StyleEmpty(lbl As Label)
+        lbl.Dock = DockStyle.Fill
+        lbl.TextAlign = ContentAlignment.MiddleCenter
+        lbl.Font = Theme.FontHeading
+        lbl.ForeColor = Theme.TextMuted
+        lbl.BackColor = Color.White
+        lbl.Visible = False
+    End Sub
+
+    ''' <summary>Two lines in a list cell (14px semibold, then 12px muted), centred in the row's height.</summary>
+    Public Sub PaintTwoLines(e As DataGridViewCellPaintingEventArgs, x As Integer, line1 As String, line2 As String,
+                             Optional line1Color As Color = Nothing, Optional line2Color As Color = Nothing, Optional line1Font As Font = Nothing)
+        Dim c As Rectangle = e.CellBounds
+        Dim f1 As Font = If(line1Font, Theme.Body14Semi)
+        Dim h1 As Integer = Theme.LineHeight(f1)
+        Dim h2 As Integer = Theme.LineHeight(Theme.Small12)
+        Dim top As Integer = c.Y + Math.Max(Theme.S(4), (c.Height - h1 - h2) \ 2)
+        Dim w As Integer = Math.Max(Theme.S(10), c.Right - x - Theme.S(8))
+        Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine
+        TextRenderer.DrawText(e.Graphics, line1, f1, New Rectangle(x, top, w, h1), If(line1Color = Nothing, Theme.TextDark, line1Color), flags)
+        TextRenderer.DrawText(e.Graphics, line2, Theme.Small12, New Rectangle(x, top + h1, w, h2), If(line2Color = Nothing, Theme.TextMuted, line2Color), flags)
+    End Sub
+
+    ''' <summary>The cell's background, the selection tint and the line between rows (the shared GridStyle look).</summary>
+    Public Sub PaintCellBack(e As DataGridViewCellPaintingEventArgs)
+        e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground Or DataGridViewPaintParts.Border)
+    End Sub
+
+End Module

@@ -8,33 +8,27 @@ Imports System.Windows.Forms
 ''' <summary>
 ''' File Maintenance > Suppliers. Same person / company / phone may repeat (branches);
 ''' only company + address must be unique. Refreshes by itself (ILiveForm).
+''' Layout (the system's design): page header with the search and Add, the list in a card, the chosen supplier on the right.
 ''' </summary>
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class SuppliersForm
     Inherits Form
     Implements ILiveForm
 
-    Private Shared ReadOnly DetailsWidth As Integer = Theme.S(340)
-    Private Shared ReadOnly ContentW As Integer = Theme.S(268)
+    Private Shared ReadOnly ContentW As Integer = ListScreen.ContentWidth()
 
-    Private Shared ReadOnly NameFont As Font = Theme.MakeFont("Segoe UI Semibold", 10.0F)
-    Private Shared ReadOnly BigNameFont As Font = Theme.MakeFont("Segoe UI Semibold", 14.0F)
-
-    Private ReadOnly _header As New Panel()
-    Private ReadOnly _title As New Label()
-    Private ReadOnly _subtitle As New Label()
+    Private ReadOnly _header As New PageHeader("Suppliers", "The companies you buy from. A company can have several branches, each with its own address")
     Private ReadOnly _search As New SearchBox("Search suppliers...")
     Private ReadOnly _add As New MaroonButton()
 
-    Private ReadOnly _stats As New FlowLayoutPanel()
     Private ReadOnly _cardSuppliers As New StatCard()
     Private ReadOnly _cardCompanies As New StatCard()
 
-    Private ReadOnly _listHost As New Panel()
+    Private ReadOnly _listHost As New CardPanel()
     Private ReadOnly _grid As New DataGridView()
     Private ReadOnly _empty As New Label()
 
-    Private ReadOnly _details As New Panel()
+    Private ReadOnly _details As New CardPanel()
     Private ReadOnly _scroll As New FlowLayoutPanel()
     Private ReadOnly _bar As New FlowLayoutPanel()
     Private ReadOnly _avatar As New Avatar()
@@ -56,25 +50,20 @@ Public Class SuppliersForm
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
 
-        BackColor = Color.White
         Font = Theme.FontBase
 
         BuildHeader()
-        BuildStats()
         BuildGrid()
         BuildDetailsTop()
-        _vPerson = BuildRow("CONTACT PERSON", 24)
-        _vNumber = BuildRow("CONTACT NUMBER", 24)
-        _vEmail = BuildRow("EMAIL", 24)
-        _vAddress = BuildRow("ADDRESS", 62)
-        _vBranches = BuildRow("BRANCHES OF THIS COMPANY", 24)
-        _vDeliveries = BuildRow("DELIVERIES RECEIVED", 24)
+        _vPerson = ListScreen.Row(_scroll, "CONTACT PERSON")
+        _vNumber = ListScreen.Row(_scroll, "CONTACT NUMBER")
+        _vEmail = ListScreen.Row(_scroll, "EMAIL")
+        _vAddress = ListScreen.Row(_scroll, "ADDRESS")
+        _vBranches = ListScreen.Row(_scroll, "BRANCHES OF THIS COMPANY")
+        _vDeliveries = ListScreen.Row(_scroll, "DELIVERIES RECEIVED")
         BuildActions()
 
-        Controls.Add(_listHost)
-        Controls.Add(_details)
-        Controls.Add(_stats)
-        Controls.Add(_header)
+        ListScreen.Assemble(Me, _header, _listHost, _details)
     End Sub
 
     Public ReadOnly Property WatchedTables As String() Implements ILiveForm.WatchedTables
@@ -89,59 +78,13 @@ Public Class SuppliersForm
 
     ' ------------------------------------------------------------------ building
     Private Sub BuildHeader()
-        _header.Dock = DockStyle.Top
-        _header.Height = Theme.S(80)
-        _header.BackColor = Color.White
-
-        _title.AutoSize = True
-        _title.Font = Theme.FontTitle
-        _title.ForeColor = Theme.Maroon
-        _title.Text = "Suppliers"
-        _title.Location = New Point(Theme.S(32), Theme.S(10))
-
-        _subtitle.AutoSize = True
-        _subtitle.Font = Theme.FontBase
-        _subtitle.ForeColor = Theme.TextMuted
-        _subtitle.Text = "The companies you buy from. A company can have several branches, each with its own address"
-        _subtitle.Location = New Point(Theme.S(35), Theme.S(50))
-
-        _search.Size = New Size(Theme.S(280), Theme.S(40))
-        AddHandler _search.SearchChanged, AddressOf OnSearchChanged
-
         _add.Text = "+  Add supplier"
-        _add.Size = New Size(Theme.S(150), Theme.S(40))
+        RecordHeader.StyleSmall(_add)
         AddHandler _add.Click, AddressOf OnAdd
-
-        _header.Controls.Add(_title)
-        _header.Controls.Add(_subtitle)
-        HeaderLayout.FitSubtitle(_header, _subtitle)
-        _header.Controls.Add(_search)
-        _header.Controls.Add(_add)
-        AddHandler _header.Resize, AddressOf OnHeaderResize
-        OnHeaderResize(Me, EventArgs.Empty)
-    End Sub
-
-    Private Sub OnHeaderResize(sender As Object, e As EventArgs)
-        _add.Location = New Point(Math.Max(Theme.S(300), _header.ClientSize.Width - Theme.S(32) - _add.Width), Theme.S(18))
-        _search.Location = New Point(Math.Max(0, _add.Left - Theme.S(16) - _search.Width), Theme.S(18))
-    End Sub
-
-    Private Sub BuildStats()
-        _stats.Dock = DockStyle.Top
-        _stats.Height = Theme.S(84)
-        _stats.BackColor = Color.White
-        _stats.FlowDirection = FlowDirection.LeftToRight
-        _stats.WrapContents = False
-        _stats.Padding = New Padding(Theme.S(32), Theme.S(4), 0, 0)
-        AddHandler _stats.Layout, Sub(s, e) StatCard.FitRow(_stats)
-
-        For Each c As StatCard In New StatCard() {_cardSuppliers, _cardCompanies}
-            c.HelpArea = "Suppliers"
-            c.Margin = New Padding(0, 0, Theme.S(14), 0)
-            _stats.Controls.Add(c)
-        Next
-        _cardSuppliers.Caption = "Suppliers (branches)"
-        _cardCompanies.Caption = "Companies"
+        _search.Size = New Size(Theme.S(280), _add.Height)
+        AddHandler _search.SearchChanged, AddressOf OnSearchChanged
+        _header.AddAction(_add)
+        _header.AddAction(_search)
     End Sub
 
     Private Sub AddColumn(name As String, headerText As String, dataProp As String, weight As Single)
@@ -155,17 +98,13 @@ Public Class SuppliersForm
     End Sub
 
     Private Sub BuildGrid()
-        _listHost.Dock = DockStyle.Fill
-        _listHost.BackColor = Color.White
-        _listHost.Padding = New Padding(Theme.S(32), Theme.S(4), Theme.S(16), Theme.S(16))
-
         _grid.Dock = DockStyle.Fill
         GridStyle.Apply(_grid, 60)
         AddColumn("company", "COMPANY", "company_name", 32)
         AddColumn("contact", "CONTACT NUMBER", "contact_number", 16)
         AddColumn("email", "EMAIL", "email", 22)
         AddColumn("address", "ADDRESS", "company_address", 30)
-        GridStyle.SetMinWidth(_grid.Columns("company"), Theme.S(150))
+        GridStyle.SetMinWidth(_grid.Columns("company"), Theme.S(180))
         GridStyle.SetMinWidth(_grid.Columns("contact"), Theme.S(122))
 
         AddHandler _grid.CellPainting, AddressOf OnCellPainting
@@ -173,56 +112,25 @@ Public Class SuppliersForm
         AddHandler _grid.SelectionChanged, AddressOf OnGridSelectionChanged
         AddHandler _grid.CellDoubleClick, AddressOf OnGridDoubleClick
 
-        _empty.Dock = DockStyle.Fill
-        _empty.TextAlign = ContentAlignment.MiddleCenter
-        _empty.Font = Theme.FontHeading
-        _empty.ForeColor = Theme.TextMuted
-        _empty.BackColor = Color.White
-        _empty.Visible = False
+        ListScreen.StyleEmpty(_empty)
 
         _listHost.Controls.Add(_grid)
         _listHost.Controls.Add(_empty)
+        _listHost.Controls.Add(ListScreen.StatsRow("Suppliers", _cardSuppliers, _cardCompanies))
+        _cardSuppliers.Caption = "Suppliers (branches)"
+        _cardCompanies.Caption = "Companies"
     End Sub
 
     Private Sub BuildDetailsTop()
-        _details.Dock = DockStyle.Right
-        _details.Width = DetailsWidth
-        _details.BackColor = Color.FromArgb(251, 249, 249)
-        DetailsLayout.Setup(_details, _scroll, _bar, New Padding(Theme.S(28), Theme.S(22), Theme.S(12), Theme.S(16)))
-        AddHandler _scroll.Paint, AddressOf OnDetailsPaint
+        ListScreen.SetupDetails(_details, _scroll, _bar)
 
         _avatar.Size = New Size(Theme.S(96), Theme.S(96))
-        _avatar.Margin = New Padding((ContentW - Theme.S(96)) \ 2, 0, 0, Theme.S(10))
+        _avatar.Margin = New Padding((ContentW - Theme.S(96)) \ 2, Theme.S(8), 0, Theme.S(10))
         _scroll.Controls.Add(_avatar)
 
-        _dName.AutoSize = False
-        _dName.Size = New Size(ContentW, Theme.S(56))
-        _dName.TextAlign = ContentAlignment.TopCenter
-        _dName.Font = BigNameFont
-        _dName.ForeColor = Theme.TextDark
-        _dName.Margin = New Padding(0, 0, 0, Theme.S(4))
+        ListScreen.StyleName(_dName, True)
         _scroll.Controls.Add(_dName)
     End Sub
-
-    Private Function BuildRow(caption As String, valueHeight As Integer) As Label
-        Dim cap As New Label()
-        cap.AutoSize = False
-        cap.Size = New Size(ContentW, Theme.S(18))
-        cap.Font = Theme.FontCaption
-        cap.ForeColor = Theme.TextMuted
-        cap.Text = caption
-        cap.Margin = New Padding(0, Theme.S(12), 0, 0)
-        _scroll.Controls.Add(cap)
-
-        Dim v As New Label()
-        v.AutoSize = False
-        v.Size = New Size(ContentW, valueHeight)
-        v.Font = Theme.FontBase
-        v.ForeColor = Theme.TextDark
-        v.Margin = New Padding(0)
-        _scroll.Controls.Add(v)
-        Return v
-    End Function
 
     Private Sub BuildActions()
         _btnEdit.Text = "Edit supplier"
@@ -235,15 +143,10 @@ Public Class SuppliersForm
         AddHandler _btnBranch.Click, AddressOf OnAddBranch
         AddHandler _btnDelete.Click, AddressOf OnDelete
 
-        Dim first As Boolean = True
-        For Each b As MaroonButton In New MaroonButton() {_btnEdit, _btnBranch, _btnDelete}
-            b.Size = New Size(ContentW, Theme.S(40))
-            b.Margin = New Padding(0, If(first, 0, Theme.S(8)), 0, 0)
-            first = False
-            _bar.Controls.Add(b)
-        Next
+        ListScreen.AddAction(_bar, _btnEdit, True)
+        ListScreen.AddAction(_bar, _btnBranch, False)
+        ListScreen.AddAction(_bar, _btnDelete, False)
     End Sub
-
     ' ------------------------------------------------------------------ data
     Protected Overrides Sub OnLoad(e As EventArgs)
         MyBase.OnLoad(e)
@@ -309,25 +212,17 @@ Public Class SuppliersForm
         Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
         If row Is Nothing Then Return
 
-        e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground)
-        Using pen As New Pen(Color.FromArgb(238, 238, 238))
-            e.Graphics.DrawLine(pen, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1)
-        End Using
+        ListScreen.PaintCellBack(e)
         e.Graphics.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
-
         Dim c As Rectangle = e.CellBounds
         Dim company As String = row("company_name").ToString()
-        Dim circle As New Rectangle(c.X + Theme.S(12), c.Y + (c.Height - Theme.S(38)) \ 2, Theme.S(38), Theme.S(38))
+        Dim d As Integer = Math.Min(Theme.S(36), c.Height - Theme.S(12))
+        Dim circle As New Rectangle(c.X + Theme.S(10), c.Y + (c.Height - d) \ 2, d, d)
         Avatar.PaintInitials(e.Graphics, circle, company, 10.0F)
 
         Dim line2 As String = row("name").ToString()
-        If Convert.ToInt32(row("branches")) > 1 Then line2 &= "   |   " & row("branches").ToString() & " branches"
-
-        Dim textX As Integer = circle.Right + Theme.S(12)
-        Dim textW As Integer = Math.Max(Theme.S(10), c.Right - textX - Theme.S(8))
-        Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
-        TextRenderer.DrawText(e.Graphics, company, NameFont, New Rectangle(textX, c.Y + Theme.S(11), textW, Theme.S(20)), Theme.TextDark, flags)
-        TextRenderer.DrawText(e.Graphics, line2, Theme.FontSmall, New Rectangle(textX, c.Y + Theme.S(32), textW, Theme.S(18)), Theme.TextMuted, flags)
+        If Convert.ToInt32(row("branches")) > 1 Then line2 &= "  " & ChrW(183) & "  " & row("branches").ToString() & " branches"
+        ListScreen.PaintTwoLines(e, circle.Right + Theme.S(12), company, line2)
         e.Handled = True
     End Sub
 
@@ -381,12 +276,6 @@ Public Class SuppliersForm
         Dim branches As Integer = Convert.ToInt32(row("branches"))
         _vBranches.Text = If(branches > 1, branches.ToString() & " branches", "Just this one")
         _vDeliveries.Text = Convert.ToInt32(row("deliveries")).ToString()
-    End Sub
-
-    Private Sub OnDetailsPaint(sender As Object, e As PaintEventArgs)
-        Using p As New Pen(Theme.BorderColor, 1.0F)
-            e.Graphics.DrawLine(p, 0, 0, 0, _details.Height)
-        End Using
     End Sub
 
     ' ------------------------------------------------------------------ actions
