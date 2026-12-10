@@ -19,6 +19,8 @@ Public Module AuditLog
                           "@m", moduleName,
                           "@d", description,
                           "@dev", Environment.MachineName))
+            ' audit_trail has no trigger: User Monitoring's activity feed updates straight away
+            ChangeSignal.Send("audit_trail")
         Catch
             ' ignore
         End Try

@@ -277,6 +277,7 @@ Public Module PermissionRepository
                         "AND NOT EXISTS (SELECT 1 FROM user_permissions p WHERE p.user_id = u.id " &
                         "AND p.module_key = @k AND p.is_allowed = 1)",
                         Db.Params("@r", role, "@k", Permissions.MobileAppKey))
+            ChangeSignal.Send("user_sessions")
         Catch
             ' ignore: the phone's next request still checks the permission
         End Try
@@ -287,6 +288,7 @@ Public Module PermissionRepository
             Db.NonQuery("UPDATE user_sessions SET is_active = 0, logout_at = NOW(), end_reason = 'Mobile app access removed' " &
                         "WHERE session_id LIKE 'mobile-%' AND is_active = 1 AND user_id = @u",
                         Db.Params("@u", userId))
+            ChangeSignal.Send("user_sessions")
         Catch
             ' ignore
         End Try

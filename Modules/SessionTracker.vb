@@ -183,6 +183,9 @@ Public Module SessionTracker
                             Db.Params("@uid", uid, "@un", uname, "@m", moduleName,
                                       "@d", "Opened " & moduleName, "@dev", Environment.MachineName))
                     End If
+                    ' no trigger on either table: User Monitoring shows the new screen straight away
+                    ' (signalled as audit_trail, so the dashboards do not reload for every screen change)
+                    ChangeSignal.Send("audit_trail")
                 Catch
                     ' ignore
                 End Try

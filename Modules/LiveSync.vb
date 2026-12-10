@@ -16,6 +16,20 @@ Public Interface ILiveForm
     Sub RefreshData()
 End Interface
 
+''' <summary>
+''' Tells every laptop and phone that a table without a database trigger changed (audit_trail, user_sessions ...),
+''' so the screens showing it refresh within a second instead of at their slow backup refresh. Never throws.
+''' </summary>
+Public Module ChangeSignal
+    Public Sub Send(table As String)
+        Try
+            Db.NonQuery("INSERT INTO change_log (module) VALUES (@m)", Db.Params("@m", table))
+        Catch
+            ' ignore: the screens still catch up at their backup refresh
+        End Try
+    End Sub
+End Module
+
 Public Enum LiveSecurityEvent
     SuperadminMissing
     AccountRemoved
@@ -203,9 +217,10 @@ Public Class LiveSync
             Db.NonQuery("DELETE FROM change_log WHERE changed_at < DATE_SUB(NOW(), INTERVAL 1 DAY)")
             ' sessions that never logged out (crash, power cut): close them at their last heartbeat
             ' (a phone that only went quiet is marked 'Connection lost', so it stays logged in when it wakes up)
-            Db.NonQuery("UPDATE user_sessions SET is_active = 0, logout_at = last_seen, " &
+            Dim closed As Integer = Db.NonQuery("UPDATE user_sessions SET is_active = 0, logout_at = last_seen, " &
                         "end_reason = IF(session_id LIKE 'mobile-%' AND end_reason IS NULL, 'Connection lost', end_reason) " &
                         "WHERE is_active = 1 AND last_seen < DATE_SUB(NOW(), INTERVAL 2 MINUTE)")
+            If closed > 0 Then ChangeSignal.Send("user_sessions")
             Db.NonQuery("DELETE FROM user_sessions WHERE login_at < DATE_SUB(NOW(), INTERVAL 60 DAY)")
         Catch
             ' ignore

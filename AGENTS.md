@@ -33,7 +33,8 @@ Rules that are not obvious from the code. Keep this file short; update it when a
   `RefreshData()` reloads. The main window calls it on the screen that is open.
 - `change_log` is filled by database triggers. A table without a trigger signals by hand:
   `INSERT INTO change_log (module) VALUES ('<table>')` (see `SupplierReturnData.vb`, `PaymentData.vb`,
-  `Permissions.vb`, `SessionTracker.vb`).
+  `Permissions.vb`, `SessionTracker.vb`). `audit_trail` and `user_sessions` have no trigger: use
+  `ChangeSignal.Send` (`AuditLog.Write` already does), or User Monitoring waits for its 30-second backup refresh.
 - Slow reads in `RefreshData` go to a worker thread (see `DashboardView.RefreshData`, `PosForm.OnLiveTimer`),
   never on the screen thread.
 

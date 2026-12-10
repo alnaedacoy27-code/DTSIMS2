@@ -581,6 +581,7 @@ Public Module PosRepository
                                 "@d", "Sold " & Units.Format(pl.Qty, pl.Unit) & " of " & (pl.Name & " " & pl.Size).Trim() & " on " & receiptNo &
                                       " but delivery batches only had " & Units.Format(pl.Qty - remaining, pl.Unit) & " left",
                                 "@dev", Environment.MachineName)
+                            Run(conn, tx, "INSERT INTO change_log (module) VALUES ('audit_trail')")
                         End If
                         pl.Cost = FifoCost.UnitCost(takes, Math.Max(0D, remaining), pl.Cost)
 
