@@ -49,6 +49,7 @@ Change both sides together:
 | `Modules/Permissions.vb` defaults | `MobileAccess.cs` |
 | `AuthService.RecordWrongPassword`, `UnlockRules.WaitSecondsAfter` (wait after wrong passwords) | `AuthService.cs` login |
 | `Modules/UnlockRules.vb`, `UnlockService.vb` (unlock code by text or email) | `UnlockRules.cs`, `UnlockService.cs` |
+| Supplier price change needs an Admin's approval (`PriceChangeApproval`, `SupervisorAuth`) | `PriceApproval.cs`, `AuthService.VerifySupervisor` |
 
 ## Security rules
 
