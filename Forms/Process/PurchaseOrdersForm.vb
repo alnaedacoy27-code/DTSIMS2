@@ -577,6 +577,7 @@ Public Class PurchaseOrdersForm
         Using dlg As New OrderLineDialog(_poId, Convert.ToInt32(_order("supplier_id")), _order("company_name").ToString(), productId, existing)
             If dlg.ShowDialog(OwnerOf(Me)) = DialogResult.OK Then
                 AuditLog.Write(If(existing Is Nothing, "ADD", "EDIT"), "Purchase Orders", dlg.Summary & " (" & _lblNo.Text & ")")
+                If dlg.CostChange.Length > 0 Then AuditLog.Write("PRICE_CHANGE", "Purchase Orders", dlg.CostChange & " (" & _lblNo.Text & ")")
             End If
         End Using
         LoadOrders()

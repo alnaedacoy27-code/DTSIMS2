@@ -415,11 +415,21 @@ Public Class ApprovalDialog
     Private ReadOnly _approve As New MaroonButton()
     Private ReadOnly _cancel As New MaroonButton()
 
+    Private ReadOnly _what As String
+    Private ReadOnly _area As String
+
     Public Property ApproverId As Integer
     Public Property ApproverName As String = ""
 
     Public Sub New(summary As String)
-        MyBase.New("Supervisor approval", "An Admin or the Superadmin must approve this special price.", 480, 460)
+        Me.New(summary, "special price", "POS")
+    End Sub
+
+    ''' <summary>what: what is approved, e.g. "special price" or "supplier price change"; area: where it shows in the audit trail.</summary>
+    Public Sub New(summary As String, what As String, area As String)
+        MyBase.New("Supervisor approval", "An Admin or the Superadmin must approve this " & what & ".", 480, 460)
+        _what = what
+        _area = area
 
         Dim info As New Label()
         info.AutoSize = False
@@ -480,7 +490,7 @@ Public Class ApprovalDialog
             Dim id As Integer
             Dim nm As String = ""
             Dim msg As String = ""
-            If SupervisorAuth.Verify(_username.Value, _password.Value, id, nm, msg) Then
+            If SupervisorAuth.Verify(_username.Value, _password.Value, id, nm, msg, "a " & _what, _area) Then
                 ApproverId = id
                 ApproverName = nm
                 DialogResult = DialogResult.OK
@@ -497,3 +507,26 @@ Public Class ApprovalDialog
         End Try
     End Sub
 End Class
+
+''' <summary>
+''' A supplier's cost price is locked to what it charged last time. Changing it needs an Admin or the Superadmin:
+''' if one is logged in they approve it themselves, anyone else asks one to type their login.
+''' </summary>
+Public Module PriceChangeApproval
+
+    ''' <summary>True when the change is approved; approverName is who approved it (for the audit trail).</summary>
+    Public Function Ask(screen As Form, summary As String, area As String, ByRef approverName As String) As Boolean
+        approverName = ""
+        Dim role As String = Permissions.NormalizeRole(AppSession.Role)
+        If role = "admin" OrElse role = "superadmin" Then
+            approverName = AppSession.FullName
+            Return True
+        End If
+        Using ap As New ApprovalDialog(summary, "supplier price change", area)
+            If ap.ShowDialog(OwnerOf(screen)) <> DialogResult.OK Then Return False
+            approverName = ap.ApproverName
+            Return True
+        End Using
+    End Function
+
+End Module

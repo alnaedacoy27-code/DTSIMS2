@@ -92,6 +92,12 @@ Public Class DeliveryForm
     Private _unit As String = Units.Piece
     Private _layingOut As Boolean
     Private _costUnlocked As Boolean
+    ' who approved unlocking the cost (an Admin or the Superadmin)
+    Private _approver As String = ""
+    ' the cost of the line already in this batch, when it differs from last time (approved when it was saved)
+    Private _keptMode As String = ""
+    Private _keptPack As Decimal
+    Private _keptEntered As Decimal
     Private ReadOnly _lblLock As New Label()
     Private ReadOnly _linkUnlock As New LinkLabel()
 
@@ -1306,11 +1312,13 @@ Public Class DeliveryForm
                 Dim was As String = If(onOrder, "The order says " & Currency.FormatCost(refCost) & " " & Units.Per(unit),
                                        _company & " charged a different price last time")
                 If Not Confirm(Me, "Check item", was & ", the invoice says " & Currency.FormatCost(unitCost) & " " & Units.Per(unit) & "." &
-                               Environment.NewLine & "Use the invoice cost? The change is recorded in the audit trail with your name.", MessageBoxIcon.Warning) Then Return
+                               Environment.NewLine & "Use the invoice cost? An Admin or the Superadmin must approve it, and it is recorded in the audit trail.", MessageBoxIcon.Warning) Then Return
+                Dim approver As String = ""
+                If Not PriceChangeApproval.Ask(Me, "Use the invoice cost " & Currency.FormatCost(unitCost) & " " & Units.Per(unit) & " for " & name & ".", "Delivery", approver) Then Return
                 result = DeliveryRepository.CheckLine(_batchId, itemId, a, o, d, w, c, p, True)
                 If result = BatchResult.Ok Then
                     costChange = "Invoice cost for " & name & " from " & _company & ": " & Currency.FormatCost(unitCost) & " " & Units.Per(unit) &
-                                 If(onOrder, " (ordered at " & Currency.FormatCost(refCost) & ")", "")
+                                 If(onOrder, " (ordered at " & Currency.FormatCost(refCost) & ")", "") & ", approved by " & approver
                 End If
             End If
             Select Case result
@@ -1492,6 +1500,8 @@ Public Class DeliveryForm
         _refPack = 1D
         _refEntered = 0D
         _costUnlocked = False
+        _approver = ""
+        _keptMode = ""
         _cost.IsReadOnly = False
         _packSize.IsReadOnly = False
         ApplyUnitChoices(Units.Piece, False)
@@ -1580,6 +1590,8 @@ Public Class DeliveryForm
         _packSize.Value = ""
         ApplyUnitChoices(unit, False)
         _costUnlocked = False
+        _approver = ""
+        _keptMode = ""
         _hasRef = False
         _refInfo = ""
         _cost.IsReadOnly = False
@@ -1619,7 +1631,12 @@ Public Class DeliveryForm
                     _qty.Value = If(mode = "pack", Math.Round(total / pk, 0), total).ToString("0.###", CultureInfo.InvariantCulture)
                     _price.Value = Convert.ToDecimal(r("selling_price")).ToString("0.##", CultureInfo.InvariantCulture)
                     _btnAdd.Text = "Update item"
-                    If _hasRef AndAlso Math.Abs(Convert.ToDecimal(r("cost_price")) - _refCost) > 0.00005D Then _costUnlocked = True
+                    ' a different cost was approved when this line was saved: it stays, locked, until approved again
+                    If _hasRef AndAlso Math.Abs(Convert.ToDecimal(r("cost_price")) - _refCost) > 0.00005D Then
+                        _keptMode = mode
+                        _keptPack = pk
+                        _keptEntered = Convert.ToDecimal(r("entered_cost"))
+                    End If
                     Exit For
                 End If
             Next
@@ -1637,12 +1654,17 @@ Public Class DeliveryForm
         _packSize.IsReadOnly = locked
         _costMode.Enabled = Not locked
 
-        If locked Then
+        If locked AndAlso _keptMode.Length > 0 Then
+            _lblLock.Text = "Cost is locked at the price already approved for this batch. " & _company & " charged " &
+                            DescribeCost(_refMode = "pack", _refPack, _refEntered, _refCost) & " before (" & _refInfo & ")."
+            _lblLock.Visible = True
+            _linkUnlock.Visible = True
+        ElseIf locked Then
             _lblLock.Text = "Cost is locked at " & DescribeCost(_refMode = "pack", _refPack, _refEntered, _refCost) & " - what " & _company & " charged (" & _refInfo & ")."
             _lblLock.Visible = True
             _linkUnlock.Visible = True
         ElseIf _hasRef Then
-            _lblLock.Text = "Cost unlocked. " & _company & " charged " & DescribeCost(_refMode = "pack", _refPack, _refEntered, _refCost) & " before. A change is recorded in the audit trail."
+            _lblLock.Text = "Cost unlocked, approved by " & _approver & ". " & _company & " charged " & DescribeCost(_refMode = "pack", _refPack, _refEntered, _refCost) & " before. A change is recorded in the audit trail."
             _lblLock.Visible = True
             _linkUnlock.Visible = False
         Else
@@ -1656,8 +1678,11 @@ Public Class DeliveryForm
 
     Private Sub OnUnlockCost(sender As Object, e As LinkLabelLinkClickedEventArgs)
         If Not Confirm(Me, "Delivery", "Only unlock the cost price if " & _company & " really changed its price." & Environment.NewLine &
-                       "The change is recorded in the audit trail with your name. Unlock it?", MessageBoxIcon.Warning) Then Return
+                       "An Admin or the Superadmin must approve it, and it is recorded in the audit trail. Unlock it?", MessageBoxIcon.Warning) Then Return
+        Dim approver As String = ""
+        If Not PriceChangeApproval.Ask(Me, "Change the cost of " & _productName.Trim() & " from " & _company & ".", "Delivery", approver) Then Return
         _costUnlocked = True
+        _approver = approver
         ApplyCostLock()
         _cost.FocusInput()
     End Sub
@@ -1755,13 +1780,15 @@ Public Class DeliveryForm
         End If
 
         Try
-            Select Case DeliveryRepository.SaveItem(_batchId, _productId, q, If(pack, "pack", "piece"), pk, c, p, _costUnlocked)
+            ' the line's own cost, approved when it was saved, may be kept (the box is locked, so it is unchanged)
+            Dim keptCost As Boolean = _keptMode.Length > 0 AndAlso (pack = (_keptMode = "pack")) AndAlso c = _keptEntered AndAlso (Not pack OrElse pk = _keptPack)
+            Select Case DeliveryRepository.SaveItem(_batchId, _productId, q, If(pack, "pack", "piece"), pk, c, p, _costUnlocked OrElse keptCost)
                 Case BatchResult.Ok
                     If _hasRef AndAlso _costUnlocked AndAlso Math.Abs(unit - _refCost) > 0.00005D Then
                         AuditLog.Write("PRICE_CHANGE", "Delivery",
                                        "Supplier price changed for " & _productName.Trim() & " from " & _company & ": " &
                                        DescribeCost(_refMode = "pack", _refPack, _refEntered, _refCost) & " to " &
-                                       DescribeCost(pack, pk, c, unit) & " (batch " & _lblBatchNo.Text & ")")
+                                       DescribeCost(pack, pk, c, unit) & ", approved by " & _approver & " (batch " & _lblBatchNo.Text & ")")
                     End If
                     ClearEntry()
                     ShowBatch()

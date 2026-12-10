@@ -654,6 +654,12 @@ Public Module SupervisorAuth
 
     Public Function Verify(username As String, password As String, ByRef approverId As Integer,
                            ByRef approverName As String, ByRef message As String) As Boolean
+        Return Verify(username, password, approverId, approverName, message, "a special price", "POS")
+    End Function
+
+    ''' <summary>what: what is being approved ("a special price", "a supplier price change"); area: where it shows in the audit trail.</summary>
+    Public Function Verify(username As String, password As String, ByRef approverId As Integer,
+                           ByRef approverName As String, ByRef message As String, what As String, area As String) As Boolean
         approverId = 0
         approverName = ""
         message = ""
@@ -667,7 +673,7 @@ Public Module SupervisorAuth
             "SELECT id, username, password_hash, full_name, role, is_active, is_locked, failed_attempts, " &
             "COALESCE(locked_until > NOW(), 0) AS temp_locked FROM users WHERE username = @u", Db.Params("@u", username))
         If dt.Rows.Count = 0 Then
-            AuditLog.Write("OVERRIDE_FAILED", "POS", "Unknown supervisor username: " & username)
+            AuditLog.Write("OVERRIDE_FAILED", area, "Unknown supervisor username: " & username)
             message = "Invalid username or password."
             Return False
         End If
@@ -677,7 +683,7 @@ Public Module SupervisorAuth
         Dim isSuper As Boolean = (Permissions.NormalizeRole(row("role").ToString()) = "superadmin")
         If isSuper AndAlso Convert.ToInt32(row("temp_locked")) = 1 Then
             ' the Superadmin is waiting after wrong passwords: do not say so here
-            AuditLog.Write("OVERRIDE_FAILED", "POS", "Superadmin approval tried during the wait after wrong passwords")
+            AuditLog.Write("OVERRIDE_FAILED", area, "Superadmin approval tried during the wait after wrong passwords")
             message = "Invalid username or password."
             Return False
         End If
@@ -693,9 +699,9 @@ Public Module SupervisorAuth
         If Not PasswordHasher.Verify(password, row("password_hash").ToString()) Then
             ' the same count and growing wait as the log-in screen (1, 5, 10, 30 minutes, then 1 hour)
             AuthService.RecordWrongPassword(id)
-            AuditLog.Write("OVERRIDE_FAILED", "POS",
+            AuditLog.Write("OVERRIDE_FAILED", area,
                            If(isSuper, "Wrong password for the Superadmin '" & username & "'",
-                              "Wrong password while approving a special price for '" & username & "'"))
+                              "Wrong password while approving " & what & " for '" & username & "'"))
             ' the same words as for a username that does not exist, so nobody can tell which usernames are real
             message = "Invalid username or password."
             Return False
@@ -703,14 +709,14 @@ Public Module SupervisorAuth
 
         Dim role As String = Permissions.NormalizeRole(row("role").ToString())
         If role <> "admin" AndAlso role <> "superadmin" Then
-            message = "Only an Admin or the Superadmin can approve a special price."
+            message = "Only an Admin or the Superadmin can approve " & what & "."
             Return False
         End If
 
         Try
             Db.NonQuery("UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = @id", Db.Params("@id", id))
         Catch ex As Exception
-            AuditLog.Write("ERROR", "POS", "Could not reset the failed approvals: " & ex.Message)
+            AuditLog.Write("ERROR", area, "Could not reset the failed approvals: " & ex.Message)
         End Try
         approverId = id
         approverName = row("full_name").ToString()
