@@ -71,49 +71,57 @@ Public Class ReceiptCopyDialog
         Font = Theme.FontBase
         ClientSize = New Size(Theme.S(480), Theme.S(740))
 
-        _top.Dock = DockStyle.Top
-        _top.Height = Theme.S(96)
-        _top.BackColor = Color.White
-        _title.AutoSize = True
-        _title.Font = Theme.FontHeading
-        _title.ForeColor = Theme.Maroon
+        ' the maroon title bar shows "Receipt copy"; inside: the receipt number, a short note, the paper, then the buttons
+        Dim pad As Integer = Theme.S(24)
+        _title.AutoSize = False
+        _title.UseMnemonic = False
+        _title.Font = Theme.RecordTitleFont
+        _title.ForeColor = Theme.TextDark
         _title.Text = "Receipt " & model.ReceiptNo
-        _title.Location = New Point(Theme.S(24), Theme.S(14))
+        _title.SetBounds(pad, Theme.S(16), ClientSize.Width - pad * 2, Theme.LineHeight(Theme.RecordTitleFont) + Theme.S(2))
         _note.AutoSize = False
-        _note.Font = Theme.FontSmall
+        _note.UseMnemonic = False
+        _note.Font = Theme.Body13
         _note.ForeColor = Theme.TextMuted
         _note.Text = "A copy of a past sale. The printout is marked REPRINT / COPY and the reprint is recorded." & vbCrLf &
                      "Prints on: " & If(LocalDevices.ReceiptPrinter.Length > 0, LocalDevices.ReceiptPrinter, "the Windows default printer")
-        _note.Location = New Point(Theme.S(24), Theme.S(44))
-        _note.Size = New Size(Theme.S(432), Theme.S(44))
+        Dim noteH As Integer = TextRenderer.MeasureText(_note.Text, _note.Font, New Size(ClientSize.Width - pad * 2, Integer.MaxValue),
+                                                        TextFormatFlags.WordBreak Or TextFormatFlags.NoPrefix).Height + Theme.S(4)
+        _note.SetBounds(pad, _title.Bottom + Theme.S(4), ClientSize.Width - pad * 2, noteH)
+        _top.Dock = DockStyle.Top
+        _top.Height = _note.Bottom + Theme.S(14)
+        _top.BackColor = Color.White
         _top.Controls.Add(_title)
         _top.Controls.Add(_note)
 
-        _bottom.Dock = DockStyle.Bottom
-        _bottom.Height = Theme.S(76)
-        _bottom.BackColor = Color.White
         _btnPrint.Text = "Print copy"
-        _btnPrint.Size = New Size(Theme.S(190), Theme.S(46))
-        _btnPrint.Location = New Point(Theme.S(24), Theme.S(16))
+        RecordHeader.StyleSmall(_btnPrint)
         _btnClose.Text = "Close"
-        _btnClose.MakeSecondary()
-        _btnClose.Size = New Size(Theme.S(120), Theme.S(46))
-        _btnClose.Location = New Point(Theme.S(226), Theme.S(16))
+        _btnClose.MakeGrey()
+        RecordHeader.StyleSmall(_btnClose)
+        _bottom.Dock = DockStyle.Bottom
+        _bottom.Height = _btnPrint.Height + Theme.S(32)
+        _bottom.BackColor = Color.White
         _status.AutoSize = False
-        _status.Font = Theme.FontSmall
+        _status.UseMnemonic = False
+        _status.Font = Theme.Body13
         _status.ForeColor = Theme.TextMuted
         _status.TextAlign = ContentAlignment.MiddleLeft
-        _status.Location = New Point(Theme.S(358), Theme.S(16))
-        _status.Size = New Size(Theme.S(110), Theme.S(46))
         _bottom.Controls.Add(_btnPrint)
         _bottom.Controls.Add(_btnClose)
         _bottom.Controls.Add(_status)
+        AddHandler _bottom.Resize, Sub(s, e)
+                                       Dim y As Integer = Theme.S(16)
+                                       _btnPrint.Location = New Point(_bottom.ClientSize.Width - pad - _btnPrint.Width, y)
+                                       _btnClose.Location = New Point(_btnPrint.Left - Theme.S(8) - _btnClose.Width, y)
+                                       _status.SetBounds(pad, y, Math.Max(Theme.S(40), _btnClose.Left - Theme.S(12) - pad), _btnPrint.Height)
+                                   End Sub
         AddHandler _btnPrint.Click, AddressOf OnPrintClick
         AddHandler _btnClose.Click, AddressOf OnCloseClick
 
         _scroll.Dock = DockStyle.Fill
         _scroll.AutoScroll = True
-        _scroll.BackColor = Color.FromArgb(240, 236, 236)
+        _scroll.BackColor = Theme.PageBack
         _paper = New PaperPanel(model, 1.7F * Theme.LayoutScale)
         _scroll.Controls.Add(_paper)
         AddHandler _scroll.Resize, AddressOf OnScrollResize

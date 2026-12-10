@@ -253,13 +253,23 @@ Public Class PageHeader
         PerformLayout()
     End Sub
 
+    ''' <summary>For a page shown inside another screen: no big title, only the subtitle line and the buttons.</summary>
+    Public Sub UseCompact()
+        _compact = True
+        TitleLabel.Visible = False
+        Height = Theme.S(12) + Math.Max(Theme.LineHeight(Theme.PageSubFont), Theme.LineHeight(Theme.Body14Semi) + Theme.S(16)) + Theme.S(12)
+        PerformLayout()
+    End Sub
+
+    Private _compact As Boolean
+
     Protected Overrides Sub OnLayout(levent As LayoutEventArgs)
         MyBase.OnLayout(levent)
         Dim left As Integer = Theme.S(40)
         Dim right As Integer = ClientSize.Width - Theme.S(36)
-        Dim titleH As Integer = Theme.LineHeight(Theme.PageTitleFont)
+        Dim titleH As Integer = If(_compact, 0, Theme.LineHeight(Theme.PageTitleFont))
         Dim subH As Integer = Theme.LineHeight(Theme.PageSubFont)
-        Dim bottom As Integer = Theme.S(18) + titleH + Theme.S(2) + subH
+        Dim bottom As Integer = If(_compact, Height - Theme.S(12), Theme.S(18) + titleH + Theme.S(2) + subH)
         Dim x As Integer = right
         For Each c As Control In _actions
             If Not c.Visible Then Continue For
@@ -270,7 +280,7 @@ Public Class PageHeader
         Dim textRight As Integer = If(x < right, x - Theme.S(16), right)
         Dim w As Integer = Math.Max(Theme.S(120), textRight - left)
         TitleLabel.SetBounds(left - Theme.S(2), Theme.S(18), w, titleH)
-        SubtitleLabel.SetBounds(left, Theme.S(18) + titleH + Theme.S(2), w, subH)
+        SubtitleLabel.SetBounds(left, If(_compact, (Height - subH) \ 2, Theme.S(18) + titleH + Theme.S(2)), w, subH)
         Dim full As Integer = TextRenderer.MeasureText(SubtitleLabel.Text, SubtitleLabel.Font).Width
         _tips.SetToolTip(SubtitleLabel, If(full > w, SubtitleLabel.Text, Nothing))
     End Sub
@@ -451,6 +461,15 @@ Public Class ChipBar
 
     Private Function ChipHeight() As Integer
         Return Theme.LineHeight(_font) + Theme.S(8)
+    End Function
+
+    ''' <summary>The width that holds every chip on one line.</summary>
+    Public Function NaturalWidth() As Integer
+        Dim w As Integer = 0
+        For Each s As String In _items
+            w += TextRenderer.MeasureText(s, _font, New Size(4000, 200), TextFormatFlags.NoPadding).Width + Theme.S(22) + Theme.S(6)
+        Next
+        Return Math.Max(Theme.S(60), w - Theme.S(6) + 1)
     End Function
 
     Private Sub LayoutChips()
@@ -1202,6 +1221,14 @@ Public Module ListScreen
         Return row
     End Function
 
+    Private Const OneRowTag As String = "one-row"
+
+    ''' <summary>Keeps the tiles on one line (they get narrower and their text smaller), for screens that need the height.</summary>
+    Public Sub KeepOneRow(row As Panel)
+        row.Tag = OneRowTag
+        FitTiles(row)
+    End Sub
+
     Public Sub FitTiles(row As Panel)
         Dim shown As New List(Of Control)()
         ' a tile hidden on purpose leaves its place to the others (Visible is False for all of them before the screen shows)
@@ -1221,10 +1248,43 @@ Public Module ListScreen
             End If
         Next
         Dim per As Integer = shown.Count
-        While per > 1 AndAlso (total - gap * (per - 1)) \ per < need
+        Dim oneRow As Boolean = TypeOf row.Tag Is String AndAlso CStr(row.Tag) = OneRowTag
+        While Not oneRow AndAlso per > 1 AndAlso (total - gap * (per - 1)) \ per < need
             per = If(per > 2, (per + 1) \ 2, 1)
         End While
         Dim rows As Integer = CInt(Math.Ceiling(shown.Count / CDbl(per)))
+
+        If oneRow AndAlso shown.Count > 1 Then
+            ' one line: each tile gets the room its own caption and figure need, the spare room is shared evenly
+            Dim needs(shown.Count - 1) As Integer
+            Dim sum As Integer = 0
+            For i As Integer = 0 To shown.Count - 1
+                Dim sc As StatCard = TryCast(shown(i), StatCard)
+                Dim w As Integer = Theme.S(60)
+                If sc IsNot Nothing Then
+                    w = Math.Max(TextRenderer.MeasureText(If(sc.Caption, "").ToUpperInvariant(), Theme.Small12Semi).Width,
+                                 TextRenderer.MeasureText(If(sc.Value, ""), Theme.Value16).Width) + Theme.S(52)
+                End If
+                needs(i) = w
+                sum += w
+            Next
+            Dim room As Integer = total - gap * (shown.Count - 1)
+            Dim x As Integer = 0
+            For i As Integer = 0 To shown.Count - 1
+                Dim w As Integer
+                If i = shown.Count - 1 Then
+                    w = total - x
+                ElseIf sum <= room Then
+                    w = needs(i) + (room - sum) \ shown.Count
+                Else
+                    w = CInt(Math.Floor(needs(i) * room / CDbl(sum)))
+                End If
+                shown(i).SetBounds(x, 0, Math.Max(Theme.S(60), w), TileHeight())
+                x += w + gap
+            Next
+            If row.Height <> TileHeight() + Theme.S(12) Then row.Height = TileHeight() + Theme.S(12)
+            Return
+        End If
 
         For r As Integer = 0 To rows - 1
             Dim first As Integer = r * per

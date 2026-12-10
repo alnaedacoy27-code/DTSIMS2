@@ -87,38 +87,40 @@ Public Class DeliveryItemsDialog
         Font = Theme.FontBase
         ClientSize = New Size(Theme.S(900), Theme.S(560))
 
+        ' the maroon title bar shows the batch number; inside: the supplier and item count, the list, then Close
+        Dim pad As Integer = Theme.S(24)
         Dim top As New Panel()
         top.Dock = DockStyle.Top
-        top.Height = Theme.S(84)
-        Dim title As New Label()
-        title.AutoSize = True
-        title.Font = Theme.FontHeading
-        title.ForeColor = Theme.Maroon
-        title.Text = "Delivery " & batch
-        title.Location = New Point(Theme.S(24), Theme.S(14))
+        top.BackColor = Color.White
         Dim sub1 As New Label()
-        sub1.AutoSize = True
-        sub1.Font = Theme.FontBase
+        sub1.AutoSize = False
+        sub1.UseMnemonic = False
+        sub1.AutoEllipsis = True
+        sub1.Font = Theme.Body14
         sub1.ForeColor = Theme.TextMuted
         sub1.Text = supplier & "   |   " & items.Rows.Count.ToString() & If(items.Rows.Count = 1, " item", " items")
-        sub1.Location = New Point(Theme.S(24), Theme.S(48))
-        top.Controls.Add(title)
+        sub1.SetBounds(pad, Theme.S(16), ClientSize.Width - pad * 2, Theme.LineHeight(Theme.Body14) + Theme.S(2))
+        top.Height = sub1.Bottom + Theme.S(12)
         top.Controls.Add(sub1)
 
         Dim bottom As New Panel()
         bottom.Dock = DockStyle.Bottom
-        bottom.Height = Theme.S(70)
+        bottom.BackColor = Color.White
         Dim close As New MaroonButton()
         close.Text = "Close"
-        close.MakeSecondary()
-        close.Size = New Size(Theme.S(120), Theme.S(44))
-        close.Location = New Point(Theme.S(756), Theme.S(14))
+        close.MakeGrey()
+        RecordHeader.StyleSmall(close)
+        close.Width = Math.Max(Theme.S(110), close.Width)
+        bottom.Height = close.Height + Theme.S(32)
+        AddHandler bottom.Resize, Sub(s, e) close.Location = New Point(bottom.ClientSize.Width - pad - close.Width, Theme.S(16))
         AddHandler close.Click, Sub(s As Object, e As EventArgs) Me.Close()
         bottom.Controls.Add(close)
+        CancelButton = close
 
         Dim host As New Panel()
         host.Dock = DockStyle.Fill
-        host.Padding = New Padding(Theme.S(24), 0, Theme.S(24), 0)
+        host.BackColor = Color.White
+        host.Padding = New Padding(pad, 0, pad, 0)
         _grid.Dock = DockStyle.Fill
         GridStyle.Apply(_grid, 44)
         AddColumn("product", "PRODUCT", "product", 26, False, "")

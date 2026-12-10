@@ -15,7 +15,7 @@ Public Class DateChip
 
     Public Event DateChosen(value As DateTime)
 
-    Private Shared ReadOnly TextFont As Font = Theme.MakeFont("Segoe UI Semibold", 10.0F)
+    Private Shared ReadOnly TextFont As Font = Theme.Body14Semi
 
     Private _value As DateTime = DateTime.Today
     Private _label As String = ""
@@ -29,7 +29,7 @@ Public Class DateChip
                  ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw, True)
         BackColor = Color.White
         Cursor = Cursors.Hand
-        Height = Theme.S(40)
+        Height = Theme.LineHeight(Theme.Body14Semi) + Theme.S(16)
         Width = Theme.S(200)
     End Sub
 
@@ -46,11 +46,11 @@ Public Class DateChip
         g.Clear(If(Parent IsNot Nothing, Parent.BackColor, Color.White))
 
         Dim r As New Rectangle(0, 0, Width - 1, Height - 1)
-        Using path As GraphicsPath = Theme.RoundedRect(r, Height \ 2)
+        Using path As GraphicsPath = Theme.RoundedRect(r, Math.Min(Theme.S(Theme.CardRadius), Height \ 2))
             Using b As New SolidBrush(If(_hover, Theme.MaroonTint, Color.White))
                 g.FillPath(b, path)
             End Using
-            Using pen As New Pen(If(_hover, Theme.Maroon, Theme.BorderColor), 1.0F)
+            Using pen As New Pen(If(_hover, Theme.Maroon, Theme.InputLine), 1.0F)
                 g.DrawPath(pen, path)
             End Using
         End Using

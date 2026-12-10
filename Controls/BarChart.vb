@@ -125,7 +125,9 @@ Public Class BarChart
         g.Clear(Color.White)
         If _chart Is Nothing Then Return
 
-        TextRenderer.DrawText(g, _chart.Title, TitleFont, New Rectangle(Theme.S(2), Theme.S(2), Width - Theme.S(4), Theme.S(24)), Theme.TextDark,
+        ' the title stops where the legend begins (it ends with "..." rather than run under it)
+        Dim titleW As Integer = Width - Theme.S(4) - If(_chart.HasData AndAlso _chart.Labels.Count > 0, LegendWidth(), 0)
+        TextRenderer.DrawText(g, _chart.Title, TitleFont, New Rectangle(Theme.S(2), Theme.S(2), Math.Max(Theme.S(40), titleW), Theme.S(24)), Theme.TextDark,
                               TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
         If SubtitleSpace() > 0 Then
             TextRenderer.DrawText(g, Subtitle, SmallFont, New Rectangle(Theme.S(2), Theme.S(24), Width - Theme.S(4), Theme.S(18)), Theme.TextMuted,
@@ -148,6 +150,16 @@ Public Class BarChart
         End If
         DrawTooltip(g)
     End Sub
+
+    ''' <summary>Room the legend takes at the top right (0 when there is no legend), with a small gap before it.</summary>
+    Private Function LegendWidth() As Integer
+        If _chart Is Nothing OrElse _chart.Series.Count < 2 Then Return 0
+        Dim w As Integer = Theme.S(4)
+        For Each s As ChartSeries In _chart.Series
+            w += TextRenderer.MeasureText(s.Name, SmallFont).Width + Theme.S(24)
+        Next
+        Return w + Theme.S(12)
+    End Function
 
     Private Sub DrawLegend(g As Graphics)
         If _chart.Series.Count < 2 Then Return

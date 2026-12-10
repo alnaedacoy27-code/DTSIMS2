@@ -10,9 +10,11 @@ Imports System.Threading.Tasks
 Imports System.Windows.Forms
 
 ''' <summary>
-''' The shared screen of every report: Daily / Weekly / Monthly / Yearly tabs with date arrows, status figures on top,
+''' The shared screen of every report: Daily / Weekly / Monthly / Yearly chips with the date, status figures on top,
 ''' charts beside the table, search, and Save PDF / Save Excel / Print. A report only supplies its views and
 ''' the ReportDoc for each (see ReportData). Data loads on a background thread so the screen never freezes.
+''' Layout (the system's design): page header with the export buttons, then one card holding the period, the figures,
+''' the view chips, the table and the charts.
 ''' </summary>
 <System.ComponentModel.DesignerCategory("Code")>
 Public MustInherit Class ReportFormBase
@@ -61,8 +63,8 @@ Public MustInherit Class ReportFormBase
         If index >= 0 AndAlso index < ViewNames.Length Then _views.SelectedIndex = index
     End Sub
 
-    ' ---- a card with a thin rounded border (holds one chart)
-    Private Class CardPanel
+    ' ---- a box with a thin rounded border (holds one chart)
+    Private Class ChartBox
         Inherits Panel
 
         Public Sub New()
@@ -74,8 +76,8 @@ Public MustInherit Class ReportFormBase
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             e.Graphics.Clear(Color.White)
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias
-            Using path As GraphicsPath = Theme.RoundedRect(New Rectangle(0, 0, Width - 1, Height - 1), 14)
-                Using pen As New Pen(Theme.BorderColor, 1.0F)
+            Using path As GraphicsPath = Theme.RoundedRect(New Rectangle(0, 0, Width - 1, Height - 1), Theme.S(Theme.CardRadius))
+                Using pen As New Pen(Theme.CardLine, 1.0F)
                     e.Graphics.DrawPath(pen, path)
                 End Using
             End Using
@@ -83,27 +85,28 @@ Public MustInherit Class ReportFormBase
     End Class
 
     ' ---- header
-    Private ReadOnly _header As New Panel()
-    Private ReadOnly _title As New Label()
-    Private ReadOnly _subtitle As New Label()
+    Private ReadOnly _header As New PageHeader("", "")
     Private ReadOnly _btnPdf As New MaroonButton()
     Private ReadOnly _btnExcel As New MaroonButton()
     Private ReadOnly _btnPrint As New MaroonButton()
     Private ReadOnly _btnShortcut As New MaroonButton()
 
+    ' ---- the card
+    Private ReadOnly _card As New CardPanel()
+
     ' ---- period bar
     Private ReadOnly _periodBar As New Panel()
-    Private ReadOnly _periods As New PillTabs()
+    Private ReadOnly _periods As New ChipBar()
     Private ReadOnly _dateChip As New DateChip()
     Private ReadOnly _btnToday As New MaroonButton()
 
     ' ---- figures
-    Private ReadOnly _stats As New FlowLayoutPanel()
     Private ReadOnly _cards As New List(Of StatCard)()
+    Private _statsRow As Panel
 
     ' ---- view bar
     Private ReadOnly _viewBar As New Panel()
-    Private ReadOnly _views As New PillTabs()
+    Private ReadOnly _views As New ChipBar()
     Private ReadOnly _btnAction As New MaroonButton()
     Private ReadOnly _btnAction2 As New MaroonButton()
     Private ReadOnly _search As New SearchBox("Search this list...")
@@ -116,8 +119,8 @@ Public MustInherit Class ReportFormBase
     Private ReadOnly _loading As New Label()
     Private ReadOnly _foot As New Label()
     Private ReadOnly _chartHost As New Panel()
-    Private ReadOnly _card1 As New CardPanel()
-    Private ReadOnly _card2 As New CardPanel()
+    Private ReadOnly _card1 As New ChartBox()
+    Private ReadOnly _card2 As New ChartBox()
     Private ReadOnly _gap As New Panel()
     Private ReadOnly _chart1 As New BarChart()
     Private ReadOnly _chart2 As New BarChart()
@@ -129,13 +132,12 @@ Public MustInherit Class ReportFormBase
     Private _doc As ReportDoc
     Private _version As Integer
     Private _loaded As Boolean
-    Private _buttonTop As Integer = Theme.S(20)
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
 
-        BackColor = Color.White
+        BackColor = Theme.PageBack
         Font = Theme.FontBase
 
         BuildHeader()
@@ -144,81 +146,71 @@ Public MustInherit Class ReportFormBase
         BuildViewBar()
         BuildBody()
 
-        Controls.Add(_body)
-        Controls.Add(_viewBar)
-        Controls.Add(_stats)
-        Controls.Add(_periodBar)
+        ' inside the card, top to bottom: period, figures, view chips, then the table and charts
+        Dim periodGap As New Panel()
+        periodGap.Dock = DockStyle.Top
+        periodGap.Height = Theme.S(12)
+        periodGap.BackColor = Color.White
+        _card.Dock = DockStyle.Fill
+        _card.Controls.Add(_body)
+        _card.Controls.Add(_viewBar)
+        _card.Controls.Add(_statsRow)
+        _card.Controls.Add(periodGap)
+        _card.Controls.Add(_periodBar)
+
+        Dim page As New Panel()
+        page.Dock = DockStyle.Fill
+        page.BackColor = Theme.PageBack
+        page.Padding = New Padding(Theme.S(38), 0, Theme.S(24), Theme.S(18))
+        page.Controls.Add(_card)
+
+        Controls.Add(page)
         Controls.Add(_header)
     End Sub
 
     ' ------------------------------------------------------------------ building
-    Private Sub StyleExport(b As MaroonButton, text As String, width As Integer)
+    Private Shared Function RowHeight() As Integer
+        Return Theme.LineHeight(Theme.Body14Semi) + Theme.S(16)
+    End Function
+
+    Private Sub StyleExport(b As MaroonButton, text As String)
         b.Text = text
         b.MakeSecondary()
-        b.Height = Theme.S(40)
-        b.Width = Theme.S(width)
-        _header.Controls.Add(b)
+        RecordHeader.StyleSmall(b)
     End Sub
 
     Private Sub BuildHeader()
-        _header.Dock = DockStyle.Top
-        _header.Height = Theme.S(80)
-        _header.BackColor = Color.White
-
-        _title.AutoSize = True
-        _title.Font = Theme.FontTitle
-        _title.ForeColor = Theme.Maroon
-        _title.Location = New Point(Theme.S(32), Theme.S(10))
-
-        _subtitle.AutoSize = False
-        _subtitle.Font = Theme.FontBase
-        _subtitle.ForeColor = Theme.TextMuted
-        _subtitle.Location = New Point(Theme.S(35), Theme.S(50))
-        _subtitle.Size = New Size(Theme.S(700), Theme.S(28))
-        _subtitle.AutoEllipsis = True
-
-        _header.Controls.Add(_title)
-        _header.Controls.Add(_subtitle)
-
-        StyleExport(_btnPdf, "Save PDF", 104)
-        StyleExport(_btnExcel, "Save Excel", 112)
-        StyleExport(_btnPrint, "Print", 84)
-        _btnShortcut.Size = New Size(Theme.S(150), Theme.S(40))
+        StyleExport(_btnPdf, "Save PDF")
+        StyleExport(_btnExcel, "Save Excel")
+        StyleExport(_btnPrint, "Print")
+        RecordHeader.StyleSmall(_btnShortcut)
         _btnShortcut.Visible = False
-        _header.Controls.Add(_btnShortcut)
         AddHandler _btnShortcut.Click, AddressOf OnShortcutClick
         AddHandler _btnPdf.Click, AddressOf OnSavePdf
         AddHandler _btnExcel.Click, AddressOf OnSaveExcel
         AddHandler _btnPrint.Click, AddressOf OnPrintClick
-        AddHandler _header.Resize, AddressOf OnHeaderResize
-        OnHeaderResize(Me, EventArgs.Empty)
-    End Sub
 
-    Private Sub OnHeaderResize(sender As Object, e As EventArgs)
-        Dim x As Integer = _header.ClientSize.Width - Theme.S(32)
-        For Each b As MaroonButton In New MaroonButton() {_btnPrint, _btnExcel, _btnPdf, _btnShortcut}
-            If Not b.Visible Then Continue For
-            x -= b.Width
-            b.Location = New Point(x, _buttonTop)
-            x -= Theme.S(10)
-        Next
-        _subtitle.Width = Math.Max(Theme.S(200), x - _subtitle.Left)
+        ' the first one added is the right-most
+        _header.AddAction(_btnPrint)
+        _header.AddAction(_btnExcel)
+        _header.AddAction(_btnPdf)
+        _header.AddAction(_btnShortcut)
     End Sub
 
     Private Sub BuildPeriodBar()
         _periodBar.Dock = DockStyle.Top
-        _periodBar.Height = Theme.S(58)
+        _periodBar.Height = RowHeight()
         _periodBar.BackColor = Color.White
 
-        _periods.Location = New Point(Theme.S(32), Theme.S(9))
-        _periods.SetItems("Daily", "Weekly", "Monthly", "Yearly")
+        _periods.SetItems(New String() {"Daily", "Weekly", "Monthly", "Yearly"})
+        _periods.Width = _periods.NaturalWidth()
 
-        _dateChip.Location = New Point(Theme.S(300), Theme.S(9))
+        _dateChip.Height = RowHeight()
         _dateChip.SetValue(_anchor, ReportPeriods.ShortLabel(_period, _anchor))
 
         _btnToday.MakeSecondary()
         _btnToday.Text = "Today"
-        _btnToday.Size = New Size(Theme.S(80), Theme.S(40))
+        RecordHeader.StyleSmall(_btnToday)
 
         _periodBar.Controls.Add(_periods)
         _periodBar.Controls.Add(_dateChip)
@@ -228,59 +220,40 @@ Public MustInherit Class ReportFormBase
     End Sub
 
     Private Sub OnPeriodBarResize(sender As Object, e As EventArgs)
-        _dateChip.Location = New Point(_periods.Right + Theme.S(20), Theme.S(9))
-        _btnToday.Location = New Point(_dateChip.Right + Theme.S(10), Theme.S(9))
+        Dim h As Integer = RowHeight()
+        _periods.Location = New Point(0, (h - _periods.Height) \ 2)
+        _dateChip.Location = New Point(_periods.Right + Theme.S(16), 0)
+        _btnToday.Location = New Point(_dateChip.Right + Theme.S(8), (h - _btnToday.Height) \ 2)
     End Sub
 
     Private Sub BuildStats()
-        _stats.Dock = DockStyle.Top
-        _stats.Height = Theme.S(84)
-        _stats.BackColor = Color.White
-        _stats.FlowDirection = FlowDirection.LeftToRight
-        _stats.WrapContents = False
-        _stats.Padding = New Padding(Theme.S(32), Theme.S(4), 0, 0)
         For i As Integer = 0 To 5
             Dim c As New StatCard()
-            c.Margin = New Padding(0, 0, Theme.S(14), 0)
             c.Visible = False
             _cards.Add(c)
-            _stats.Controls.Add(c)
         Next
-        AddHandler _stats.Resize, AddressOf OnStatsResize
-    End Sub
-
-    Private Sub OnStatsResize(sender As Object, e As EventArgs)
-        ' counted from the report, not from Visible (which is False for every child until the screen is shown)
-        Dim visibleCount As Integer = If(_doc Is Nothing, 0, Math.Min(_doc.Kpis.Count, _cards.Count))
-        If visibleCount = 0 Then Return
-        Dim avail As Integer = _stats.ClientSize.Width - Theme.S(32) - Theme.S(32)
-        Dim w As Integer = (avail - Theme.S(14) * (visibleCount - 1)) \ visibleCount
-        ' all cards stay on screen: with Large text they get narrower and the numbers shrink to fit
-        w = Math.Max(Theme.S(100), Math.Min(Theme.S(260), w))
-        For Each c As StatCard In _cards
-            c.Width = w
-        Next
+        _statsRow = ListScreen.StatsRow("", _cards.ToArray())
+        ' as before: all figures on one line, so the table and the charts keep their height
+        ListScreen.KeepOneRow(_statsRow)
     End Sub
 
     Private Sub BuildViewBar()
         _viewBar.Dock = DockStyle.Top
-        _viewBar.Height = Theme.S(56)
+        _viewBar.Height = RowHeight() + Theme.S(12)
         _viewBar.BackColor = Color.White
 
-        _views.Location = New Point(Theme.S(32), Theme.S(8))
-
         _btnAction.MakeSecondary()
-        _btnAction.Size = New Size(Theme.S(150), Theme.S(40))
+        RecordHeader.StyleSmall(_btnAction)
         _btnAction.Visible = False
         _btnAction.Enabled = False
         AddHandler _btnAction.Click, AddressOf OnActionClick
 
-        _btnAction2.Size = New Size(Theme.S(140), Theme.S(40))
+        RecordHeader.StyleSmall(_btnAction2)
         _btnAction2.Visible = False
         _btnAction2.Enabled = False
         AddHandler _btnAction2.Click, AddressOf OnAction2Click
 
-        _search.Size = New Size(Theme.S(280), Theme.S(40))
+        _search.Size = New Size(Theme.S(260), RowHeight())
         _search.Visible = False
         AddHandler _search.SearchChanged, AddressOf OnSearchChanged
 
@@ -293,25 +266,28 @@ Public MustInherit Class ReportFormBase
     End Sub
 
     Private Sub OnViewBarResize(sender As Object, e As EventArgs)
-        Dim x As Integer = _viewBar.ClientSize.Width - Theme.S(32)
+        Dim h As Integer = RowHeight()
+        Dim x As Integer = _viewBar.ClientSize.Width
         If _search.Visible Then
             x -= _search.Width
-            _search.Location = New Point(x, Theme.S(8))
-            x -= Theme.S(12)
+            _search.Location = New Point(x, 0)
+            x -= Theme.S(8)
         End If
         For Each b As MaroonButton In New MaroonButton() {_btnAction2, _btnAction}
             If b.Visible Then
+                b.Width = b.FitWidth()
                 x -= b.Width
-                b.Location = New Point(x, Theme.S(8))
-                x -= Theme.S(10)
+                b.Location = New Point(x, (h - b.Height) \ 2)
+                x -= Theme.S(8)
             End If
         Next
+        _views.Width = Math.Max(Theme.S(60), Math.Min(_views.NaturalWidth(), x - Theme.S(8)))
+        _views.Location = New Point(0, (h - _views.Height) \ 2)
     End Sub
 
     Private Sub BuildBody()
         _body.Dock = DockStyle.Fill
         _body.BackColor = Color.White
-        _body.Padding = New Padding(Theme.S(32), 0, Theme.S(32), Theme.S(16))
 
         ' charts (right)
         _chartHost.Dock = DockStyle.Right
@@ -342,25 +318,17 @@ Public MustInherit Class ReportFormBase
         AddHandler _grid.CellDoubleClick, AddressOf OnGridDoubleClick
 
         _foot.Dock = DockStyle.Bottom
-        _foot.Height = Theme.S(28)
-        _foot.Font = Theme.FontSmall
+        _foot.Height = Theme.LineHeight(Theme.Small12) + Theme.S(12)
+        _foot.Font = Theme.Small12
         _foot.ForeColor = Theme.TextMuted
-        _foot.TextAlign = ContentAlignment.MiddleLeft
+        _foot.BackColor = Color.White
+        _foot.UseMnemonic = False
+        _foot.TextAlign = ContentAlignment.BottomLeft
 
-        _empty.Dock = DockStyle.Fill
-        _empty.TextAlign = ContentAlignment.MiddleCenter
-        _empty.Font = Theme.FontHeading
-        _empty.ForeColor = Theme.TextMuted
-        _empty.BackColor = Color.White
-        _empty.Visible = False
+        ListScreen.StyleEmpty(_empty)
 
-        _loading.Dock = DockStyle.Fill
-        _loading.TextAlign = ContentAlignment.MiddleCenter
-        _loading.Font = Theme.FontHeading
-        _loading.ForeColor = Theme.TextMuted
-        _loading.BackColor = Color.White
+        ListScreen.StyleEmpty(_loading)
         _loading.Text = "Loading..."
-        _loading.Visible = False
 
         _tableHost.Controls.Add(_grid)
         _tableHost.Controls.Add(_foot)
@@ -373,7 +341,7 @@ Public MustInherit Class ReportFormBase
     End Sub
 
     Private Sub OnBodyResize(sender As Object, e As EventArgs)
-        _chartHost.Width = Math.Max(Theme.S(340), CInt(_body.ClientSize.Width * 0.4F))
+        _chartHost.Width = Math.Max(Theme.S(340), CInt(_body.ClientSize.Width * 0.42F))
     End Sub
 
     Private Sub OnChartHostResize(sender As Object, e As EventArgs)
@@ -393,13 +361,14 @@ Public MustInherit Class ReportFormBase
     ' ------------------------------------------------------------------ start
     Protected Overrides Sub OnLoad(e As EventArgs)
         MyBase.OnLoad(e)
-        _title.Text = ReportTitle
-        _subtitle.Text = ReportBlurb
+        _header.TitleLabel.Text = ReportTitle
+        _header.SubtitleLabel.Text = ReportBlurb
         _views.SetItems(ViewNames)
         _views.Visible = ViewNames.Length > 1
         _btnShortcut.Text = ShortcutText
+        _btnShortcut.Width = _btnShortcut.FitWidth()
         _btnShortcut.Visible = ShortcutText.Length > 0
-        OnHeaderResize(Me, EventArgs.Empty)
+        _header.PerformLayout()
         OnBodyResize(Me, EventArgs.Empty)
         UpdateViewControls()
 
@@ -414,11 +383,7 @@ Public MustInherit Class ReportFormBase
 
     ''' <summary>For a report shown inside another screen: no big title, a slimmer top bar (the host has its own).</summary>
     Public Sub UseCompactHeader()
-        _title.Visible = False
-        _header.Height = Theme.S(64)
-        _subtitle.Location = New Point(Theme.S(35), Theme.S(22))
-        _buttonTop = Theme.S(12)
-        OnHeaderResize(Me, EventArgs.Empty)
+        _header.UseCompact()
     End Sub
 
     Public Sub RefreshData() Implements ILiveForm.RefreshData
@@ -510,7 +475,7 @@ Public MustInherit Class ReportFormBase
     Private Sub ShowDoc(doc As ReportDoc)
         _doc = doc
 
-        _subtitle.Text = doc.PeriodLabel & If(doc.Note.Length > 0, "   |   " & doc.Note, "")
+        _header.SubtitleLabel.Text = doc.PeriodLabel & If(doc.Note.Length > 0, "   |   " & doc.Note, "")
 
         ' status figures ("?" explanations are looked up by report, e.g. "Sales Report - Categories" -> "Sales Report")
         Dim area As String = doc.Title
@@ -528,7 +493,7 @@ Public MustInherit Class ReportFormBase
                 _cards(i).Visible = False
             End If
         Next
-        OnStatsResize(Me, EventArgs.Empty)
+        ListScreen.FitTiles(_statsRow)
 
         ' charts
         Dim shown As New List(Of ReportChart)()
