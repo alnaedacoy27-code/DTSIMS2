@@ -9,35 +9,34 @@ Imports System.Windows.Forms
 ''' <summary>
 ''' Settings > Stock Threshold. For each item: at what quantity should the red low-stock warning appear?
 ''' (0 = no warning). Superadmin only.
+''' Layout (the system's design): page header with the search, the category list and the items in a card,
+''' the chosen item and its warning level in a card on the right.
 ''' </summary>
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class StockThresholdForm
     Inherits Form
     Implements ILiveForm
 
-    Private Shared ReadOnly DetailsWidth As Integer = Theme.S(340)
-    Private Shared ReadOnly ContentW As Integer = Theme.S(268)
+    Private Shared ReadOnly ContentW As Integer = ListScreen.ContentWidth()
 
-    Private Shared ReadOnly NameFont As Font = Theme.MakeFont("Segoe UI Semibold", 10.0F)
-    Private Shared ReadOnly BigNameFont As Font = Theme.MakeFont("Segoe UI Semibold", 14.0F)
-
-    Private ReadOnly _header As New Panel()
-    Private ReadOnly _title As New Label()
-    Private ReadOnly _subtitle As New Label()
+    Private ReadOnly _header As New PageHeader("Stock Threshold", "When an item drops to its threshold, the red low-stock line appears at the top of the system")
 
     Private ReadOnly _bar As New Panel()
+    Private ReadOnly _catBox As New Panel()
     Private ReadOnly _cat As New ComboBox()
     Private ReadOnly _search As New SearchBox("Search name, size or barcode...")
 
-    Private ReadOnly _listHost As New Panel()
+    Private ReadOnly _listHost As New CardPanel()
     Private ReadOnly _grid As New DataGridView()
     Private ReadOnly _empty As New Label()
 
-    Private ReadOnly _details As New FlowLayoutPanel()
+    Private ReadOnly _details As New CardPanel()
+    Private ReadOnly _scroll As New FlowLayoutPanel()
+    Private ReadOnly _actions As New FlowLayoutPanel()
     Private ReadOnly _dName As New Label()
     Private ReadOnly _dSub As New Label()
     Private ReadOnly _dStock As New Label()
-    Private ReadOnly _value As New InputField("Warn me at (0 = no warning)", InputKind.WholeNumber, 268, True)
+    Private ReadOnly _value As New InputField("Warn me at (0 = no warning)", InputKind.WholeNumber, 300, True)
     Private ReadOnly _allSizes As New CheckBox()
     Private ReadOnly _save As New MaroonButton()
     Private ReadOnly _msg As New Label()
@@ -51,7 +50,6 @@ Public Class StockThresholdForm
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
 
-        BackColor = Color.White
         Font = Theme.FontBase
 
         BuildHeader()
@@ -59,10 +57,7 @@ Public Class StockThresholdForm
         BuildGrid()
         BuildDetails()
 
-        Controls.Add(_listHost)
-        Controls.Add(_details)
-        Controls.Add(_bar)
-        Controls.Add(_header)
+        ListScreen.Assemble(Me, _header, _listHost, _details)
     End Sub
 
     Public ReadOnly Property WatchedTables As String() Implements ILiveForm.WatchedTables
@@ -78,46 +73,20 @@ Public Class StockThresholdForm
 
     ' ------------------------------------------------------------------ building
     Private Sub BuildHeader()
-        _header.Dock = DockStyle.Top
-        _header.Height = Theme.S(80)
-        _header.BackColor = Color.White
-
-        _title.AutoSize = True
-        _title.Font = Theme.FontTitle
-        _title.ForeColor = Theme.Maroon
-        _title.Text = "Stock Threshold"
-        _title.Location = New Point(Theme.S(32), Theme.S(10))
-
-        _subtitle.AutoSize = True
-        _subtitle.Font = Theme.FontBase
-        _subtitle.ForeColor = Theme.TextMuted
-        _subtitle.Text = "When an item drops to its threshold, the red low-stock line appears at the top of the system"
-        _subtitle.Location = New Point(Theme.S(35), Theme.S(50))
-
-        _header.Controls.Add(_title)
-        _header.Controls.Add(_subtitle)
-        HeaderLayout.FitSubtitle(_header, _subtitle)
+        _search.Size = New Size(Theme.S(300), ListScreen.FieldHeight())
+        AddHandler _search.SearchChanged, AddressOf OnSearchChanged
+        _header.AddAction(_search)
     End Sub
 
     Private Sub BuildBar()
+        ' the category list at the top of the list card
         _bar.Dock = DockStyle.Top
-        _bar.Height = Theme.S(58)
+        _bar.Height = ListScreen.FieldHeight() + Theme.S(12)
         _bar.BackColor = Color.White
-
-        _cat.DropDownStyle = ComboBoxStyle.DropDownList
-        _cat.FlatStyle = FlatStyle.Flat
-        _cat.Font = Theme.FontBase
-        _cat.BackColor = Color.White
-        _cat.Width = Theme.S(200)
-        _cat.Location = New Point(Theme.S(32), Theme.S(14))
+        ListScreen.StyleCombo(_catBox, _cat)
+        _catBox.SetBounds(0, 0, Theme.S(240), ListScreen.FieldHeight())
         AddHandler _cat.SelectedIndexChanged, AddressOf OnCategoryChanged
-
-        _search.Size = New Size(Theme.S(300), Theme.S(40))
-        _search.Location = New Point(Theme.S(32) + Theme.S(200) + Theme.S(12), Theme.S(8))
-        AddHandler _search.SearchChanged, AddressOf OnSearchChanged
-
-        _bar.Controls.Add(_cat)
-        _bar.Controls.Add(_search)
+        _bar.Controls.Add(_catBox)
     End Sub
 
     Private Sub AddColumn(name As String, headerText As String, dataProp As String, weight As Single, rightAlign As Boolean)
@@ -135,10 +104,6 @@ Public Class StockThresholdForm
     End Sub
 
     Private Sub BuildGrid()
-        _listHost.Dock = DockStyle.Fill
-        _listHost.BackColor = Color.White
-        _listHost.Padding = New Padding(Theme.S(32), 0, Theme.S(16), Theme.S(16))
-
         _grid.Dock = DockStyle.Fill
         GridStyle.Apply(_grid, 56)
         AddColumn("item", "ITEM", "name", 36, False)
@@ -149,80 +114,60 @@ Public Class StockThresholdForm
         AddHandler _grid.CellFormatting, AddressOf OnCellFormatting
         AddHandler _grid.SelectionChanged, AddressOf OnGridSelectionChanged
 
-        _empty.Dock = DockStyle.Fill
-        _empty.TextAlign = ContentAlignment.MiddleCenter
-        _empty.Font = Theme.FontHeading
-        _empty.ForeColor = Theme.TextMuted
-        _empty.BackColor = Color.White
-        _empty.Visible = False
+        ListScreen.StyleEmpty(_empty)
 
         _listHost.Controls.Add(_grid)
         _listHost.Controls.Add(_empty)
+        _listHost.Controls.Add(_bar)
     End Sub
 
     Private Sub BuildDetails()
-        _details.Dock = DockStyle.Right
-        _details.Width = DetailsWidth
-        _details.BackColor = Color.FromArgb(251, 249, 249)
-        _details.FlowDirection = FlowDirection.TopDown
-        _details.WrapContents = False
-        _details.AutoScroll = True
-        _details.Padding = New Padding(Theme.S(28), Theme.S(26), Theme.S(12), Theme.S(16))
-        AddHandler _details.Paint, AddressOf OnDetailsPaint
+        ListScreen.SetupDetails(_details, _scroll, _actions)
 
-        _dName.AutoSize = False
-        _dName.Size = New Size(ContentW, Theme.S(56))
-        _dName.Font = BigNameFont
-        _dName.ForeColor = Theme.TextDark
-        _dName.Margin = New Padding(0)
-        _details.Controls.Add(_dName)
+        ListScreen.StyleName(_dName, False)
+        _dName.Margin = New Padding(0, Theme.S(8), 0, 0)
+        _scroll.Controls.Add(_dName)
 
         _dSub.AutoSize = False
-        _dSub.Size = New Size(ContentW, Theme.S(22))
-        _dSub.Font = Theme.FontBase
+        _dSub.UseMnemonic = False
+        _dSub.Size = New Size(ContentW, Theme.LineHeight(Theme.Body14) + Theme.S(2))
+        _dSub.Font = Theme.Body14
         _dSub.ForeColor = Theme.TextMuted
         _dSub.Margin = New Padding(0, 0, 0, Theme.S(4))
-        _details.Controls.Add(_dSub)
+        _scroll.Controls.Add(_dSub)
 
         _dStock.AutoSize = False
-        _dStock.Size = New Size(ContentW, Theme.S(26))
-        _dStock.Font = NameFont
+        _dStock.Size = New Size(ContentW, Theme.LineHeight(Theme.Body14Semi) + Theme.S(2))
+        _dStock.Font = Theme.Body14Semi
         _dStock.ForeColor = Theme.TextDark
         _dStock.Margin = New Padding(0, 0, 0, Theme.S(16))
-        _details.Controls.Add(_dStock)
+        _scroll.Controls.Add(_dStock)
 
         _value.MinNumber = 0D
         _value.MaxNumber = 999999D
         _value.Margin = New Padding(0, 0, 0, Theme.S(6))
         _value.SwallowEnter = True
         AddHandler _value.EnterPressed, AddressOf OnSave
-        _details.Controls.Add(_value)
+        _scroll.Controls.Add(_value)
 
         _allSizes.Text = "Use this for every size of this product"
         _allSizes.AutoSize = False
-        _allSizes.Size = New Size(ContentW, Theme.S(26))
-        _allSizes.Font = Theme.FontSmall
+        _allSizes.Size = New Size(ContentW, Theme.LineHeight(Theme.Body13) + Theme.S(10))
+        _allSizes.Font = Theme.Body13
         _allSizes.ForeColor = Theme.TextMuted
-        _allSizes.Margin = New Padding(0, Theme.S(4), 0, Theme.S(10))
-        _details.Controls.Add(_allSizes)
-
-        _save.Text = "Save"
-        _save.Size = New Size(ContentW, Theme.S(42))
-        _save.Margin = New Padding(0)
-        AddHandler _save.Click, AddressOf OnSave
-        _details.Controls.Add(_save)
+        _allSizes.BackColor = Color.White
+        _allSizes.Margin = New Padding(0, Theme.S(4), 0, Theme.S(4))
+        _scroll.Controls.Add(_allSizes)
 
         _msg.AutoSize = False
-        _msg.Size = New Size(ContentW, Theme.S(40))
+        _msg.Size = New Size(ContentW, Theme.LineHeight(Theme.FontSmall) * 2 + Theme.S(4))
         _msg.Font = Theme.FontSmall
-        _msg.Margin = New Padding(0, Theme.S(8), 0, 0)
-        _details.Controls.Add(_msg)
-    End Sub
+        _msg.Margin = New Padding(0, Theme.S(6), 0, 0)
+        _scroll.Controls.Add(_msg)
 
-    Private Sub OnDetailsPaint(sender As Object, e As PaintEventArgs)
-        Using p As New Pen(Theme.BorderColor, 1.0F)
-            e.Graphics.DrawLine(p, 0, 0, 0, _details.Height)
-        End Using
+        _save.Text = "Save"
+        AddHandler _save.Click, AddressOf OnSave
+        ListScreen.AddAction(_actions, _save, True)
     End Sub
 
     ' ------------------------------------------------------------------ data
@@ -320,15 +265,8 @@ Public Class StockThresholdForm
         Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
         If row Is Nothing Then Return
 
-        e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground)
-        Using pen As New Pen(Color.FromArgb(238, 238, 238))
-            e.Graphics.DrawLine(pen, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1)
-        End Using
-
-        Dim c As Rectangle = e.CellBounds
-        Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
-        TextRenderer.DrawText(e.Graphics, row("name").ToString(), NameFont, New Rectangle(c.X + Theme.S(10), c.Y + Theme.S(10), c.Width - Theme.S(14), Theme.S(20)), Theme.TextDark, flags)
-        TextRenderer.DrawText(e.Graphics, row("category").ToString(), Theme.FontSmall, New Rectangle(c.X + Theme.S(10), c.Y + Theme.S(31), c.Width - Theme.S(14), Theme.S(18)), Theme.TextMuted, flags)
+        ListScreen.PaintCellBack(e)
+        ListScreen.PaintTwoLines(e, e.CellBounds.X + Theme.S(10), row("name").ToString(), row("category").ToString())
         e.Handled = True
     End Sub
 

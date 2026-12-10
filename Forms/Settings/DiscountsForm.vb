@@ -8,35 +8,31 @@ Imports System.Windows.Forms
 ''' <summary>
 ''' File Maintenance > Discounts. A name and a percentage; actions: add, edit, activate / deactivate, delete.
 ''' Only active discounts can be picked at the POS. Superadmin only.
+''' Layout (the system's design): page header with the search and Add, the figures and the list in a card,
+''' the chosen discount in a card on the right.
 ''' </summary>
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class DiscountsForm
     Inherits Form
     Implements ILiveForm
 
-    Private Shared ReadOnly DetailsWidth As Integer = Theme.S(340)
-    Private Shared ReadOnly ContentW As Integer = Theme.S(268)
+    Private Shared ReadOnly ContentW As Integer = ListScreen.ContentWidth()
 
-    Private Shared ReadOnly NameFont As Font = Theme.MakeFont("Segoe UI Semibold", 10.0F)
-    Private Shared ReadOnly BigNameFont As Font = Theme.MakeFont("Segoe UI Semibold", 14.0F)
-    Private Shared ReadOnly PercentFont As Font = Theme.MakeFont("Segoe UI Semibold", 15.0F)
-    Private Shared ReadOnly HugeFont As Font = Theme.MakeFont("Segoe UI Semibold", 40.0F)
+    Private Shared ReadOnly PercentFont As Font = Theme.MakeFont("Segoe UI Semibold", 13.0F)
+    Private Shared ReadOnly HugeFont As Font = Theme.MakeFont("Segoe UI Semibold", 36.0F)
 
-    Private ReadOnly _header As New Panel()
-    Private ReadOnly _title As New Label()
-    Private ReadOnly _subtitle As New Label()
+    Private ReadOnly _header As New PageHeader("Discounts", "The discounts a cashier can pick at the POS. Inactive ones are hidden there")
     Private ReadOnly _search As New SearchBox("Search discounts...")
     Private ReadOnly _add As New MaroonButton()
 
-    Private ReadOnly _stats As New FlowLayoutPanel()
     Private ReadOnly _cardTotal As New StatCard()
     Private ReadOnly _cardActive As New StatCard()
 
-    Private ReadOnly _listHost As New Panel()
+    Private ReadOnly _listHost As New CardPanel()
     Private ReadOnly _grid As New DataGridView()
     Private ReadOnly _empty As New Label()
 
-    Private ReadOnly _details As New Panel()
+    Private ReadOnly _details As New CardPanel()
     Private ReadOnly _scroll As New FlowLayoutPanel()
     Private ReadOnly _bar As New FlowLayoutPanel()
     Private ReadOnly _dPercent As New Label()
@@ -56,21 +52,16 @@ Public Class DiscountsForm
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
 
-        BackColor = Color.White
         Font = Theme.FontBase
 
         BuildHeader()
-        BuildStats()
         BuildGrid()
         BuildDetailsTop()
-        _vUsed = BuildRow("USED IN SALES", 24)
-        _vCreated = BuildRow("ADDED", 24)
+        _vUsed = ListScreen.Row(_scroll, "USED IN SALES")
+        _vCreated = ListScreen.Row(_scroll, "ADDED")
         BuildActions()
 
-        Controls.Add(_listHost)
-        Controls.Add(_details)
-        Controls.Add(_stats)
-        Controls.Add(_header)
+        ListScreen.Assemble(Me, _header, _listHost, _details)
     End Sub
 
     Public ReadOnly Property WatchedTables As String() Implements ILiveForm.WatchedTables
@@ -85,59 +76,13 @@ Public Class DiscountsForm
 
     ' ------------------------------------------------------------------ building
     Private Sub BuildHeader()
-        _header.Dock = DockStyle.Top
-        _header.Height = Theme.S(80)
-        _header.BackColor = Color.White
-
-        _title.AutoSize = True
-        _title.Font = Theme.FontTitle
-        _title.ForeColor = Theme.Maroon
-        _title.Text = "Discounts"
-        _title.Location = New Point(Theme.S(32), Theme.S(10))
-
-        _subtitle.AutoSize = True
-        _subtitle.Font = Theme.FontBase
-        _subtitle.ForeColor = Theme.TextMuted
-        _subtitle.Text = "The discounts a cashier can pick at the POS. Inactive ones are hidden there"
-        _subtitle.Location = New Point(Theme.S(35), Theme.S(50))
-
-        _search.Size = New Size(Theme.S(280), Theme.S(40))
-        AddHandler _search.SearchChanged, AddressOf OnSearchChanged
-
         _add.Text = "+  Add discount"
-        _add.Size = New Size(Theme.S(160), Theme.S(40))
+        RecordHeader.StyleSmall(_add)
         AddHandler _add.Click, AddressOf OnAdd
-
-        _header.Controls.Add(_title)
-        _header.Controls.Add(_subtitle)
-        HeaderLayout.FitSubtitle(_header, _subtitle)
-        _header.Controls.Add(_search)
-        _header.Controls.Add(_add)
-        AddHandler _header.Resize, AddressOf OnHeaderResize
-        OnHeaderResize(Me, EventArgs.Empty)
-    End Sub
-
-    Private Sub OnHeaderResize(sender As Object, e As EventArgs)
-        _add.Location = New Point(Math.Max(Theme.S(300), _header.ClientSize.Width - Theme.S(32) - _add.Width), Theme.S(18))
-        _search.Location = New Point(Math.Max(0, _add.Left - Theme.S(16) - _search.Width), Theme.S(18))
-    End Sub
-
-    Private Sub BuildStats()
-        _stats.Dock = DockStyle.Top
-        _stats.Height = Theme.S(84)
-        _stats.BackColor = Color.White
-        _stats.FlowDirection = FlowDirection.LeftToRight
-        _stats.WrapContents = False
-        _stats.Padding = New Padding(Theme.S(32), Theme.S(4), 0, 0)
-        AddHandler _stats.Layout, Sub(s, e) StatCard.FitRow(_stats)
-
-        For Each c As StatCard In New StatCard() {_cardTotal, _cardActive}
-            c.HelpArea = "Discounts"
-            c.Margin = New Padding(0, 0, Theme.S(14), 0)
-            _stats.Controls.Add(c)
-        Next
-        _cardTotal.Caption = "Discounts"
-        _cardActive.Caption = "Active"
+        _search.Size = New Size(Theme.S(280), _add.Height)
+        AddHandler _search.SearchChanged, AddressOf OnSearchChanged
+        _header.AddAction(_add)
+        _header.AddAction(_search)
     End Sub
 
     Private Sub AddColumn(name As String, headerText As String, dataProp As String, weight As Single)
@@ -151,82 +96,49 @@ Public Class DiscountsForm
     End Sub
 
     Private Sub BuildGrid()
-        _listHost.Dock = DockStyle.Fill
-        _listHost.BackColor = Color.White
-        _listHost.Padding = New Padding(Theme.S(32), Theme.S(4), Theme.S(16), Theme.S(16))
-
         _grid.Dock = DockStyle.Fill
         GridStyle.Apply(_grid, 60)
         AddColumn("discount", "DISCOUNT", "name", 44)
         AddColumn("percent", "PERCENTAGE", "percentage", 20)
         AddColumn("status", "STATUS", "status", 18)
         AddColumn("created", "ADDED", "created_at", 18)
+        GridStyle.SetMinWidth(_grid.Columns("status"), Pills.Measure("Inactive") + Theme.S(16))
 
         AddHandler _grid.CellPainting, AddressOf OnCellPainting
         AddHandler _grid.CellFormatting, AddressOf OnCellFormatting
         AddHandler _grid.SelectionChanged, AddressOf OnGridSelectionChanged
         AddHandler _grid.CellDoubleClick, AddressOf OnGridDoubleClick
 
-        _empty.Dock = DockStyle.Fill
-        _empty.TextAlign = ContentAlignment.MiddleCenter
-        _empty.Font = Theme.FontHeading
-        _empty.ForeColor = Theme.TextMuted
-        _empty.BackColor = Color.White
-        _empty.Visible = False
+        ListScreen.StyleEmpty(_empty)
 
         _listHost.Controls.Add(_grid)
         _listHost.Controls.Add(_empty)
+        _listHost.Controls.Add(ListScreen.StatsRow("Discounts", _cardTotal, _cardActive))
+        _cardTotal.Caption = "Discounts"
+        _cardActive.Caption = "Active"
     End Sub
 
     Private Sub BuildDetailsTop()
-        _details.Dock = DockStyle.Right
-        _details.Width = DetailsWidth
-        _details.BackColor = Color.FromArgb(251, 249, 249)
-        DetailsLayout.Setup(_details, _scroll, _bar, New Padding(Theme.S(28), Theme.S(26), Theme.S(12), Theme.S(16)))
-        AddHandler _scroll.Paint, AddressOf OnDetailsPaint
+        ListScreen.SetupDetails(_details, _scroll, _bar)
 
         _dPercent.AutoSize = False
-        _dPercent.Size = New Size(ContentW, Theme.S(80))
+        _dPercent.UseMnemonic = False
+        _dPercent.Size = New Size(ContentW, Theme.LineHeight(HugeFont) + Theme.S(4))
         _dPercent.TextAlign = ContentAlignment.MiddleCenter
         _dPercent.Font = HugeFont
         _dPercent.ForeColor = Theme.Maroon
-        _dPercent.Margin = New Padding(0)
+        _dPercent.Margin = New Padding(0, Theme.S(10), 0, 0)
         _scroll.Controls.Add(_dPercent)
 
-        _dName.AutoSize = False
-        _dName.Size = New Size(ContentW, Theme.S(56))
-        _dName.TextAlign = ContentAlignment.TopCenter
-        _dName.Font = BigNameFont
-        _dName.ForeColor = Theme.TextDark
-        _dName.Margin = New Padding(0, Theme.S(4), 0, 0)
+        ListScreen.StyleName(_dName, True)
         _scroll.Controls.Add(_dName)
 
-        _pillRow.Size = New Size(ContentW, Theme.S(32))
-        _pillRow.BackColor = _details.BackColor
-        _pillRow.Margin = New Padding(0, 0, 0, Theme.S(8))
+        _pillRow.Size = New Size(ContentW, Tags.Height() + Theme.S(10))
+        _pillRow.BackColor = Color.White
+        _pillRow.Margin = New Padding(0, 0, 0, Theme.S(4))
         _pillRow.Controls.Add(_pill)
         _scroll.Controls.Add(_pillRow)
     End Sub
-
-    Private Function BuildRow(caption As String, valueHeight As Integer) As Label
-        Dim cap As New Label()
-        cap.AutoSize = False
-        cap.Size = New Size(ContentW, Theme.S(18))
-        cap.Font = Theme.FontCaption
-        cap.ForeColor = Theme.TextMuted
-        cap.Text = caption
-        cap.Margin = New Padding(0, Theme.S(12), 0, 0)
-        _scroll.Controls.Add(cap)
-
-        Dim v As New Label()
-        v.AutoSize = False
-        v.Size = New Size(ContentW, valueHeight)
-        v.Font = Theme.FontBase
-        v.ForeColor = Theme.TextDark
-        v.Margin = New Padding(0)
-        _scroll.Controls.Add(v)
-        Return v
-    End Function
 
     Private Sub BuildActions()
         _btnEdit.Text = "Edit discount"
@@ -239,13 +151,9 @@ Public Class DiscountsForm
         AddHandler _btnToggle.Click, AddressOf OnToggle
         AddHandler _btnDelete.Click, AddressOf OnDelete
 
-        Dim first As Boolean = True
-        For Each b As MaroonButton In New MaroonButton() {_btnEdit, _btnToggle, _btnDelete}
-            b.Size = New Size(ContentW, Theme.S(40))
-            b.Margin = New Padding(0, If(first, 0, Theme.S(8)), 0, 0)
-            first = False
-            _bar.Controls.Add(b)
-        Next
+        ListScreen.AddAction(_bar, _btnEdit, True)
+        ListScreen.AddAction(_bar, _btnToggle, False)
+        ListScreen.AddAction(_bar, _btnDelete, False)
     End Sub
 
     ' ------------------------------------------------------------------ data
@@ -317,23 +225,17 @@ Public Class DiscountsForm
         Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
         If row Is Nothing Then Return
 
-        e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground)
-        Using pen As New Pen(Color.FromArgb(238, 238, 238))
-            e.Graphics.DrawLine(pen, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1)
-        End Using
+        ListScreen.PaintCellBack(e)
         e.Graphics.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
 
         Dim c As Rectangle = e.CellBounds
         Dim active As Boolean = (row("status").ToString() = "active")
-        Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
 
         Select Case colName
             Case "discount"
                 Dim used As Integer = Convert.ToInt32(row("used_count"))
-                TextRenderer.DrawText(e.Graphics, row("name").ToString(), NameFont, New Rectangle(c.X + Theme.S(12), c.Y + Theme.S(11), c.Width - Theme.S(20), Theme.S(20)),
-                                      If(active, Theme.TextDark, Theme.TextMuted), flags)
-                TextRenderer.DrawText(e.Graphics, "Used in " & used.ToString() & If(used = 1, " sale", " sales"), Theme.FontSmall,
-                                      New Rectangle(c.X + Theme.S(12), c.Y + Theme.S(33), c.Width - Theme.S(20), Theme.S(18)), Theme.TextMuted, flags)
+                ListScreen.PaintTwoLines(e, c.X + Theme.S(10), row("name").ToString(), "Used in " & used.ToString() & If(used = 1, " sale", " sales"),
+                                         If(active, Theme.TextDark, Theme.TextMuted))
 
             Case "percent"
                 TextRenderer.DrawText(e.Graphics, Percent.Format(row("percentage")), PercentFont,
@@ -391,12 +293,6 @@ Public Class DiscountsForm
         _vUsed.Text = used.ToString() & If(used = 1, " sale", " sales")
         _vCreated.Text = Convert.ToDateTime(row("created_at")).ToString("MMM d, yyyy")
         _btnToggle.Text = If(active, "Deactivate", "Activate")
-    End Sub
-
-    Private Sub OnDetailsPaint(sender As Object, e As PaintEventArgs)
-        Using p As New Pen(Theme.BorderColor, 1.0F)
-            e.Graphics.DrawLine(p, 0, 0, 0, _details.Height)
-        End Using
     End Sub
 
     ' ------------------------------------------------------------------ actions

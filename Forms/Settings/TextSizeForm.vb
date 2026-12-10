@@ -50,11 +50,11 @@ Public Class TextSizeForm
             g.Clear(If(Parent IsNot Nothing, Parent.BackColor, Color.White))
 
             Dim rect As New Rectangle(1, 1, Width - Theme.S(3), Height - Theme.S(3))
-            Using path As GraphicsPath = Theme.RoundedRect(rect, 12)
+            Using path As GraphicsPath = Theme.RoundedRect(rect, Theme.S(Theme.CardRadius))
                 Using fill As New SolidBrush(If(Selected OrElse _hover, Theme.MaroonTint, Color.White))
                     g.FillPath(fill, path)
                 End Using
-                Using pen As New Pen(If(Selected, Theme.Maroon, If(_hover, Theme.MaroonLight, Theme.BorderColor)), If(Selected, 2.0F, 1.0F))
+                Using pen As New Pen(If(Selected, Theme.Maroon, If(_hover, Theme.MaroonLight, Theme.CardLine)), If(Selected, 2.0F, 1.0F))
                     g.DrawPath(pen, path)
                 End Using
             End Using
@@ -70,14 +70,12 @@ Public Class TextSizeForm
     End Class
 
     ' ---------------------------------------------------------------- screen
-    Private ReadOnly _header As New Panel()
-    Private ReadOnly _title As New Label()
-    Private ReadOnly _subtitle As New Label()
+    Private ReadOnly _header As New PageHeader("Text Size", "Make the text bigger or smaller on this computer")
 
     Private ReadOnly _body As New Panel()
     Private ReadOnly _options As New List(Of SizeOption)()
     Private ReadOnly _previewCaption As New Label()
-    Private ReadOnly _previewCard As New Panel()
+    Private ReadOnly _previewCard As New CardPanel()
     Private ReadOnly _flow As New FlowLayoutPanel()
     Private ReadOnly _pvHead As New Label()
     Private ReadOnly _pvBody As New Label()
@@ -92,31 +90,11 @@ Public Class TextSizeForm
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
 
-        BackColor = Color.White
+        BackColor = Theme.PageBack
         Font = Theme.FontBase
 
-        _header.Dock = DockStyle.Top
-        _header.Height = Theme.S(80)
-        _header.BackColor = Color.White
-
-        _title.AutoSize = True
-        _title.Font = Theme.FontTitle
-        _title.ForeColor = Theme.Maroon
-        _title.Text = "Text Size"
-        _title.Location = New Point(Theme.S(32), Theme.S(10))
-
-        _subtitle.AutoSize = True
-        _subtitle.Font = Theme.FontBase
-        _subtitle.ForeColor = Theme.TextMuted
-        _subtitle.Text = "Make the text bigger or smaller on this computer"
-        _subtitle.Location = New Point(Theme.S(35), Theme.S(50))
-
-        _header.Controls.Add(_title)
-        _header.Controls.Add(_subtitle)
-        HeaderLayout.FitSubtitle(_header, _subtitle)
-
         _body.Dock = DockStyle.Fill
-        _body.BackColor = Color.White
+        _body.BackColor = Theme.PageBack
         _body.AutoScroll = True
 
         Dim captions As String() = {"Standard size", "A little bigger", "The biggest"}
@@ -125,22 +103,22 @@ Public Class TextSizeForm
             opt.OptionName = TextSize.Names(i)
             opt.Caption = captions(i)
             opt.Factor = TextSize.ScaleFor(TextSize.Names(i))
-            opt.Location = New Point(Theme.S(32) + i * Theme.S(226), Theme.S(12))
+            opt.Location = New Point(Theme.S(38) + i * Theme.S(226), Theme.S(6))
             AddHandler opt.Click, AddressOf OnOptionClick
             _options.Add(opt)
             _body.Controls.Add(opt)
         Next
 
         _previewCaption.AutoSize = True
-        _previewCaption.Font = Theme.FontCaption
+        _previewCaption.Font = Theme.Small12Semi
         _previewCaption.ForeColor = Theme.TextMuted
         _previewCaption.Text = "PREVIEW"
-        _previewCaption.Location = New Point(Theme.S(34), Theme.S(152))
+        _previewCaption.Location = New Point(Theme.S(40), Theme.S(146))
 
-        _previewCard.Location = New Point(Theme.S(32), Theme.S(178))
+        ' the preview in a white card (the system's design)
+        _previewCard.Location = New Point(Theme.S(38), Theme.S(172))
         _previewCard.Size = New Size(Theme.S(662), Theme.S(160))
-        _previewCard.BackColor = Color.White
-        AddHandler _previewCard.Paint, AddressOf OnPreviewPaint
+        _previewCard.SetInner(Theme.S(4), Theme.S(4))
 
         _flow.Dock = DockStyle.Fill
         _flow.FlowDirection = FlowDirection.TopDown
@@ -163,20 +141,20 @@ Public Class TextSizeForm
 
         _btnApply.Text = "Apply and restart"
         _btnApply.Size = New Size(Theme.S(200), Theme.S(44))
-        _btnApply.Location = New Point(Theme.S(32), Theme.S(356))
+        _btnApply.Location = New Point(Theme.S(38), Theme.S(352))
         AddHandler _btnApply.Click, AddressOf OnApply
 
         _msg.AutoSize = False
         _msg.Size = New Size(Theme.S(440), Theme.S(44))
-        _msg.Font = Theme.FontSmall
+        _msg.Font = Theme.Body13
         _msg.ForeColor = Theme.TextMuted
         _msg.TextAlign = ContentAlignment.MiddleLeft
-        _msg.Location = New Point(Theme.S(248), Theme.S(356))
+        _msg.Location = New Point(Theme.S(254), Theme.S(352))
 
         _note.AutoSize = False
-        _note.Location = New Point(Theme.S(34), Theme.S(420))
+        _note.Location = New Point(Theme.S(40), Theme.S(416))
         _note.Size = New Size(Theme.S(660), Theme.S(120))
-        _note.Font = Theme.FontBase
+        _note.Font = Theme.Body14
         _note.ForeColor = Theme.TextMuted
         _note.Text = "Buttons, boxes and windows grow with the text, so a smaller screen shows less at once." &
                      Environment.NewLine & Environment.NewLine &
@@ -228,16 +206,6 @@ Public Class TextSizeForm
         If old IsNot Nothing Then old.Dispose()
     End Sub
 
-    Private Sub OnPreviewPaint(sender As Object, e As PaintEventArgs)
-        Dim g As Graphics = e.Graphics
-        g.SmoothingMode = SmoothingMode.AntiAlias
-        Dim rect As New Rectangle(0, 0, _previewCard.Width - 1, _previewCard.Height - 1)
-        Using path As GraphicsPath = Theme.RoundedRect(rect, 14)
-            Using pen As New Pen(Theme.BorderColor, 1.0F)
-                g.DrawPath(pen, path)
-            End Using
-        End Using
-    End Sub
 
     Private Sub OnApply(sender As Object, e As EventArgs)
         If String.Equals(_selected, TextSize.Current(), StringComparison.Ordinal) Then Return

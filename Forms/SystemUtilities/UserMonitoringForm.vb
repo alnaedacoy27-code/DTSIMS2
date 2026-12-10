@@ -74,33 +74,30 @@ Public Class UserMonitoringForm
         End Try
     End Sub
 
-    Private Shared ReadOnly FeedWidth As Integer = Theme.S(360)
+    Private Shared ReadOnly FeedWidth As Integer = Theme.S(330)
 
-    Private Shared ReadOnly BoldFont As Font = Theme.MakeFont("Segoe UI Semibold", 10.0F)
-    Private Shared ReadOnly ClockFont As New Font("Consolas", 11.5F, FontStyle.Bold)
+    Private Shared ReadOnly ClockFont As Font = Theme.MakeFont("Consolas", 11.5F, FontStyle.Bold)
 
-    Private ReadOnly _header As New Panel()
-    Private ReadOnly _title As New Label()
-    Private ReadOnly _subtitle As New Label()
+    Private ReadOnly _header As New PageHeader("User Monitoring", "Who is logged in, on which PC, and what they are doing right now")
     Private ReadOnly _search As New SearchBox("Search user, PC or screen...")
 
-    Private ReadOnly _stats As New FlowLayoutPanel()
     Private ReadOnly _cardActive As New StatCard()
     Private ReadOnly _cardPcs As New StatCard()
     Private ReadOnly _cardAdmins As New StatCard()
     Private ReadOnly _cardCashiers As New StatCard()
 
-    Private ReadOnly _listHost As New Panel()
+    Private ReadOnly _liveBody As New Panel()
+    Private ReadOnly _listHost As New CardPanel()
     Private ReadOnly _grid As New DataGridView()
     Private ReadOnly _empty As New Label()
 
-    Private ReadOnly _feedHost As New Panel()
+    Private ReadOnly _feedHost As New CardPanel()
     Private ReadOnly _feedTitle As New Label()
     Private ReadOnly _feed As New DataGridView()
 
     Private ReadOnly _poll As New Timer()
     Private ReadOnly _modeBar As New Panel()
-    Private ReadOnly _modeTabs As New PillTabs()
+    Private ReadOnly _modeTabs As New ChipBar()
     Private ReadOnly _dutyHost As New Panel()
     Private _duty As DutyRecordsForm
     Private ReadOnly _tick As New Timer()
@@ -113,19 +110,30 @@ Public Class UserMonitoringForm
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
 
-        BackColor = Color.White
+        BackColor = Theme.PageBack
         Font = Theme.FontBase
 
         BuildHeader()
-        BuildStats()
         BuildSessionGrid()
         BuildFeed()
         BuildModeBar()
 
+        ' live monitoring: the people in a card, the recent activity in a card on the right (the system's design)
+        _liveBody.Dock = DockStyle.Fill
+        _liveBody.BackColor = Theme.PageBack
+        _liveBody.Padding = New Padding(Theme.S(38), 0, Theme.S(24), Theme.S(18))
+        _listHost.Dock = DockStyle.Fill
+        _feedHost.Dock = DockStyle.Right
+        Dim gap As New Panel()
+        gap.Dock = DockStyle.Right
+        gap.Width = Theme.S(8) - Theme.S(3)
+        gap.BackColor = Theme.PageBack
+        _liveBody.Controls.Add(_listHost)
+        _liveBody.Controls.Add(gap)
+        _liveBody.Controls.Add(_feedHost)
+
         Controls.Add(_dutyHost)
-        Controls.Add(_listHost)
-        Controls.Add(_feedHost)
-        Controls.Add(_stats)
+        Controls.Add(_liveBody)
         Controls.Add(_modeBar)
         Controls.Add(_header)
     End Sub
@@ -134,27 +142,27 @@ Public Class UserMonitoringForm
     ' ------------------------------------------------------------------ Live monitoring | Duty records
     Private Sub BuildModeBar()
         _modeBar.Dock = DockStyle.Top
-        _modeBar.Height = Theme.S(56)
-        _modeBar.BackColor = Color.White
-        _modeTabs.Location = New Point(Theme.S(32), Theme.S(8))
-        _modeTabs.SetItems("Live monitoring", "Duty records")
+        _modeBar.BackColor = Theme.PageBack
+        _modeTabs.SetItems(New String() {"Live monitoring", "Duty records"})
         _modeBar.Controls.Add(_modeTabs)
+        _modeTabs.Width = _modeTabs.NaturalWidth()
+        _modeTabs.Location = New Point(Theme.S(38), Theme.S(2))
+        _modeBar.Height = _modeTabs.Bottom + Theme.S(14)
+        AddHandler _modeTabs.Resize, Sub(s, e) _modeBar.Height = _modeTabs.Bottom + Theme.S(14)
         AddHandler _modeTabs.SelectedIndexChanged, AddressOf OnModeChanged
 
         _dutyHost.Dock = DockStyle.Fill
-        _dutyHost.BackColor = Color.White
+        _dutyHost.BackColor = Theme.PageBack
         _dutyHost.Visible = False
     End Sub
 
     Private Sub OnModeChanged(sender As Object, e As EventArgs)
         Dim duty As Boolean = (_modeTabs.SelectedIndex = 1)
-        _stats.Visible = Not duty
-        _listHost.Visible = Not duty
-        _feedHost.Visible = Not duty
+        _liveBody.Visible = Not duty
         _search.Visible = Not duty
         _dutyHost.Visible = duty
-        _subtitle.Text = If(duty, "Daily time record: how long each person was logged in. Save it as PDF or Excel, or print it.",
-                            "Who is logged in, on which PC, and what they are doing right now")
+        _header.SubtitleLabel.Text = If(duty, "Daily time record: how long each person was logged in. Save it as PDF or Excel, or print it.",
+                                        "Who is logged in, on which PC, and what they are doing right now")
 
         If duty Then
             If _duty Is Nothing Then
@@ -179,55 +187,9 @@ Public Class UserMonitoringForm
     End Sub
 
     Private Sub BuildHeader()
-        _header.Dock = DockStyle.Top
-        _header.Height = Theme.S(80)
-        _header.BackColor = Color.White
-
-        _title.AutoSize = True
-        _title.Font = Theme.FontTitle
-        _title.ForeColor = Theme.Maroon
-        _title.Text = "User Monitoring"
-        _title.Location = New Point(Theme.S(32), Theme.S(10))
-
-        _subtitle.AutoSize = True
-        _subtitle.Font = Theme.FontBase
-        _subtitle.ForeColor = Theme.TextMuted
-        _subtitle.Text = "Who is logged in, on which PC, and what they are doing right now"
-        _subtitle.Location = New Point(Theme.S(35), Theme.S(50))
-
-        _search.Size = New Size(Theme.S(300), Theme.S(40))
+        _search.Size = New Size(Theme.S(300), ListScreen.FieldHeight())
         AddHandler _search.SearchChanged, AddressOf OnSearchChanged
-
-        _header.Controls.Add(_title)
-        _header.Controls.Add(_subtitle)
-        HeaderLayout.FitSubtitle(_header, _subtitle)
-        _header.Controls.Add(_search)
-        AddHandler _header.Resize, AddressOf OnHeaderResize
-        OnHeaderResize(Me, EventArgs.Empty)
-    End Sub
-
-    Private Sub OnHeaderResize(sender As Object, e As EventArgs)
-        _search.Location = New Point(Math.Max(0, _header.ClientSize.Width - Theme.S(32) - _search.Width), Theme.S(18))
-    End Sub
-
-    Private Sub BuildStats()
-        _stats.Dock = DockStyle.Top
-        _stats.Height = Theme.S(84)
-        _stats.BackColor = Color.White
-        _stats.FlowDirection = FlowDirection.LeftToRight
-        _stats.WrapContents = False
-        _stats.Padding = New Padding(Theme.S(32), Theme.S(4), 0, 0)
-        AddHandler _stats.Layout, Sub(s, e) StatCard.FitRow(_stats)
-
-        For Each c As StatCard In New StatCard() {_cardActive, _cardPcs, _cardAdmins, _cardCashiers}
-            c.HelpArea = "User Monitoring"
-            c.Margin = New Padding(0, 0, Theme.S(14), 0)
-            _stats.Controls.Add(c)
-        Next
-        _cardActive.Caption = "People logged in"
-        _cardPcs.Caption = "PCs in use"
-        _cardAdmins.Caption = "Admins online"
-        _cardCashiers.Caption = "Cashiers online"
+        _header.AddAction(_search)
     End Sub
 
     Private Shared Sub AddColumn(grid As DataGridView, name As String, headerText As String, dataProp As String, weight As Single)
@@ -241,10 +203,6 @@ Public Class UserMonitoringForm
     End Sub
 
     Private Sub BuildSessionGrid()
-        _listHost.Dock = DockStyle.Fill
-        _listHost.BackColor = Color.White
-        _listHost.Padding = New Padding(Theme.S(32), Theme.S(4), Theme.S(12), Theme.S(16))
-
         _grid.Dock = DockStyle.Fill
         GridStyle.Apply(_grid, 64)
         AddColumn(_grid, "user", "USER", "full_name", 26)
@@ -255,51 +213,43 @@ Public Class UserMonitoringForm
         AddColumn(_grid, "screen", "CURRENT SCREEN", "current_module", 24)
         AddHandler _grid.CellPainting, AddressOf OnSessionCellPainting
 
-        _empty.Dock = DockStyle.Fill
-        _empty.TextAlign = ContentAlignment.MiddleCenter
-        _empty.Font = Theme.FontHeading
-        _empty.ForeColor = Theme.TextMuted
-        _empty.BackColor = Color.White
+        ListScreen.StyleEmpty(_empty)
         _empty.Text = "Nobody matches your search."
-        _empty.Visible = False
 
         _listHost.Controls.Add(_grid)
         _listHost.Controls.Add(_empty)
+        _listHost.Controls.Add(ListScreen.StatsRow("User Monitoring", _cardActive, _cardPcs, _cardAdmins, _cardCashiers))
+        _cardActive.Caption = "People logged in"
+        _cardPcs.Caption = "PCs in use"
+        _cardAdmins.Caption = "Admins online"
+        _cardCashiers.Caption = "Cashiers online"
     End Sub
 
     Private Sub BuildFeed()
-        _feedHost.Dock = DockStyle.Right
         _feedHost.Width = FeedWidth
-        _feedHost.BackColor = Color.FromArgb(251, 249, 249)
-        _feedHost.Padding = New Padding(0, Theme.S(14), 0, 0)
-        AddHandler _feedHost.Paint, AddressOf OnFeedHostPaint
+        _feedHost.SetInner(Theme.S(14), Theme.S(6))
 
         _feedTitle.Dock = DockStyle.Top
-        _feedTitle.Height = Theme.S(38)
+        _feedTitle.Height = Theme.LineHeight(Theme.Value16) + Theme.S(12)
         _feedTitle.Text = "Recent activity"
-        _feedTitle.Font = Theme.FontHeading
-        _feedTitle.ForeColor = Theme.Maroon
-        _feedTitle.Padding = New Padding(Theme.S(22), Theme.S(6), 0, 0)
+        _feedTitle.Font = Theme.Value16
+        _feedTitle.ForeColor = Theme.TextDark
+        _feedTitle.BackColor = Color.White
+        _feedTitle.Padding = New Padding(Theme.S(10), 0, 0, Theme.S(6))
 
         _feed.Dock = DockStyle.Fill
         GridStyle.Apply(_feed, 58)
         _feed.ColumnHeadersVisible = False
-        _feed.BackgroundColor = _feedHost.BackColor
-        _feed.DefaultCellStyle.BackColor = _feedHost.BackColor
-        _feed.DefaultCellStyle.SelectionBackColor = _feedHost.BackColor
+        _feed.BackgroundColor = Color.White
+        _feed.DefaultCellStyle.BackColor = Color.White
+        _feed.DefaultCellStyle.SelectionBackColor = Color.White
         _feed.DefaultCellStyle.Padding = New Padding(0)
-        _feed.GridColor = Color.FromArgb(240, 236, 236)
+        _feed.GridColor = Theme.CardLine
         AddColumn(_feed, "line1", "", "line1", 100)
         AddHandler _feed.CellPainting, AddressOf OnFeedCellPainting
 
         _feedHost.Controls.Add(_feed)
         _feedHost.Controls.Add(_feedTitle)
-    End Sub
-
-    Private Sub OnFeedHostPaint(sender As Object, e As PaintEventArgs)
-        Using p As New Pen(Theme.BorderColor, 1.0F)
-            e.Graphics.DrawLine(p, 0, 0, 0, _feedHost.Height)
-        End Using
     End Sub
 
     ' ------------------------------------------------------------------ polling
@@ -467,12 +417,8 @@ Public Class UserMonitoringForm
     End Function
 
     ' ------------------------------------------------------------------ painting
-    Private Shared Sub TwoLines(g As Graphics, c As Rectangle, line1 As String, line2 As String)
-        Dim x As Integer = c.X + Theme.S(10)
-        Dim w As Integer = Math.Max(Theme.S(10), c.Width - Theme.S(18))
-        Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
-        TextRenderer.DrawText(g, line1, BoldFont, New Rectangle(x, c.Y + Theme.S(12), w, Theme.S(20)), Theme.TextDark, flags)
-        TextRenderer.DrawText(g, line2, Theme.FontSmall, New Rectangle(x, c.Y + Theme.S(35), w, Theme.S(18)), Theme.TextMuted, flags)
+    Private Shared Sub TwoLines(e As DataGridViewCellPaintingEventArgs, line1 As String, line2 As String)
+        ListScreen.PaintTwoLines(e, e.CellBounds.X + Theme.S(10), line1, line2)
     End Sub
 
     Private Sub OnSessionCellPainting(sender As Object, e As DataGridViewCellPaintingEventArgs)
@@ -480,10 +426,7 @@ Public Class UserMonitoringForm
         Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
         If row Is Nothing Then Return
 
-        e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground)
-        Using pen As New Pen(Color.FromArgb(238, 238, 238))
-            e.Graphics.DrawLine(pen, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1)
-        End Using
+        ListScreen.PaintCellBack(e)
         e.Graphics.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
 
         Dim c As Rectangle = e.CellBounds
@@ -492,12 +435,7 @@ Public Class UserMonitoringForm
                 Dim fullName As String = row("full_name").ToString()
                 Dim circle As New Rectangle(c.X + Theme.S(12), c.Y + (c.Height - Theme.S(40)) \ 2, Theme.S(40), Theme.S(40))
                 Avatar.PaintInitials(e.Graphics, circle, fullName, 10.5F)
-                Dim textX As Integer = circle.Right + Theme.S(12)
-                Dim textW As Integer = Math.Max(Theme.S(10), c.Right - textX - Theme.S(8))
-                TextRenderer.DrawText(e.Graphics, fullName, BoldFont, New Rectangle(textX, c.Y + Theme.S(12), textW, Theme.S(20)),
-                                      Theme.TextDark, TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
-                TextRenderer.DrawText(e.Graphics, "@" & row("username").ToString(), Theme.FontSmall, New Rectangle(textX, c.Y + Theme.S(35), textW, Theme.S(18)),
-                                      Theme.TextMuted, TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding)
+                ListScreen.PaintTwoLines(e, circle.Right + Theme.S(12), fullName, "@" & row("username").ToString())
 
             Case "role"
                 Dim role As String = row("role").ToString()
@@ -505,11 +443,11 @@ Public Class UserMonitoringForm
 
             Case "pc"
                 Dim ip As String = If(row("ip_address") Is DBNull.Value, "", row("ip_address").ToString())
-                TwoLines(e.Graphics, c, row("device_name").ToString(), If(ip.Length > 0, ip, "-"))
+                TwoLines(e, row("device_name").ToString(), If(ip.Length > 0, ip, "-"))
 
             Case "login"
                 Dim d As DateTime = Convert.ToDateTime(row("login_at"))
-                TwoLines(e.Graphics, c, d.ToString("h:mm tt"), DayLabel(d))
+                TwoLines(e, d.ToString("h:mm tt"), DayLabel(d))
 
             Case "active"
                 Dim secs As Long = LiveSeconds(row, "active_seconds")
@@ -520,7 +458,7 @@ Public Class UserMonitoringForm
             Case "screen"
                 Dim screenName As String = If(row("current_module") Is DBNull.Value, "-", row("current_module").ToString())
                 Dim since As String = If(row("module_seconds") Is DBNull.Value, "", "for " & FormatShort(LiveSeconds(row, "module_seconds")))
-                TwoLines(e.Graphics, c, "In " & screenName, since)
+                TwoLines(e, "In " & screenName, since)
         End Select
 
         e.Handled = True
@@ -532,8 +470,8 @@ Public Class UserMonitoringForm
         If row Is Nothing Then Return
 
         e.Paint(e.CellBounds, DataGridViewPaintParts.Background)
-        Using pen As New Pen(Color.FromArgb(240, 236, 236))
-            e.Graphics.DrawLine(pen, e.CellBounds.Left + Theme.S(16), e.CellBounds.Bottom - 1, e.CellBounds.Right - Theme.S(12), e.CellBounds.Bottom - 1)
+        Using pen As New Pen(Theme.CardLine)
+            e.Graphics.DrawLine(pen, e.CellBounds.Left + Theme.S(10), e.CellBounds.Bottom - 1, e.CellBounds.Right - Theme.S(10), e.CellBounds.Bottom - 1)
         End Using
         e.Graphics.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
 
@@ -551,15 +489,21 @@ Public Class UserMonitoringForm
             Case Else
                 dotColor = Theme.MaroonLight
         End Select
+
+        ' the dot sits beside the first line
+        Dim h1 As Integer = Theme.LineHeight(Theme.Body14)
+        Dim h2 As Integer = Theme.LineHeight(Theme.Small12)
+        Dim top As Integer = c.Y + Math.Max(Theme.S(4), (c.Height - h1 - h2) \ 2)
+        Dim dot As Integer = Theme.S(10)
         Using b As New SolidBrush(dotColor)
-            e.Graphics.FillEllipse(b, c.X + 18, c.Y + (c.Height - 10) \ 2 - 8, 10, 10)
+            e.Graphics.FillEllipse(b, c.X + Theme.S(12), top + (h1 - dot) \ 2, dot, dot)
         End Using
 
-        Dim x As Integer = c.X + Theme.S(40)
-        Dim w As Integer = Math.Max(Theme.S(10), c.Width - Theme.S(52))
-        Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
-        TextRenderer.DrawText(e.Graphics, row("line1").ToString(), Theme.FontBase, New Rectangle(x, c.Y + Theme.S(10), w, Theme.S(20)), Theme.TextDark, flags)
-        TextRenderer.DrawText(e.Graphics, row("line2").ToString(), Theme.FontSmall, New Rectangle(x, c.Y + Theme.S(32), w, Theme.S(18)), Theme.TextMuted, flags)
+        Dim x As Integer = c.X + Theme.S(32)
+        Dim w As Integer = Math.Max(Theme.S(10), c.Right - x - Theme.S(8))
+        Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine
+        TextRenderer.DrawText(e.Graphics, row("line1").ToString(), Theme.Body14, New Rectangle(x, top, w, h1), Theme.TextDark, flags)
+        TextRenderer.DrawText(e.Graphics, row("line2").ToString(), Theme.Small12, New Rectangle(x, top + h1, w, h2), Theme.TextMuted, flags)
 
         e.Handled = True
     End Sub

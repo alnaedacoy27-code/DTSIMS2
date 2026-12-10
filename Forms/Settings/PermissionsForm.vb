@@ -51,12 +51,12 @@ Public Class PermissionsForm
         End Property
     End Class
 
-    Private ReadOnly _header As New Panel()
-    Private ReadOnly _title As New Label()
-    Private ReadOnly _subtitle As New Label()
+    Private ReadOnly _header As New PageHeader("Permission Maintenance",
+        "Click a folder to open it. Click a folder's switch to set the whole folder. A setting for one person wins over their role; the Superadmin can always open everything.")
+    Private ReadOnly _card As New CardPanel()
 
     Private ReadOnly _bar As New Panel()
-    Private ReadOnly _tabs As New PillTabs()
+    Private ReadOnly _tabs As New ChipBar()
     Private ReadOnly _status As New Label()
     Private ReadOnly _btnFolders As New MaroonButton()
     Private ReadOnly _btnDefaults As New MaroonButton()
@@ -87,54 +87,37 @@ Public Class PermissionsForm
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
-        BackColor = Color.White
+        BackColor = Theme.PageBack
         Font = Theme.FontBase
 
-        _header.Dock = DockStyle.Top
-        _header.Height = Theme.S(78)
-        _header.BackColor = Color.White
-        _title.AutoSize = True
-        _title.Font = Theme.FontTitle
-        _title.ForeColor = Theme.Maroon
-        _title.Text = "Permission Maintenance"
-        _title.Location = New Point(Theme.S(28), Theme.S(10))
-        _subtitle.AutoSize = False
-        _subtitle.Font = Theme.FontBase
-        _subtitle.ForeColor = Theme.TextMuted
-        _subtitle.Text = "Click a folder to open it. Click a folder's switch to set the whole folder. A setting for one person wins over their role; the Superadmin can always open everything."
-        _subtitle.Location = New Point(Theme.S(31), Theme.S(48))
-        ' two lines: the explanation is long and must stay readable at every text size
-        Dim lineH As Integer = TextRenderer.MeasureText("Ag", _subtitle.Font).Height
-        _subtitle.Size = New Size(Theme.S(900), lineH * 2 + Theme.S(2))
-        _header.Height = Theme.S(48) + _subtitle.Height + Theme.S(8)
-        AddHandler _header.Resize, Sub(s, e) _subtitle.Width = Math.Max(Theme.S(300), _header.ClientSize.Width - _subtitle.Left - Theme.S(28))
-        _header.Controls.AddRange(New Control() {_title, _subtitle})
+        ' the explanation is long and must stay readable at every text size: two lines
+        _header.UseTwoLineSubtitle()
 
-        ' tabs + actions
+        ' tabs + actions at the top of the card
         _bar.Dock = DockStyle.Top
-        _bar.Height = Theme.S(56)
+        _bar.Height = ListScreen.FieldHeight() + Theme.S(14)
         _bar.BackColor = Color.White
-        _tabs.SetItems("By role", "By user")
-        _tabs.Location = New Point(Theme.S(28), Theme.S(6))
+        _tabs.SetItems(New String() {"By role", "By user"})
         AddHandler _tabs.SelectedIndexChanged, Sub(s, e) ShowPage()
 
         _status.AutoSize = False
-        _status.Font = Theme.FontSmall
+        _status.Font = Theme.Small12
         _status.TextAlign = ContentAlignment.MiddleLeft
 
         _btnFolders.Text = "Open all folders"
         _btnFolders.MakeSecondary()
-        _btnFolders.Size = New Size(Theme.S(170), Theme.S(40))
+        RecordHeader.StyleSmall(_btnFolders)
+        _btnFolders.Width = Math.Max(_btnFolders.FitWidth(), FitFor(_btnFolders, "Close all folders"))
         AddHandler _btnFolders.Click, AddressOf OnOpenCloseAll
 
         _btnDefaults.Text = "Restore defaults"
         _btnDefaults.MakeSecondary()
-        _btnDefaults.Size = New Size(Theme.S(170), Theme.S(40))
+        RecordHeader.StyleSmall(_btnDefaults)
         AddHandler _btnDefaults.Click, AddressOf OnRestoreDefaults
 
         _btnClearUser.Text = "Follow role for everything"
         _btnClearUser.MakeSecondary()
-        _btnClearUser.Size = New Size(Theme.S(230), Theme.S(40))
+        RecordHeader.StyleSmall(_btnClearUser)
         AddHandler _btnClearUser.Click, AddressOf OnClearUser
 
         _bar.Controls.AddRange(New Control() {_tabs, _status, _btnFolders, _btnDefaults, _btnClearUser})
@@ -143,9 +126,17 @@ Public Class PermissionsForm
         BuildRolePage()
         BuildUserPage()
 
-        Controls.Add(_rolePage)
-        Controls.Add(_userPage)
-        Controls.Add(_bar)
+        ' everything in one white card under the header (the system's design)
+        _card.Dock = DockStyle.Fill
+        _card.Controls.Add(_rolePage)
+        _card.Controls.Add(_userPage)
+        _card.Controls.Add(_bar)
+        Dim body As New Panel()
+        body.Dock = DockStyle.Fill
+        body.BackColor = Theme.PageBack
+        body.Padding = New Padding(Theme.S(38), 0, Theme.S(24), Theme.S(18))
+        body.Controls.Add(_card)
+        Controls.Add(body)
         Controls.Add(_header)
         ShowPage()
     End Sub
@@ -193,10 +184,19 @@ Public Class PermissionsForm
         Next
     End Sub
 
+    ''' <summary>Width of a small button with another text (the folders button changes between Open and Close).</summary>
+    Private Shared Function FitFor(b As MaroonButton, text As String) As Integer
+        Dim keep As String = b.Text
+        b.Text = text
+        Dim w As Integer = b.FitWidth()
+        b.Text = keep
+        Return w
+    End Function
+
     Private Sub BuildRolePage()
         _rolePage.Dock = DockStyle.Fill
         _rolePage.BackColor = Color.White
-        _rolePage.Padding = New Padding(Theme.S(28), 0, Theme.S(28), Theme.S(18))
+        _rolePage.Padding = New Padding(0)
 
         GridStyle.Apply(_roleGrid, 42)
         NoSelectionLook(_roleGrid)
@@ -223,10 +223,11 @@ Public Class PermissionsForm
         AddHandler _users.SelectionChanged, Sub(s, e) OnUserSelected()
 
         _userTitle.AutoSize = False
-        _userTitle.Font = Theme.FontHeading
+        _userTitle.Font = Theme.RecordTitleFont
         _userTitle.ForeColor = Theme.TextDark
+        _userTitle.UseMnemonic = False
         _userHint.AutoSize = False
-        _userHint.Font = Theme.FontSmall
+        _userHint.Font = Theme.Small12
         _userHint.ForeColor = Theme.TextMuted
 
         GridStyle.Apply(_userGrid, 42)
@@ -334,27 +335,33 @@ Public Class PermissionsForm
 
     ' ==================================================================== layout
     Private Sub LayoutBar()
-        Dim right As Integer = _bar.ClientSize.Width - Theme.S(28)
-        _btnDefaults.Location = New Point(right - _btnDefaults.Width, Theme.S(6))
-        _btnClearUser.Location = New Point(right - _btnClearUser.Width, Theme.S(6))
-        Dim actionLeft As Integer = If(_btnDefaults.Visible, _btnDefaults.Left, _btnClearUser.Left)
-        _btnFolders.Location = New Point(actionLeft - Theme.S(10) - _btnFolders.Width, Theme.S(6))
-        Dim statusLeft As Integer = _tabs.Right + Theme.S(20)
-        Dim statusRight As Integer = _btnFolders.Left - Theme.S(16)
-        _status.SetBounds(statusLeft, Theme.S(6), Math.Max(Theme.S(100), statusRight - statusLeft), Theme.S(40))
+        Dim h As Integer = ListScreen.FieldHeight()
+        Dim right As Integer = _bar.ClientSize.Width
+        _btnDefaults.Location = New Point(right - _btnDefaults.Width, 0)
+        _btnClearUser.Location = New Point(right - _btnClearUser.Width, 0)
+        Dim actionLeft As Integer = If(_tabs.SelectedIndex = 0, _btnDefaults.Left, _btnClearUser.Left)
+        _btnFolders.Location = New Point(actionLeft - Theme.S(8) - _btnFolders.Width, 0)
+        _tabs.Width = _tabs.NaturalWidth()
+        _tabs.Location = New Point(0, Math.Max(0, (h - _tabs.Height) \ 2))
+        Dim statusLeft As Integer = _tabs.Right + Theme.S(16)
+        Dim statusRight As Integer = _btnFolders.Left - Theme.S(12)
+        _status.SetBounds(statusLeft, 0, Math.Max(Theme.S(60), statusRight - statusLeft), h)
     End Sub
 
     Private Sub LayoutUserPage()
-        Dim m As Integer = Theme.S(28)
+        Dim m As Integer = 0
         Dim h As Integer = _userPage.ClientSize.Height
         Dim w As Integer = _userPage.ClientSize.Width
-        Dim listW As Integer = Math.Max(Theme.S(300), CInt((w - 2 * m) * 0.3))
-        _users.SetBounds(m, 0, listW, Math.Max(Theme.S(100), h - Theme.S(18)))
+        Dim listW As Integer = Math.Max(Theme.S(240), CInt((w - 2 * m) * 0.26))
+        _users.SetBounds(m, 0, listW, Math.Max(Theme.S(100), h))
         Dim x As Integer = m + listW + Theme.S(24)
         Dim rw As Integer = Math.Max(Theme.S(420), w - x - m)
-        _userTitle.SetBounds(x, 0, rw, Theme.S(28))
-        _userHint.SetBounds(x, Theme.S(28), rw, Theme.S(22))
-        _userGrid.SetBounds(x, Theme.S(56), rw, Math.Max(Theme.S(100), h - Theme.S(56) - Theme.S(18)))
+        Dim th As Integer = Theme.LineHeight(Theme.RecordTitleFont) + Theme.S(2)
+        Dim hh As Integer = Theme.LineHeight(Theme.Small12) + Theme.S(2)
+        _userTitle.SetBounds(x, 0, rw, th)
+        _userHint.SetBounds(x, th, rw, hh)
+        Dim gy As Integer = th + hh + Theme.S(8)
+        _userGrid.SetBounds(x, gy, rw, Math.Max(Theme.S(100), h - gy))
     End Sub
 
     Private Sub ShowPage()

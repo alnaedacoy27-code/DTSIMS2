@@ -8,25 +8,33 @@ Imports System.Drawing.Drawing2D
 Imports System.Globalization
 Imports System.Windows.Forms
 
-''' <summary>A rounded card with a title and a status pill (green / red / amber / grey).</summary>
+''' <summary>A white card (the system's design) with a title and a status pill (green / red / amber / grey).</summary>
 Friend Class DeviceCard
-    Inherits Panel
+    Inherits CardPanel
 
     Private ReadOnly _title As New Label()
     Private ReadOnly _pill As New PillLabel()
 
     Public Sub New(title As String)
         DoubleBuffered = True
-        BackColor = Color.White
         _title.AutoSize = True
-        _title.Font = Theme.FontHeading
-        _title.ForeColor = Theme.Maroon
+        _title.Font = Theme.Value16
+        _title.ForeColor = Theme.TextDark
+        _title.BackColor = Color.White
+        _title.UseMnemonic = False
         _title.Text = title
-        _title.Location = New Point(Theme.S(20), Theme.S(16))
+        _title.Location = New Point(Theme.S(22), Theme.S(18))
         Controls.Add(_title)
         Controls.Add(_pill)
         SetStatus("Not checked", "idle")
     End Sub
+
+    ''' <summary>Where the card's content starts, under the title.</summary>
+    Public ReadOnly Property ContentTop As Integer
+        Get
+            Return Theme.S(18) + Math.Max(Theme.LineHeight(Theme.Value16), _pill.Height) + Theme.S(12)
+        End Get
+    End Property
 
     Public Sub SetStatus(text As String, kind As String)
         Dim back As Color = Color.FromArgb(236, 233, 233)
@@ -47,24 +55,14 @@ Friend Class DeviceCard
     End Sub
 
     Private Sub PlacePill()
-        _pill.Location = New Point(Math.Max(Theme.S(200), Width - Theme.S(20) - _pill.Width), Theme.S(18))
+        _pill.Location = New Point(Math.Max(_title.Right + Theme.S(16), CardRect.Right - Theme.S(22) - _pill.Width),
+                                   Theme.S(18) + (Theme.LineHeight(Theme.Value16) - _pill.Height) \ 2)
     End Sub
 
     Protected Overrides Sub OnResize(eventargs As EventArgs)
         MyBase.OnResize(eventargs)
         PlacePill()
         Invalidate()
-    End Sub
-
-    Protected Overrides Sub OnPaint(e As PaintEventArgs)
-        MyBase.OnPaint(e)
-        Dim g As Graphics = e.Graphics
-        g.SmoothingMode = SmoothingMode.AntiAlias
-        Using path As GraphicsPath = Theme.RoundedRect(New Rectangle(0, 0, Width - 1, Height - 1), Theme.S(12))
-            Using pen As New Pen(Theme.BorderColor, 1.0F)
-                g.DrawPath(pen, path)
-            End Using
-        End Using
     End Sub
 End Class
 
@@ -76,9 +74,7 @@ End Class
 Public Class DevicesForm
     Inherits Form
 
-    Private ReadOnly _header As New Panel()
-    Private ReadOnly _title As New Label()
-    Private ReadOnly _subtitle As New Label()
+    Private ReadOnly _header As New PageHeader("Devices", "Check that the SMS modem, the receipt printer and the barcode scanner are connected and working")
     Private ReadOnly _body As New FlowLayoutPanel()
 
     ' ---- SMS modem
@@ -131,32 +127,15 @@ Public Class DevicesForm
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
-        BackColor = Color.White
+        BackColor = Theme.PageBack
         Font = Theme.FontBase
-
-        _header.Dock = DockStyle.Top
-        _header.Height = Theme.S(80)
-        _header.BackColor = Color.White
-        _title.AutoSize = True
-        _title.Font = Theme.FontTitle
-        _title.ForeColor = Theme.Maroon
-        _title.Text = "Devices"
-        _title.Location = New Point(Theme.S(32), Theme.S(10))
-        _subtitle.AutoSize = True
-        _subtitle.Font = Theme.FontBase
-        _subtitle.ForeColor = Theme.TextMuted
-        _subtitle.Text = "Check that the SMS modem, the receipt printer and the barcode scanner are connected and working"
-        _subtitle.Location = New Point(Theme.S(35), Theme.S(50))
-        _header.Controls.Add(_title)
-        _header.Controls.Add(_subtitle)
-        HeaderLayout.FitSubtitle(_header, _subtitle)
 
         _body.Dock = DockStyle.Fill
         _body.FlowDirection = FlowDirection.TopDown
         _body.WrapContents = False
         _body.AutoScroll = True
-        _body.Padding = New Padding(Theme.S(32), 0, Theme.S(16), Theme.S(24))
-        _body.BackColor = Color.White
+        _body.Padding = New Padding(Theme.S(38), 0, Theme.S(24), Theme.S(18))
+        _body.BackColor = Theme.PageBack
         AddHandler _body.SizeChanged, AddressOf OnBodySize
 
         BuildSms()
@@ -165,7 +144,7 @@ Public Class DevicesForm
         BuildMail()
 
         For Each c As Control In New Control() {_sms, _mail, _prn, _scn}
-            c.Margin = New Padding(0, 0, 0, Theme.S(16))
+            c.Margin = New Padding(0, 0, 0, Theme.S(12))
             _body.Controls.Add(c)
         Next
 
@@ -174,19 +153,86 @@ Public Class DevicesForm
     End Sub
 
     Private Sub OnBodySize(sender As Object, e As EventArgs)
-        Dim w As Integer = Math.Max(Theme.S(640), _body.ClientSize.Width - Theme.S(56))
-        For Each c As Control In New Control() {_sms, _mail, _prn, _scn}
-            c.Width = w
+        LayoutCards()
+    End Sub
+
+    ''' <summary>Height a text needs at this width (at least one line).</summary>
+    Private Shared Function TextHeight(l As Label, width As Integer) As Integer
+        Dim t As String = If(String.IsNullOrEmpty(l.Text), "Ag", l.Text)
+        Return Math.Max(Theme.LineHeight(l.Font),
+                        TextRenderer.MeasureText(t, l.Font, New Size(Math.Max(Theme.S(40), width), 0), TextFormatFlags.WordBreak Or TextFormatFlags.NoPrefix).Height) + Theme.S(2)
+    End Function
+
+    ''' <summary>Puts buttons side by side from x; returns the bottom.</summary>
+    Private Shared Function PlaceRow(x As Integer, y As Integer, ParamArray buttons As Control()) As Integer
+        Dim bottom As Integer = y
+        For Each b As Control In buttons
+            b.Location = New Point(x, y)
+            x = b.Right + Theme.S(8)
+            bottom = Math.Max(bottom, b.Bottom)
         Next
-        _smsInfo.Width = w - Theme.S(40)
-        _smsReply.Width = w - Theme.S(40)
-        _cfgFlow.Width = w - Theme.S(40)
-        _prnInfo.Width = w - Theme.S(40)
-        _scanBox.Width = Math.Min(Theme.S(520), w - Theme.S(40))
-        _scanLog.Width = w - Theme.S(40)
-        _scanHints.Width = w - Theme.S(40)
-        _scanHelp.Width = w - Theme.S(40)
-        _mailInfo.Width = w - Theme.S(40)
+        Return bottom
+    End Function
+
+    Private _laying As Boolean
+
+    ''' <summary>
+    ''' Every card fills the width; inside, each part goes under the one before it, so nothing overlaps
+    ''' at any text size and the cards are as tall as what they hold.
+    ''' </summary>
+    Private Sub LayoutCards()
+        If _laying Then Return
+        _laying = True
+        Try
+            Dim w As Integer = Math.Max(Theme.S(640), _body.ClientSize.Width - _body.Padding.Horizontal)
+            Dim p As Integer = Theme.S(22)
+            Dim inner As Integer = w - 2 * p - Theme.S(3)
+            Dim gap As Integer = Theme.S(12)
+
+            ' SMS modem
+            Dim y As Integer = _sms.ContentTop
+            _smsInfo.SetBounds(p, y, inner, TextHeight(_smsInfo, inner))
+            y = PlaceRow(p, _smsInfo.Bottom + gap, _btnCheck, _btnBalance, _btnTest)
+            _smsReply.SetBounds(p, y + Theme.S(6), inner, If(_smsReply.Text.Length = 0, 0, TextHeight(_smsReply, inner)))
+            _cfgHead.Location = New Point(p, _smsReply.Bottom + Theme.S(14))
+            _lnkGlobe.Location = New Point(p, _cfgHead.Bottom + Theme.S(4))
+            _lnkSmart.Location = New Point(_lnkGlobe.Right + Theme.S(24), _lnkGlobe.Top)
+            _cfgFlow.Width = inner
+            _cfgFlow.Location = New Point(p, _lnkGlobe.Bottom + Theme.S(8))
+            _cfgFlow.Height = _cfgFlow.GetPreferredSize(New Size(inner, 0)).Height
+            _sms.Width = w
+            _sms.Height = _cfgFlow.Bottom + Theme.S(14) + Theme.S(3)
+
+            ' email
+            _mailInfo.SetBounds(p, _mail.ContentTop, inner, TextHeight(_mailInfo, inner))
+            _btnMail.Location = New Point(p, _mailInfo.Bottom + gap)
+            _mail.Width = w
+            _mail.Height = _btnMail.Bottom + Theme.S(20) + Theme.S(3)
+
+            ' receipt printer
+            _printer.Location = New Point(p, _prn.ContentTop)
+            _prnInfo.SetBounds(p, _printer.Bottom + Theme.S(8), inner, TextHeight(_prnInfo, inner))
+            Dim pb As Integer = PlaceRow(p, _prnInfo.Bottom + gap, _btnRefresh, _btnPrintTest, _btnUsePrinter)
+            _prn.Width = w
+            _prn.Height = pb + Theme.S(20) + Theme.S(3)
+
+            ' barcode scanner
+            _scanHelp.SetBounds(p, _scn.ContentTop, inner, TextHeight(_scanHelp, inner))
+            _scanBox.Location = New Point(p, _scanHelp.Bottom + Theme.S(8))
+            _scanBox.Width = Math.Min(Theme.S(520), inner)
+            _scanLog.SetBounds(p, _scanBox.Bottom + gap, inner, TextHeight(_scanLog, inner))
+            _scanHints.SetBounds(p, _scanLog.Bottom + Theme.S(8), inner, TextHeight(_scanHints, inner))
+            _btnClearScan.Location = New Point(p, _scanHints.Bottom + gap)
+            _scn.Width = w
+            _scn.Height = _btnClearScan.Bottom + Theme.S(20) + Theme.S(3)
+        Finally
+            _laying = False
+        End Try
+    End Sub
+
+    ''' <summary>A text that can grow: the cards are laid out again when it changes.</summary>
+    Private Sub Grows(l As Label)
+        AddHandler l.TextChanged, Sub(s, e) LayoutCards()
     End Sub
 
     Private Function MakeText(f As Font, color As Color, height As Integer) As Label
@@ -203,44 +249,45 @@ Public Class DevicesForm
         _sms.Height = Theme.S(566)
 
         _smsInfo.AutoSize = False
-        _smsInfo.Font = New Font("Consolas", 10.5F)
+        _smsInfo.Font = Theme.MakeFont("Consolas", 10.5F)
         _smsInfo.ForeColor = Theme.TextDark
         _smsInfo.Location = New Point(Theme.S(20), Theme.S(56))
         _smsInfo.Size = New Size(Theme.S(800), Theme.S(150))
         _smsInfo.Text = "Press 'Check modem' to see if the modem is plugged in and working."
 
         _btnCheck.Text = "Check modem"
-        _btnCheck.Size = New Size(Theme.S(160), Theme.S(44))
+        RecordHeader.StyleSmall(_btnCheck)
         _btnCheck.Location = New Point(Theme.S(20), Theme.S(214))
         AddHandler _btnCheck.Click, AddressOf OnCheckModem
 
         _btnBalance.Text = "Check load balance"
         _btnBalance.MakeSecondary()
-        _btnBalance.Size = New Size(Theme.S(190), Theme.S(44))
+        RecordHeader.StyleSmall(_btnBalance)
         _btnBalance.Location = New Point(Theme.S(192), Theme.S(214))
         AddHandler _btnBalance.Click, AddressOf OnCheckBalance
 
         _btnTest.Text = "Send test message"
         _btnTest.MakeSecondary()
-        _btnTest.Size = New Size(Theme.S(190), Theme.S(44))
+        RecordHeader.StyleSmall(_btnTest)
         _btnTest.Location = New Point(Theme.S(394), Theme.S(214))
         AddHandler _btnTest.Click, AddressOf OnSendTest
 
         _smsReply.AutoSize = False
-        _smsReply.Font = Theme.FontSmall
+        _smsReply.Font = Theme.Small12
         _smsReply.ForeColor = Theme.TextMuted
         _smsReply.Location = New Point(Theme.S(20), Theme.S(266))
         _smsReply.Size = New Size(Theme.S(800), Theme.S(46))
 
         _cfgHead.AutoSize = True
-        _cfgHead.Font = Theme.FontCaption
+        _cfgHead.Font = Theme.Small12Semi
         _cfgHead.ForeColor = Theme.TextMuted
         _cfgHead.Text = "HOW TO CHECK THE LOAD  (ask the SIM provider if unsure)"
         _cfgHead.Location = New Point(Theme.S(20), Theme.S(322))
 
         For Each lk As LinkLabel In New LinkLabel() {_lnkGlobe, _lnkSmart}
             lk.AutoSize = True
-            lk.Font = Theme.FontSmall
+            lk.Font = Theme.Small12
+            lk.BackColor = Color.White
             lk.LinkColor = Theme.Maroon
             lk.ActiveLinkColor = Theme.MaroonDark
             lk.VisitedLinkColor = Theme.Maroon
@@ -267,16 +314,22 @@ Public Class DevicesForm
         _cfgFlow.WrapContents = True
         _cfgFlow.FlowDirection = FlowDirection.LeftToRight
         _cfgFlow.BackColor = Color.White
+        _cfgHead.BackColor = Color.White
         For Each c As Control In New Control() {_method, _number, _keyword, _ussd, _cost}
             c.Margin = New Padding(0, 0, Theme.S(14), Theme.S(4))
             _cfgFlow.Controls.Add(c)
         Next
         _btnSave.Text = "Save"
-        _btnSave.Size = New Size(Theme.S(110), Theme.S(44))
-        _btnSave.Margin = New Padding(0, Theme.S(22), 0, 0)
+        RecordHeader.StyleSmall(_btnSave)
+        _btnSave.Margin = New Padding(0, Theme.S(22) + (Theme.S(42) - _btnSave.Height) \ 2, 0, 0)
         AddHandler _btnSave.Click, AddressOf OnSaveConfig
         _cfgFlow.Controls.Add(_btnSave)
 
+        For Each lbl As Label In New Label() {_smsInfo, _smsReply}
+            lbl.BackColor = Color.White
+            lbl.UseMnemonic = False
+            Grows(lbl)
+        Next
         _sms.Controls.Add(_smsInfo)
         _sms.Controls.Add(_btnCheck)
         _sms.Controls.Add(_btnBalance)
@@ -493,28 +546,31 @@ Public Class DevicesForm
         AddHandler _printer.ValueChanged, AddressOf OnPrinterPicked
 
         _prnInfo.AutoSize = False
-        _prnInfo.Font = New Font("Consolas", 10.5F)
+        _prnInfo.Font = Theme.MakeFont("Consolas", 10.5F)
         _prnInfo.ForeColor = Theme.TextDark
         _prnInfo.Location = New Point(Theme.S(20), Theme.S(134))
         _prnInfo.Size = New Size(Theme.S(800), Theme.S(76))
 
         _btnRefresh.Text = "Refresh list"
         _btnRefresh.MakeSecondary()
-        _btnRefresh.Size = New Size(Theme.S(150), Theme.S(44))
+        RecordHeader.StyleSmall(_btnRefresh)
         _btnRefresh.Location = New Point(Theme.S(20), Theme.S(226))
         AddHandler _btnRefresh.Click, AddressOf OnRefreshPrinters
 
         _btnPrintTest.Text = "Print test slip"
-        _btnPrintTest.Size = New Size(Theme.S(170), Theme.S(44))
+        RecordHeader.StyleSmall(_btnPrintTest)
         _btnPrintTest.Location = New Point(Theme.S(182), Theme.S(226))
         AddHandler _btnPrintTest.Click, AddressOf OnPrintTest
 
         _btnUsePrinter.Text = "Use for receipts and labels"
         _btnUsePrinter.MakeSecondary()
-        _btnUsePrinter.Size = New Size(Theme.S(260), Theme.S(44))
+        RecordHeader.StyleSmall(_btnUsePrinter)
         _btnUsePrinter.Location = New Point(Theme.S(364), Theme.S(226))
         AddHandler _btnUsePrinter.Click, AddressOf OnUsePrinter
 
+        _prnInfo.BackColor = Color.White
+        _prnInfo.UseMnemonic = False
+        Grows(_prnInfo)
         _prn.Controls.Add(_printer)
         _prn.Controls.Add(_prnInfo)
         _prn.Controls.Add(_btnRefresh)
@@ -634,27 +690,27 @@ Public Class DevicesForm
         _scn.Height = Theme.S(410)
 
         _scanHelp.AutoSize = False
-        _scanHelp.Font = Theme.FontBase
+        _scanHelp.Font = Theme.Body14
         _scanHelp.ForeColor = Theme.TextDark
         _scanHelp.Location = New Point(Theme.S(20), Theme.S(54))
         _scanHelp.Size = New Size(Theme.S(800), Theme.S(44))
         _scanHelp.Text = "Click in the box below, then scan any barcode (a product, or a loyalty card)." & Environment.NewLine &
                          "A scanner types the whole code in a split second and presses Enter."
 
-        _scanBox.Font = New Font("Consolas", 16.0F)
+        _scanBox.Font = Theme.MakeFont("Consolas", 16.0F)
         _scanBox.Location = New Point(Theme.S(20), Theme.S(104))
         _scanBox.Size = New Size(Theme.S(520), Theme.S(36))
         AddHandler _scanBox.KeyPress, AddressOf OnScanKeyPress
 
         _scanLog.AutoSize = False
-        _scanLog.Font = New Font("Consolas", 9.5F)
+        _scanLog.Font = Theme.MakeFont("Consolas", 9.5F)
         _scanLog.ForeColor = Theme.TextDark
         _scanLog.Location = New Point(Theme.S(20), Theme.S(152))
         _scanLog.Size = New Size(Theme.S(800), Theme.S(130))
         _scanLog.Text = "No scan yet."
 
         _scanHints.AutoSize = False
-        _scanHints.Font = Theme.FontSmall
+        _scanHints.Font = Theme.Small12
         _scanHints.ForeColor = Theme.TextMuted
         _scanHints.Location = New Point(Theme.S(20), Theme.S(290))
         _scanHints.Size = New Size(Theme.S(800), Theme.S(56))
@@ -662,10 +718,15 @@ Public Class DevicesForm
 
         _btnClearScan.Text = "Clear"
         _btnClearScan.MakeSecondary()
-        _btnClearScan.Size = New Size(Theme.S(110), Theme.S(40))
+        RecordHeader.StyleSmall(_btnClearScan)
         _btnClearScan.Location = New Point(Theme.S(20), Theme.S(356))
         AddHandler _btnClearScan.Click, AddressOf OnClearScan
 
+        For Each lbl As Label In New Label() {_scanHelp, _scanLog, _scanHints}
+            lbl.BackColor = Color.White
+            lbl.UseMnemonic = False
+            Grows(lbl)
+        Next
         _scn.Controls.Add(_scanHelp)
         _scn.Controls.Add(_scanBox)
         _scn.Controls.Add(_scanLog)
@@ -754,19 +815,22 @@ Public Class DevicesForm
     Private Sub BuildMail()
         _mail.Height = Theme.S(170)
         _mailInfo.AutoSize = False
-        _mailInfo.Font = Theme.FontBase
+        _mailInfo.Font = Theme.Body14
         _mailInfo.ForeColor = Theme.TextDark
         _mailInfo.Location = New Point(Theme.S(20), Theme.S(56))
         _mailInfo.Size = New Size(Theme.S(800), Theme.S(48))
 
         _btnMail.Text = "Email settings"
         _btnMail.MakeSecondary()
-        _btnMail.Size = New Size(Theme.S(170), Theme.S(44))
+        RecordHeader.StyleSmall(_btnMail)
         _btnMail.Location = New Point(Theme.S(20), Theme.S(110))
         AddHandler _btnMail.Click, AddressOf OnMailSettings
         ' the account's password is kept here: only the Superadmin may see or change these settings
         _btnMail.Enabled = (Permissions.NormalizeRole(AppSession.Role) = "superadmin")
 
+        _mailInfo.BackColor = Color.White
+        _mailInfo.UseMnemonic = False
+        Grows(_mailInfo)
         _mail.Controls.Add(_mailInfo)
         _mail.Controls.Add(_btnMail)
         ShowMailStatus()

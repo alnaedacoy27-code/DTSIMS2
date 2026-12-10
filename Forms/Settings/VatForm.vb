@@ -18,12 +18,11 @@ Public Class VatForm
 
     Private Shared ReadOnly HugeFont As Font = Theme.MakeFont("Segoe UI Semibold", 54.0F)
 
-    Private ReadOnly _header As New Panel()
-    Private ReadOnly _title As New Label()
-    Private ReadOnly _subtitle As New Label()
+    Private ReadOnly _header As New PageHeader("VAT", "The VAT rate of the system")
 
     Private ReadOnly _body As New Panel()
-    Private ReadOnly _card As New Panel()
+    Private ReadOnly _card As New CardPanel()
+    Private ReadOnly _inner As New Panel()
     Private ReadOnly _caption As New Label()
     Private ReadOnly _lblPercent As New Label()
     Private ReadOnly _lblName As New Label()
@@ -40,60 +39,44 @@ Public Class VatForm
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
 
-        BackColor = Color.White
+        BackColor = Theme.PageBack
         Font = Theme.FontBase
-
-        _header.Dock = DockStyle.Top
-        _header.Height = Theme.S(80)
-        _header.BackColor = Color.White
-
-        _title.AutoSize = True
-        _title.Font = Theme.FontTitle
-        _title.ForeColor = Theme.Maroon
-        _title.Text = "VAT"
-        _title.Location = New Point(Theme.S(32), Theme.S(10))
-
-        _subtitle.AutoSize = True
-        _subtitle.Font = Theme.FontBase
-        _subtitle.ForeColor = Theme.TextMuted
-        _subtitle.Text = "The VAT rate of the system"
-        _subtitle.Location = New Point(Theme.S(35), Theme.S(50))
-
-        _header.Controls.Add(_title)
-        _header.Controls.Add(_subtitle)
-        HeaderLayout.FitSubtitle(_header, _subtitle)
 
         _body.Dock = DockStyle.Fill
         _body.AutoScroll = True
-        _body.BackColor = Color.White
+        _body.BackColor = Theme.PageBack
 
-        _card.Location = New Point(Theme.S(32), Theme.S(10))
+        ' the rate in a white card (the system's design); the explanation beside it on the page
+        _card.Location = New Point(Theme.S(38), Theme.S(2))
         _card.Size = New Size(Theme.S(640), Theme.S(340))
-        _card.BackColor = Color.White
-        AddHandler _card.Paint, AddressOf OnCardPaint
+        _card.SetInner(Theme.S(6), Theme.S(6))
+        _inner.Dock = DockStyle.Fill
+        _inner.BackColor = Color.White
+        _card.Controls.Add(_inner)
+        AddHandler _inner.Paint, AddressOf OnCardPaint
 
         _caption.AutoSize = True
-        _caption.Font = Theme.FontCaption
+        _caption.Font = Theme.Small12Semi
         _caption.ForeColor = Theme.TextMuted
         _caption.Text = "CURRENT VAT RATE"
-        _caption.Location = New Point(Theme.S(30), Theme.S(24))
+        _caption.Location = New Point(Theme.S(24), Theme.S(18))
 
         _lblPercent.AutoSize = True
         _lblPercent.Font = HugeFont
         _lblPercent.ForeColor = Theme.Maroon
-        _lblPercent.Location = New Point(Theme.S(24), Theme.S(44))
+        _lblPercent.Location = New Point(Theme.S(18), Theme.S(38))
 
         _lblName.AutoSize = True
         _lblName.Font = Theme.FontHeading
         _lblName.ForeColor = Theme.TextDark
-        _lblName.Location = New Point(Theme.S(30), Theme.S(134))
+        _lblName.Location = New Point(Theme.S(24), Theme.S(128))
 
         _lblUpdated.AutoSize = True
         _lblUpdated.Font = Theme.FontSmall
         _lblUpdated.ForeColor = Theme.TextMuted
-        _lblUpdated.Location = New Point(Theme.S(30), Theme.S(162))
+        _lblUpdated.Location = New Point(Theme.S(24), Theme.S(156))
 
-        _input.Location = New Point(Theme.S(30), Theme.S(206))
+        _input.Location = New Point(Theme.S(24), Theme.S(200))
         _input.MinNumber = 0D
         _input.MaxNumber = VatRepository.MaxVat
         _input.MaxLength = 5
@@ -102,26 +85,26 @@ Public Class VatForm
 
         _btnUpdate.Text = "Update VAT"
         _btnUpdate.Size = New Size(Theme.S(160), Theme.S(44))
-        _btnUpdate.Location = New Point(Theme.S(30) + Theme.S(240) + Theme.S(16), Theme.S(228))
+        _btnUpdate.Location = New Point(Theme.S(24) + Theme.S(240) + Theme.S(16), Theme.S(222))
         AddHandler _btnUpdate.Click, AddressOf OnUpdate
 
         _msg.AutoSize = False
         _msg.Size = New Size(Theme.S(580), Theme.S(36))
         _msg.Font = Theme.FontSmall
-        _msg.Location = New Point(Theme.S(30), Theme.S(288))
+        _msg.Location = New Point(Theme.S(24), Theme.S(282))
 
-        _card.Controls.Add(_caption)
-        _card.Controls.Add(_lblPercent)
-        _card.Controls.Add(_lblName)
-        _card.Controls.Add(_lblUpdated)
-        _card.Controls.Add(_input)
-        _card.Controls.Add(_btnUpdate)
-        _card.Controls.Add(_msg)
+        _inner.Controls.Add(_caption)
+        _inner.Controls.Add(_lblPercent)
+        _inner.Controls.Add(_lblName)
+        _inner.Controls.Add(_lblUpdated)
+        _inner.Controls.Add(_input)
+        _inner.Controls.Add(_btnUpdate)
+        _inner.Controls.Add(_msg)
 
         _note.AutoSize = False
-        _note.Location = New Point(Theme.S(34), Theme.S(366))
+        _note.Location = New Point(Theme.S(40), Theme.S(366))
         _note.Size = New Size(Theme.S(620), Theme.S(300))
-        _note.Font = Theme.FontBase
+        _note.Font = Theme.Body14
         _note.ForeColor = Theme.TextMuted
         _note.Text = "The standard VAT in the Philippines is 12%, the highest rate the BIR allows, so the system accepts 0 to 12. Use 0 if the shop does not charge VAT." &
                      Environment.NewLine & Environment.NewLine &
@@ -139,13 +122,13 @@ Public Class VatForm
 
     ''' <summary>The explanation goes beside the card on a wide window (no empty half screen), under it on a narrow one.</summary>
     Private Sub PlaceNote()
-        Dim besideX As Integer = _card.Right + Theme.S(32)
+        Dim besideX As Integer = _card.Right + Theme.S(28)
         Dim besideW As Integer = _body.ClientSize.Width - besideX - Theme.S(32)
         If besideW >= Theme.S(360) Then
             _note.Location = New Point(besideX, _card.Top + Theme.S(20))
             _note.Size = New Size(Math.Min(besideW, Theme.S(560)), _card.Height - Theme.S(20))
         Else
-            _note.Location = New Point(Theme.S(34), _card.Bottom + Theme.S(20))
+            _note.Location = New Point(Theme.S(40), _card.Bottom + Theme.S(16))
             _note.Size = New Size(Theme.S(620), Theme.S(300))
         End If
     End Sub
@@ -166,16 +149,8 @@ Public Class VatForm
     End Sub
 
     Private Sub OnCardPaint(sender As Object, e As PaintEventArgs)
-        Dim g As Graphics = e.Graphics
-        g.SmoothingMode = SmoothingMode.AntiAlias
-        Dim rect As New Rectangle(0, 0, _card.Width - 1, _card.Height - 1)
-        Using path As GraphicsPath = Theme.RoundedRect(rect, 14)
-            Using pen As New Pen(Theme.BorderColor, 1.0F)
-                g.DrawPath(pen, path)
-            End Using
-        End Using
-        Using pen As New Pen(Color.FromArgb(238, 238, 238), 1.0F)
-            g.DrawLine(pen, Theme.S(30), Theme.S(192), _card.Width - Theme.S(30), Theme.S(192))
+        Using pen As New Pen(Theme.CardLine, 1.0F)
+            e.Graphics.DrawLine(pen, Theme.S(24), Theme.S(186), _inner.Width - Theme.S(24), Theme.S(186))
         End Using
     End Sub
 

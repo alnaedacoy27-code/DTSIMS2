@@ -262,13 +262,22 @@ Public Class PageHeader
     End Sub
 
     Private _compact As Boolean
+    Private _subLines As Integer = 1
+
+    Private _maxSubLines As Integer = 1
+
+    ''' <summary>For a long explanation that must stay readable: the subtitle takes a second line when it needs one (the header grows).</summary>
+    Public Sub UseTwoLineSubtitle()
+        _maxSubLines = 2
+        PerformLayout()
+    End Sub
 
     Protected Overrides Sub OnLayout(levent As LayoutEventArgs)
         MyBase.OnLayout(levent)
         Dim left As Integer = Theme.S(40)
         Dim right As Integer = ClientSize.Width - Theme.S(36)
         Dim titleH As Integer = If(_compact, 0, Theme.LineHeight(Theme.PageTitleFont))
-        Dim subH As Integer = Theme.LineHeight(Theme.PageSubFont)
+        Dim subH As Integer = Theme.LineHeight(Theme.PageSubFont) * _subLines
         Dim bottom As Integer = If(_compact, Height - Theme.S(12), Theme.S(18) + titleH + Theme.S(2) + subH)
         Dim x As Integer = right
         For Each c As Control In _actions
@@ -279,10 +288,28 @@ Public Class PageHeader
         Next
         Dim textRight As Integer = If(x < right, x - Theme.S(16), right)
         Dim w As Integer = Math.Max(Theme.S(120), textRight - left)
+        If _maxSubLines > 1 AndAlso Not _compact Then
+            ' one line when the explanation fits, two when it does not
+            Dim lines As Integer = If(TextRenderer.MeasureText(SubtitleLabel.Text, SubtitleLabel.Font).Width > w, 2, 1)
+            If lines <> _subLines Then
+                Dim oneLine As Integer = Theme.LineHeight(Theme.PageSubFont)
+                Height += (lines - _subLines) * oneLine
+                subH = oneLine * lines
+                _subLines = lines
+                bottom = Theme.S(18) + titleH + Theme.S(2) + subH
+                x = right
+                For Each c As Control In _actions
+                    If Not c.Visible Then Continue For
+                    x -= c.Width
+                    c.Location = New Point(x, bottom - c.Height)
+                    x -= Theme.S(8)
+                Next
+            End If
+        End If
         TitleLabel.SetBounds(left - Theme.S(2), Theme.S(18), w, titleH)
         SubtitleLabel.SetBounds(left, If(_compact, (Height - subH) \ 2, Theme.S(18) + titleH + Theme.S(2)), w, subH)
         Dim full As Integer = TextRenderer.MeasureText(SubtitleLabel.Text, SubtitleLabel.Font).Width
-        _tips.SetToolTip(SubtitleLabel, If(full > w, SubtitleLabel.Text, Nothing))
+        _tips.SetToolTip(SubtitleLabel, If(full > w * _subLines, SubtitleLabel.Text, Nothing))
     End Sub
 End Class
 
@@ -1349,6 +1376,38 @@ Public Module ListScreen
         b.Width = ContentWidth()
         b.Margin = New Padding(0, If(first, 0, Theme.S(8)), 0, 0)
         bar.Controls.Add(b)
+    End Sub
+
+    ''' <summary>Height of a drop-down list box (ComboBox) in a filter bar.</summary>
+    Public Function FieldHeight() As Integer
+        Return Theme.LineHeight(Theme.Body14Semi) + Theme.S(16)
+    End Function
+
+    ''' <summary>A drop-down list in a rounded box, like the input fields. Place the box; the list sits inside it.</summary>
+    Public Sub StyleCombo(box As Panel, combo As ComboBox)
+        combo.DropDownStyle = ComboBoxStyle.DropDownList
+        combo.FlatStyle = FlatStyle.Flat
+        combo.Font = Theme.Body14
+        combo.BackColor = Color.White
+        combo.ForeColor = Theme.TextDark
+        box.BackColor = Color.White
+        box.Height = FieldHeight()
+        box.Controls.Add(combo)
+        AddHandler box.Resize, Sub(s, e)
+                                   combo.Left = Theme.S(8)
+                                   combo.Width = Math.Max(Theme.S(20), box.Width - Theme.S(16))
+                                   combo.Top = (box.Height - combo.Height) \ 2
+                               End Sub
+        AddHandler box.Paint, Sub(s, e)
+                                  e.Graphics.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
+                                  Using path As Drawing2D.GraphicsPath = Theme.RoundedRect(New Rectangle(0, 0, box.Width - 1, box.Height - 1), Theme.S(Theme.CardRadius))
+                                      Using p As New Pen(If(combo.Focused, Theme.Maroon, Theme.InputLine), 1.0F)
+                                          e.Graphics.DrawPath(p, path)
+                                      End Using
+                                  End Using
+                              End Sub
+        AddHandler combo.Enter, Sub(s, e) box.Invalidate()
+        AddHandler combo.Leave, Sub(s, e) box.Invalidate()
     End Sub
 
     ''' <summary>The "nothing here" text that covers an empty list.</summary>

@@ -27,9 +27,7 @@ Public Class DatabaseSettingsForm
 
     Private Shared ReadOnly Green As Color = Color.FromArgb(22, 130, 60)
 
-    Private ReadOnly _header As New Panel()
-    Private ReadOnly _title As New Label()
-    Private ReadOnly _subtitle As New Label()
+    Private ReadOnly _header As New PageHeader("Database Settings", "Back up, restore and reset the system. Every action asks for your password and a typed confirmation.")
     Private ReadOnly _busyText As New Label()
     Private ReadOnly _busyBar As New ProgressBar()
 
@@ -71,31 +69,16 @@ Public Class DatabaseSettingsForm
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
-        BackColor = Color.White
+        BackColor = Theme.PageBack
         Font = Theme.FontBase
 
         ' ---------------------------------------------------------------- header
-        _header.Dock = DockStyle.Top
-        _header.Height = Theme.S(78)
-        _header.BackColor = Color.White
-
-        _title.AutoSize = True
-        _title.Font = Theme.FontTitle
-        _title.ForeColor = Theme.Maroon
-        _title.Text = "Database Settings"
-        _title.Location = New Point(Theme.S(28), Theme.S(10))
-
-        _subtitle.AutoSize = True
-        _subtitle.Font = Theme.FontBase
-        _subtitle.ForeColor = Theme.TextMuted
-        _subtitle.Text = "Back up, restore and reset the system. Every action asks for your password and a typed confirmation."
-        _subtitle.Location = New Point(Theme.S(31), Theme.S(50))
-
         _busyText.AutoSize = False
         _busyText.TextAlign = ContentAlignment.MiddleRight
-        _busyText.Font = Theme.FontCaption
+        _busyText.Font = Theme.Small12Semi
         _busyText.ForeColor = Theme.Maroon
-        _busyText.Size = New Size(Theme.S(380), Theme.S(22))
+        _busyText.BackColor = Theme.PageBack
+        _busyText.Size = New Size(Theme.S(380), Theme.LineHeight(Theme.Small12Semi) + Theme.S(4))
         _busyText.Visible = False
 
         _busyBar.Style = ProgressBarStyle.Marquee
@@ -103,14 +86,13 @@ Public Class DatabaseSettingsForm
         _busyBar.Size = New Size(Theme.S(220), Theme.S(8))
         _busyBar.Visible = False
 
-        _header.Controls.AddRange(New Control() {_title, _subtitle, _busyText, _busyBar})
-        HeaderLayout.FitSubtitle(_header, _subtitle)
+        _header.Controls.AddRange(New Control() {_busyText, _busyBar})
         AddHandler _header.Resize, Sub(s, e) PlaceBusy()
 
         ' ---------------------------------------------------------------- body
         _body.Dock = DockStyle.Fill
         _body.AutoScroll = True
-        _body.BackColor = Color.White
+        _body.BackColor = Theme.PageBack
         AddHandler _body.Resize, Sub(s, e) LayoutCards()
 
         BuildFolderCard()
@@ -124,104 +106,93 @@ Public Class DatabaseSettingsForm
     End Sub
 
     ' ==================================================================== building
+    ''' <summary>A white card with rounded corners (the system's design); its parts are placed by LayoutCards.</summary>
     Private Shared Function MakeCard() As Panel
-        Dim p As New Panel()
-        p.BackColor = Color.White
-        AddHandler p.Paint,
-            Sub(sender As Object, e As PaintEventArgs)
-                Dim c As Panel = DirectCast(sender, Panel)
-                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias
-                Using path As GraphicsPath = Theme.RoundedRect(New Rectangle(0, 0, c.Width - 1, c.Height - 1), 12)
-                    Using pen As New Pen(Theme.BorderColor, 1.0F)
-                        e.Graphics.DrawPath(pen, path)
-                    End Using
-                End Using
-            End Sub
-        Return p
+        Return New CardPanel()
     End Function
 
     Private Sub AddCaption(card As Panel, text As String)
         Dim l As New Label()
         l.AutoSize = True
-        l.Font = Theme.FontCaption
+        l.Font = Theme.Small12Semi
         l.ForeColor = Theme.TextMuted
+        l.BackColor = Color.White
         l.Text = text
-        l.Location = New Point(Theme.S(20), Theme.S(16))
+        l.Location = New Point(Pad(), Theme.S(18))
         card.Controls.Add(l)
         _captions.Add(l)
     End Sub
 
+    ''' <summary>Space between a card's edge and its text.</summary>
+    Private Shared Function Pad() As Integer
+        Return Theme.S(22)
+    End Function
+
     Private Shared Sub StyleText(l As Label, f As Font, c As Color)
         l.AutoSize = False
+        l.UseMnemonic = False
         l.Font = f
         l.ForeColor = c
+        l.BackColor = Color.White
     End Sub
 
-    Private Shared Sub StyleButton(b As MaroonButton, text As String, width As Integer, kind As String)
+    Private Shared Sub StyleButton(b As MaroonButton, text As String, kind As String)
         b.Text = text
-        b.Size = New Size(Theme.S(width), Theme.S(40))
         If kind = "secondary" Then b.MakeSecondary()
         If kind = "danger" Then b.MakeDanger()
+        RecordHeader.StyleSmall(b)
     End Sub
 
     Private Sub BuildFolderCard()
         AddCaption(_cardFolder, "BACKUP FOLDER")
-        StyleText(_lblFolder, Theme.FontHeading, Theme.TextDark)
+        StyleText(_lblFolder, Theme.Value16, Theme.TextDark)
         _lblFolder.AutoEllipsis = True
-        _lblFolder.Location = New Point(Theme.S(20), Theme.S(38))
-        StyleText(_lblFolderState, Theme.FontSmall, Theme.TextMuted)
-        _lblFolderState.Location = New Point(Theme.S(20), Theme.S(66))
+        StyleText(_lblFolderState, Theme.Small12, Theme.TextMuted)
 
-        StyleButton(_btnChange, "Change folder", 132, "secondary")
-        StyleButton(_btnNewFolder, "New folder", 112, "secondary")
-        StyleButton(_btnOpen, "Open folder", 116, "secondary")
+        StyleButton(_btnChange, "Change folder", "secondary")
+        StyleButton(_btnNewFolder, "New folder", "secondary")
+        StyleButton(_btnOpen, "Open folder", "secondary")
         AddHandler _btnChange.Click, AddressOf OnChangeFolder
         AddHandler _btnNewFolder.Click, AddressOf OnNewFolder
         AddHandler _btnOpen.Click, AddressOf OnOpenFolder
 
         _cardFolder.Controls.AddRange(New Control() {_lblFolder, _lblFolderState, _btnChange, _btnNewFolder, _btnOpen})
-        _cardFolder.Height = Theme.S(150)
     End Sub
 
     Private Sub BuildCreateCard()
         AddCaption(_cardCreate, "CREATE A BACKUP")
-        StyleText(_lblCreate, Theme.FontBase, Theme.TextDark)
-        _lblCreate.Location = New Point(Theme.S(20), Theme.S(38))
+        StyleText(_lblCreate, Theme.Body14, Theme.TextDark)
         _lblCreate.Text = "Saves every record (products, stock, sales, customers, users, settings) into one .sql file in the backup folder."
 
-        _note.Location = New Point(Theme.S(20), Theme.S(84))
         _note.MaxLength = 100
         _note.SwallowEnter = True
         AddHandler _note.EnterPressed, Sub() OnCreate(Me, EventArgs.Empty)
 
-        StyleButton(_btnCreate, "Create backup", 160, "primary")
-        _btnCreate.Height = Theme.S(42)
+        StyleButton(_btnCreate, "Create backup", "primary")
         AddHandler _btnCreate.Click, AddressOf OnCreate
 
         _cardCreate.Controls.AddRange(New Control() {_lblCreate, _note, _btnCreate})
-        _cardCreate.Height = Theme.S(170)
     End Sub
 
     Private Sub BuildResetCard()
         AddCaption(_cardReset, "RESET THE SYSTEM")
-        StyleText(_lblReset, Theme.FontBase, Theme.TextDark)
-        _lblReset.Location = New Point(Theme.S(20), Theme.S(38))
+        StyleText(_lblReset, Theme.Body14, Theme.TextDark)
         _lblReset.Text = "Start fresh: clear everything, or only the parts you choose. " &
                          "A backup is made first and the Superadmin account is always kept."
 
-        StyleButton(_btnReset, "Reset system...", 170, "danger")
+        StyleButton(_btnReset, "Reset system...", "danger")
         AddHandler _btnReset.Click, AddressOf OnReset
 
         _cardReset.Controls.AddRange(New Control() {_lblReset, _btnReset})
-        _cardReset.Height = Theme.S(160)
     End Sub
 
     Private Sub BuildListCard()
         AddCaption(_cardList, "SAVED BACKUPS")
         _lblCount.AutoSize = False
         _lblCount.TextAlign = ContentAlignment.MiddleRight
-        _lblCount.Font = Theme.FontSmall
+        _lblCount.Font = Theme.Small12
         _lblCount.ForeColor = Theme.TextMuted
+        _lblCount.BackColor = Color.White
 
         GridStyle.Apply(_grid, 44)
         _grid.Columns.Add(TextColumn("file", "File", 34))
@@ -232,12 +203,12 @@ Public Class DatabaseSettingsForm
         AddHandler _grid.SelectionChanged, Sub(s, e) UpdateSelection()
         AddHandler _grid.CellDoubleClick, Sub(s, e) If e.RowIndex >= 0 Then OnRestore(Me, EventArgs.Empty)
 
-        StyleText(_lblDetail, Theme.FontSmall, Theme.TextMuted)
+        StyleText(_lblDetail, Theme.Small12, Theme.TextMuted)
 
-        StyleButton(_btnRestore, "Restore", 120, "primary")
-        StyleButton(_btnRestoreFile, "Restore from file...", 180, "secondary")
-        StyleButton(_btnDelete, "Delete", 110, "danger")
-        StyleButton(_btnRefresh, "Refresh", 110, "secondary")
+        StyleButton(_btnRestore, "Restore", "primary")
+        StyleButton(_btnRestoreFile, "Restore from file...", "secondary")
+        StyleButton(_btnDelete, "Delete", "danger")
+        StyleButton(_btnRefresh, "Refresh", "secondary")
         AddHandler _btnRestore.Click, AddressOf OnRestore
         AddHandler _btnRestoreFile.Click, AddressOf OnRestoreFromFile
         AddHandler _btnDelete.Click, AddressOf OnDelete
@@ -257,76 +228,102 @@ Public Class DatabaseSettingsForm
 
     ' ==================================================================== layout
     Private Sub PlaceBusy()
-        Dim right As Integer = _header.ClientSize.Width - Theme.S(28)
-        _busyText.Location = New Point(right - _busyText.Width, Theme.S(16))
-        _busyBar.Location = New Point(right - _busyBar.Width, Theme.S(44))
+        Dim right As Integer = _header.ClientSize.Width - Theme.S(36)
+        _busyText.Location = New Point(right - _busyText.Width, Theme.S(18))
+        _busyBar.Location = New Point(right - _busyBar.Width, _busyText.Bottom + Theme.S(6))
     End Sub
+
+    ''' <summary>Height a wrapped text needs at this width.</summary>
+    Private Shared Function TextHeight(l As Label, width As Integer) As Integer
+        Return TextRenderer.MeasureText(l.Text, l.Font, New Size(Math.Max(Theme.S(40), width), 0),
+                                        TextFormatFlags.WordBreak Or TextFormatFlags.NoPrefix).Height + Theme.S(2)
+    End Function
 
     ''' <summary>
     ''' Two columns that fill the width: actions on the left, the backup list on the right. When both do not fit
     ''' (a small window or Large text) the list goes under the actions and the page scrolls down.
     ''' </summary>
     Private Sub LayoutCards()
-        Dim m As Integer = Theme.S(24)
+        Dim mLeft As Integer = Theme.S(38)
+        Dim mRight As Integer = Theme.S(24)
         Dim gap As Integer = Theme.S(16)
-        Const LeftMin As Integer = 420
-        Const RightMin As Integer = 590    ' Restore, Restore from file, Delete and Refresh side by side
-        Dim avail As Integer = _body.ClientSize.Width - 2 * m - gap
-        Dim stacked As Boolean = avail < Theme.S(LeftMin) + Theme.S(RightMin)
+        Dim p As Integer = Pad()
+        Dim shadow As Integer = Theme.S(3)
+        Dim bgap As Integer = Theme.S(8)
+        Dim leftMin As Integer = Theme.S(420)
+        ' Restore, Restore from file, Delete and Refresh side by side
+        Dim rightMin As Integer = _btnRestore.Width + _btnRestoreFile.Width + _btnDelete.Width + _btnRefresh.Width + 3 * bgap + Theme.S(24) + 2 * p + shadow
+        Dim avail As Integer = _body.ClientSize.Width - mLeft - mRight - gap
+        Dim stacked As Boolean = avail < leftMin + rightMin
         Dim leftW As Integer
         Dim rightW As Integer
         If stacked Then
-            leftW = Math.Max(Theme.S(RightMin), avail + gap)
+            leftW = Math.Max(rightMin, avail + gap)
             rightW = leftW
         Else
-            leftW = Math.Max(Theme.S(LeftMin), Math.Min(CInt(avail * 0.42), avail - Theme.S(RightMin)))
+            leftW = Math.Max(leftMin, Math.Min(CInt(avail * 0.42), avail - rightMin))
             rightW = avail - leftW
         End If
         ' SetBounds works in scrolled coordinates
-        Dim top As Integer = Theme.S(6) + _body.AutoScrollPosition.Y
-        m += _body.AutoScrollPosition.X
+        Dim top As Integer = Theme.S(2) + _body.AutoScrollPosition.Y
+        Dim m As Integer = mLeft + _body.AutoScrollPosition.X
 
-        _cardFolder.SetBounds(m, top, leftW, _cardFolder.Height)
-        _cardCreate.SetBounds(m, _cardFolder.Bottom + gap, leftW, _cardCreate.Height)
-        _cardReset.SetBounds(m, _cardCreate.Bottom + gap, leftW, _cardReset.Height)
+        Dim inner As Integer = leftW - 2 * p - shadow
+        Dim capBottom As Integer = Theme.S(18) + Theme.LineHeight(Theme.Small12Semi) + Theme.S(6)
+        Dim btnH As Integer = _btnChange.Height
+
+        ' backup folder: the folder, how many backups, the three buttons
+        _lblFolder.SetBounds(p, capBottom, inner, Theme.LineHeight(Theme.Value16) + Theme.S(2))
+        _lblFolderState.SetBounds(p, _lblFolder.Bottom, inner, Theme.LineHeight(Theme.Small12) + Theme.S(2))
+        Dim by As Integer = _lblFolderState.Bottom + Theme.S(12)
+        _btnChange.Location = New Point(p, by)
+        _btnNewFolder.Location = New Point(_btnChange.Right + bgap, by)
+        _btnOpen.Location = New Point(_btnNewFolder.Right + bgap, by)
+        If _btnOpen.Right > p + inner Then
+            ' narrow card: the third button goes under the first
+            _btnOpen.Location = New Point(p, by + btnH + bgap)
+        End If
+        Dim folderH As Integer = Math.Max(_btnOpen.Bottom, _btnChange.Bottom) + Theme.S(20) + shadow
+
+        ' create a backup: the explanation, the note and the button beside it
+        _lblCreate.SetBounds(p, capBottom, inner, TextHeight(_lblCreate, inner))
+        _note.Location = New Point(p, _lblCreate.Bottom + Theme.S(8))
+        _btnCreate.Location = New Point(p + inner - _btnCreate.Width, _note.Top + Theme.S(22) + (Theme.S(42) - _btnCreate.Height) \ 2)
+        _note.Width = Math.Max(Theme.S(160), _btnCreate.Left - Theme.S(12) - p)
+        Dim createH As Integer = _note.Bottom + Theme.S(12) + shadow
+
+        ' reset: the explanation and the button
+        _lblReset.SetBounds(p, capBottom, inner, TextHeight(_lblReset, inner))
+        _btnReset.Location = New Point(p, _lblReset.Bottom + Theme.S(12))
+        Dim resetH As Integer = _btnReset.Bottom + Theme.S(20) + shadow
+
+        _cardFolder.SetBounds(m, top, leftW, folderH)
+        _cardCreate.SetBounds(m, _cardFolder.Bottom + gap, leftW, createH)
+        _cardReset.SetBounds(m, _cardCreate.Bottom + gap, leftW, resetH)
 
         Dim leftBottom As Integer = _cardReset.Bottom
-        Dim pad As Integer = Theme.S(24)
-        Dim listH As Integer = If(stacked, Theme.S(360), Math.Max(leftBottom - top, _body.ClientSize.Height - Theme.S(6) - pad))
+        Dim bottomPad As Integer = Theme.S(18)
+        Dim listH As Integer = If(stacked, Theme.S(360), Math.Max(leftBottom - top, _body.ClientSize.Height - Theme.S(2) - bottomPad))
         If stacked Then
             _cardList.SetBounds(m, leftBottom + gap, rightW, listH)
         Else
             _cardList.SetBounds(m + leftW + gap, top, rightW, listH)
         End If
-        _body.AutoScrollMinSize = New Size(_cardList.Right - m + pad * 2,
-                                           Math.Max(leftBottom, _cardList.Bottom) - _body.AutoScrollPosition.Y + pad)
-
-        ' inside the left cards
-        Dim inner As Integer = leftW - Theme.S(40)
-        _lblFolder.Size = New Size(inner, Theme.S(26))
-        _lblFolderState.Size = New Size(inner, Theme.S(20))
-        _btnChange.Location = New Point(Theme.S(20), Theme.S(94))
-        _btnNewFolder.Location = New Point(_btnChange.Right + Theme.S(10), Theme.S(94))
-        _btnOpen.Location = New Point(_btnNewFolder.Right + Theme.S(10), Theme.S(94))
-
-        _lblCreate.Size = New Size(inner, Theme.S(42))
-        _btnCreate.Location = New Point(leftW - Theme.S(20) - _btnCreate.Width, Theme.S(106))
-        Dim noteW As Integer = Math.Max(Theme.S(160), _btnCreate.Left - Theme.S(12) - Theme.S(20))
-        _note.Width = noteW
-
-        _lblReset.Size = New Size(inner, Theme.S(62))
-        _btnReset.Location = New Point(Theme.S(20), Theme.S(104))
+        _body.AutoScrollMinSize = New Size(_cardList.Right - m + mLeft + mRight,
+                                           Math.Max(leftBottom, _cardList.Bottom) - _body.AutoScrollPosition.Y + bottomPad)
 
         ' inside the list card
-        Dim lw As Integer = rightW - Theme.S(40)
-        _lblCount.SetBounds(rightW - Theme.S(20) - Theme.S(200), Theme.S(12), Theme.S(200), Theme.S(22))
-        Dim btnY As Integer = listH - Theme.S(20) - Theme.S(40)
-        _lblDetail.SetBounds(Theme.S(20), btnY - Theme.S(30), lw, Theme.S(22))
-        _grid.SetBounds(Theme.S(20), Theme.S(42), lw, Math.Max(Theme.S(120), _lblDetail.Top - Theme.S(8) - Theme.S(42)))
-        _btnRestore.Location = New Point(Theme.S(20), btnY)
-        _btnRestoreFile.Location = New Point(_btnRestore.Right + Theme.S(10), btnY)
-        _btnRefresh.Location = New Point(rightW - Theme.S(20) - _btnRefresh.Width, btnY)
-        _btnDelete.Location = New Point(_btnRefresh.Left - Theme.S(10) - _btnDelete.Width, btnY)
+        Dim lw As Integer = rightW - 2 * p - shadow
+        Dim countW As Integer = Theme.S(220)
+        _lblCount.SetBounds(p + lw - countW, Theme.S(18), countW, Theme.LineHeight(Theme.Small12Semi))
+        Dim btnY As Integer = listH - shadow - Theme.S(20) - btnH
+        Dim detailH As Integer = Theme.LineHeight(Theme.Small12) + Theme.S(4)
+        _lblDetail.SetBounds(p, btnY - Theme.S(8) - detailH, lw, detailH)
+        _grid.SetBounds(p, capBottom, lw, Math.Max(Theme.S(120), _lblDetail.Top - Theme.S(8) - capBottom))
+        _btnRestore.Location = New Point(p, btnY)
+        _btnRestoreFile.Location = New Point(_btnRestore.Right + bgap, btnY)
+        _btnRefresh.Location = New Point(p + lw - _btnRefresh.Width, btnY)
+        _btnDelete.Location = New Point(_btnRefresh.Left - bgap - _btnDelete.Width, btnY)
     End Sub
 
 
