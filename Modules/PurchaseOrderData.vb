@@ -310,7 +310,8 @@ Public Module PurchaseOrderRepository
     ''' <summary>
     ''' Adds the item to a draft order, or changes its line. quantity is pieces / kilos (costMode "piece") or whole packs
     ''' (costMode "pack", packSize pieces or kilos in one). enteredCost is the cost of one piece / kilo or of one pack.
-    ''' The cost must match what this supplier charged last time unless costChangeConfirmed.
+    ''' The cost must match what this supplier charged last time (or, with no earlier delivery from it, the item's
+    ''' current cost: PurchaseOrderMath.ReferenceCost) unless costChangeConfirmed.
     ''' </summary>
     Public Function SaveLine(poId As Integer, productId As Integer, quantity As Decimal, costMode As String, packSize As Decimal,
                              enteredCost As Decimal, costChangeConfirmed As Boolean) As OrderResult
@@ -351,7 +352,12 @@ Public Module PurchaseOrderRepository
                             "INNER JOIN suppliers s ON s.id = d.supplier_id " &
                             "WHERE di.product_id = @p AND s.company_name = (SELECT s2.company_name FROM suppliers s2 WHERE s2.id = @s) " &
                             "ORDER BY d.sent_at DESC, d.id DESC LIMIT 1", "@p", productId, "@s", supplierId)
-                        If last.Rows.Count > 0 AndAlso Math.Abs(unitCost - Convert.ToDecimal(last.Rows(0)("cost_price"))) > 0.00005D Then
+                        ' no earlier delivery from this supplier: the item's current cost is the lock
+                        Dim lastCost As Decimal? = Nothing
+                        If last.Rows.Count > 0 Then lastCost = Convert.ToDecimal(last.Rows(0)("cost_price"))
+                        Dim current As Decimal = Convert.ToDecimal(Scalar(conn, tx, "SELECT cost_price FROM products WHERE id = @p", "@p", productId))
+                        Dim refCost As Decimal = PurchaseOrderMath.ReferenceCost(lastCost, current)
+                        If refCost >= 0D AndAlso Math.Abs(unitCost - refCost) > 0.00005D Then
                             tx.Rollback()
                             Return OrderResult.PriceLocked
                         End If

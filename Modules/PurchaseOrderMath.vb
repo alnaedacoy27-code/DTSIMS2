@@ -45,6 +45,17 @@ Public Module PurchaseOrderMath
         Return ""
     End Function
 
+    ''' <summary>
+    ''' The cost a new order line is locked to (per piece / kilo): what this supplier charged the last time it delivered
+    ''' the item, otherwise the item's current cost (from any supplier, or the stock recorded when the system started).
+    ''' -1 when the item has never had a cost: then its first cost is typed from the supplier's quote.
+    ''' </summary>
+    Public Function ReferenceCost(lastSupplierCost As Decimal?, currentCost As Decimal) As Decimal
+        If lastSupplierCost.HasValue AndAlso lastSupplierCost.Value >= 0D Then Return lastSupplierCost.Value
+        If currentCost > 0D Then Return currentCost
+        Return -1D
+    End Function
+
     ''' <summary>The cost of one piece / kilo. byPack: enteredCost is the cost of one pack of packSize.</summary>
     Public Function UnitCost(byPack As Boolean, enteredCost As Decimal, packSize As Decimal) As Decimal
         If Not byPack OrElse packSize <= 0D Then Return enteredCost

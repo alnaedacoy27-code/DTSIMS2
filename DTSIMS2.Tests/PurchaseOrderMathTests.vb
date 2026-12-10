@@ -39,6 +39,21 @@ Public Class PurchaseOrderMathTests
     End Sub
 
     <TestMethod>
+    Public Sub ReferenceCost_SupplierLastPriceFirst()
+        Assert.AreEqual(12.5D, PurchaseOrderMath.ReferenceCost(12.5D, 10D))
+    End Sub
+
+    <TestMethod>
+    Public Sub ReferenceCost_NoSupplierHistory_CurrentCost()
+        Assert.AreEqual(10D, PurchaseOrderMath.ReferenceCost(Nothing, 10D))
+    End Sub
+
+    <TestMethod>
+    Public Sub ReferenceCost_NeverHadACost_NoLock()
+        Assert.AreEqual(-1D, PurchaseOrderMath.ReferenceCost(Nothing, 0D))
+    End Sub
+
+    <TestMethod>
     Public Sub UnitCost_PerPackIsSharedOverThePack()
         Assert.AreEqual(360D, PurchaseOrderMath.UnitCost(True, 3600D, 10D))
         Assert.AreEqual(1.25D, PurchaseOrderMath.UnitCost(True, 125D, 100D))

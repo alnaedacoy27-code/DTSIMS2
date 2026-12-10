@@ -162,6 +162,8 @@ Public Class OrderLineDialog
     Private _lastCost As Decimal = -1D
     Private _lastText As String = ""
     Private _lastDescribed As String = ""
+    ' True when the lock is the item's current cost (this supplier never delivered it before)
+    Private _fromCurrent As Boolean
     ' the line as it was saved before (the cost box shows it, locked): Nothing for a new line
     Private _keptMode As String = ""
     Private _keptPack As Decimal
@@ -214,6 +216,15 @@ Public Class OrderLineDialog
             _lastDescribed = DescribeCost(last("cost_mode").ToString() = "pack", Convert.ToDecimal(last("pack_size")),
                                           Convert.ToDecimal(last("entered_cost")), _lastCost)
             _lblInfo.Text &= Environment.NewLine & _lastText
+        ElseIf brief IsNot Nothing Then
+            ' never delivered by this supplier: lock to the item's current cost (from another supplier, or the
+            ' stock recorded when the system started). An item that never had a cost is typed from the quote.
+            Dim refCost As Decimal = PurchaseOrderMath.ReferenceCost(Nothing, Convert.ToDecimal(brief("cost_price")))
+            If refCost >= 0D Then
+                _lastCost = refCost
+                _fromCurrent = True
+                _lastDescribed = DescribeCost(False, 1D, refCost, refCost)
+            End If
         End If
 
         If Units.IsKilo(_unit) Then
@@ -232,6 +243,8 @@ Public Class OrderLineDialog
         ElseIf last IsNot Nothing Then
             ' what this supplier charged last time, the same way it was entered then
             ShowCost(last("cost_mode").ToString(), Math.Max(0.001D, Convert.ToDecimal(last("pack_size"))), Convert.ToDecimal(last("entered_cost")))
+        ElseIf _fromCurrent Then
+            ShowCost("piece", 1D, _lastCost)
         Else
             ShowCost("piece", 1D, 0D)
         End If
@@ -314,7 +327,10 @@ Public Class OrderLineDialog
         _mode.Enabled = Not locked
         _linkUnlock.Visible = locked
         If locked AndAlso _keptMode.Length > 0 AndAlso Math.Abs(PurchaseOrderMath.UnitCost(_keptMode = "pack", _keptEntered, _keptPack) - _lastCost) > 0.00005D Then
-            _lblLock.Text = "Cost is locked at the price already approved for this order. " & _company & " charged " & _lastDescribed & " last time."
+            _lblLock.Text = "Cost is locked at the price already approved for this order. " &
+                            If(_fromCurrent, "The item's current cost is " & _lastDescribed & ".", _company & " charged " & _lastDescribed & " last time.")
+        ElseIf locked AndAlso _fromCurrent Then
+            _lblLock.Text = "Cost is locked at the item's current cost, " & _lastDescribed & " (" & _company & " has not delivered it before)."
         ElseIf locked Then
             _lblLock.Text = "Cost is locked at " & _lastDescribed & " - what " & _company & " charged last time."
         ElseIf _lastCost >= 0D Then
@@ -325,7 +341,8 @@ Public Class OrderLineDialog
     End Sub
 
     Private Sub OnUnlockCost(sender As Object, e As LinkLabelLinkClickedEventArgs)
-        If Not Confirm(Me, "Purchase Orders", "Only unlock the cost price if " & _company & " really changed its price." & Environment.NewLine &
+        If Not Confirm(Me, "Purchase Orders", If(_fromCurrent, "Only unlock the cost price if " & _company & " quoted a different price.",
+                                                  "Only unlock the cost price if " & _company & " really changed its price.") & Environment.NewLine &
                        "An Admin or the Superadmin must approve it, and it is recorded in the audit trail. Unlock it?", MessageBoxIcon.Warning) Then Return
         Dim approver As String = ""
         If Not PriceChangeApproval.Ask(Me, "Change the cost of " & _name & " from " & _company & ".", "Purchase Orders", approver) Then Return
@@ -378,7 +395,7 @@ Public Class OrderLineDialog
         _preview.Text = Units.Format(total, _unit) & " at " & Currency.FormatCost(unitCost) & " " & Units.Per(_unit) & "  =  " &
                         Currency.Format(PurchaseOrderMath.LineCost(total, ByPack(), c, pk))
         If _lastCost >= 0D AndAlso Math.Abs(unitCost - _lastCost) > 0.00005D Then
-            _preview.Text &= "   (last time " & Currency.FormatCost(_lastCost) & ")"
+            _preview.Text &= If(_fromCurrent, "   (current cost ", "   (last time ") & Currency.FormatCost(_lastCost) & ")"
         End If
     End Sub
 
@@ -401,7 +418,8 @@ Public Class OrderLineDialog
         Dim keptCost As Boolean = _keptMode.Length > 0 AndAlso mode = _keptMode AndAlso c = _keptEntered AndAlso (Not ByPack() OrElse pk = _keptPack)
         Dim confirmed As Boolean = _costUnlocked OrElse keptCost
         If changed AndAlso Not confirmed Then
-            ShowMessage("The cost is locked at what " & _company & " charged last time. If it really changed its price, click the link to unlock it.", True)
+            ShowMessage(If(_fromCurrent, "The cost is locked at the item's current cost. If " & _company & " quoted a different price, click the link to unlock it.",
+                           "The cost is locked at what " & _company & " charged last time. If it really changed its price, click the link to unlock it."), True)
             Return
         End If
         Dim result As OrderResult
@@ -416,7 +434,8 @@ Public Class OrderLineDialog
                 Dim approved As Boolean = changed AndAlso _costUnlocked
                 Summary = _name & ": " & _preview.Text & If(approved, " (new price from " & _company & ")", "")
                 If approved Then
-                    CostChange = "Supplier price changed for " & _name & " from " & _company & ": " & _lastDescribed & " to " &
+                    CostChange = If(_fromCurrent, "New supplier price for " & _name & " from " & _company & ": current cost ",
+                                    "Supplier price changed for " & _name & " from " & _company & ": ") & _lastDescribed & " to " &
                                  DescribeCost(ByPack(), pk, c, unitCost) & ", approved by " & _approver
                 End If
                 DialogResult = DialogResult.OK
@@ -427,7 +446,7 @@ Public Class OrderLineDialog
             Case OrderResult.Invalid
                 ShowMessage(If(ByPack(), "Whole packs only, and a pack holds at least 2 pieces.", "Check the quantity and the cost: more than zero, at most 2 decimals for the cost."), True)
             Case OrderResult.PriceLocked
-                ShowMessage(_company & "'s price for this item changed since this window opened. Close it and open the item again.", True)
+                ShowMessage(_company & "'s price or the item's cost changed since this window opened. Close it and open the item again.", True)
             Case Else
                 ShowMessage("Could not save. Try again.", True)
         End Select
