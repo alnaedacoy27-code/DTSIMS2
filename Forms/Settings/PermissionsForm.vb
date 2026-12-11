@@ -148,7 +148,7 @@ Public Class PermissionsForm
         For Each g As String In ModuleCatalog.GroupOrder
             Dim f As New Folder(g)
             For Each m As ModuleInfo In ModuleCatalog.All
-                If m.Group = g Then f.Modules.Add(m)
+                If m.Group = g AndAlso Not Permissions.IsPersonal(m.Key) Then f.Modules.Add(m)
             Next
             If f.Modules.Count > 0 Then l.Add(f)
         Next

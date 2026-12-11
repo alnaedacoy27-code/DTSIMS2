@@ -1,5 +1,23 @@
 # Changes added to DTSIMS2
 
+## Shortcut keys you choose yourself (no database change)
+
+No database upgrade: the program can be updated one laptop at a time. The phone server is not affected.
+
+- New screen **Settings > Shortcut Keys**. It lists Home and every screen you can open, with your key and the
+  standard key. **Change key** (or double-click a line) and press the new keys, for example Ctrl+P or F5.
+- The keys belong to **your account**, not to the laptop: they follow you to any laptop you log in on, and
+  every other account keeps its own keys. Every account can open this screen; it is not in Permission Maintenance.
+- A new key works as soon as it is saved (the menu shows it straight away); no restart.
+- Keys another screen already has are shown ("already used by Suppliers"); saving moves the key, and that screen
+  is left with no key. Keys needed for typing (a letter on its own), Copy / Paste / Cut / Undo / Select all,
+  Alt+F4 and F10 cannot be used.
+- **Reset to standard** for one line, **Reset all to standard** for every key, and **Remove key**.
+- The standard keys are the same as before (Alt+H Home, F2 POS, Alt+U, Alt+S, Alt+P, Alt+I, Alt+M, Alt+O, Alt+D,
+  Alt+R, Alt+E, Alt+T). Nothing changes for anyone until they change a key.
+- Stored in the settings table, one row per changed key ("shortcut.(user id).(screen)"). Deleting a user also
+  removes their keys.
+
 ## Purchase orders (database change: version 13)
 
 **Update every laptop and the phone server together.** The database moves to version 13, and an older

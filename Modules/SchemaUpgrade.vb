@@ -362,7 +362,7 @@ Public Module SchemaUpgrade
     Private Sub SeedRoleRows(conn As MySqlConnection)
         For Each r As String In Permissions.EditableRoles
             For Each m As ModuleInfo In ModuleCatalog.All
-                If Permissions.IsSuperadminOnly(m.Key) Then Continue For
+                If Permissions.IsSuperadminOnly(m.Key) OrElse Permissions.IsPersonal(m.Key) Then Continue For
                 Using cmd As New MySqlCommand(
                     "INSERT IGNORE INTO role_permissions (role, module_key, is_allowed) VALUES (@r, @k, @a)", conn)
                     cmd.Parameters.AddWithValue("@r", r)

@@ -187,6 +187,8 @@
     <Compile Include="Forms\Reports\SellingPriceDialog.vb" />
     <Compile Include="Forms\Settings\StockThresholdForm.vb" />
     <Compile Include="Modules\SettingsData.vb" />
+    <Compile Include="Modules\ShortcutRules.vb" />
+    <Compile Include="Modules\ShortcutData.vb" />
     <Compile Include="Modules\BackupService.vb" />
     <Compile Include="Modules\SchemaUpgrade.vb" />
     <Compile Include="Modules\AuditData.vb" />
@@ -204,6 +206,7 @@
     <Compile Include="Forms\Reports\LossReportForm.vb" />
     <Compile Include="Forms\Reports\ReceiptCopyDialog.vb" />
     <Compile Include="Forms\Settings\TextSizeForm.vb" />
+    <Compile Include="Forms\Settings\ShortcutKeysForm.vb" />
     <Compile Include="Forms\Settings\VatForm.vb" />
     <Compile Include="Forms\Settings\DatabaseDialogs.vb" />
     <Compile Include="Forms\Settings\DatabaseSettingsForm.vb" />

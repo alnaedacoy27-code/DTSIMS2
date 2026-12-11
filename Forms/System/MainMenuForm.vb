@@ -83,6 +83,7 @@ Public Class MainMenuForm
         _clock.Interval = 1000
         AddHandler _clock.Tick, AddressOf OnClockTick
 
+        ShortcutKeys.Load(AppSession.UserId)   ' this person's own keys, before the menu shows them
         RebuildForRole()
 
     End Sub
@@ -120,7 +121,8 @@ Public Class MainMenuForm
         _menu.Items.Clear()
 
         Dim home As New ToolStripMenuItem("Home")
-        home.ToolTipText = "Home (" & ShortcutText(HomeShortcut) & ")"
+        Dim homeKeys As Keys = ShortcutKeys.KeyFor(ShortcutRules.HomeKey)
+        home.ToolTipText = If(homeKeys = Keys.None, "Home", "Home (" & ShortcutRules.Format(homeKeys) & ")")
         AddHandler home.Click, AddressOf OnHomeClick
         _menu.Items.Add(home)
 
@@ -134,7 +136,8 @@ Public Class MainMenuForm
                 item.Tag = m
                 ' shown on the menu only: the keys themselves are handled in ProcessCmdKey, so they also
                 ' work while a module screen (a form inside this window) has the keyboard focus
-                If m.Shortcut <> Keys.None Then item.ShortcutKeyDisplayString = ShortcutText(m.Shortcut)
+                Dim k As Keys = ShortcutKeys.KeyFor(m.Key)
+                If k <> Keys.None Then item.ShortcutKeyDisplayString = ShortcutRules.Format(k)
                 AddHandler item.Click, AddressOf OnMenuItemClick
                 group.DropDownItems.Add(item)
             Next
@@ -381,6 +384,8 @@ Public Class MainMenuForm
                 Return New VatForm()
             Case "text_size"
                 Return New TextSizeForm()
+            Case "shortcut_keys"
+                Return New ShortcutKeysForm()
             Case "discounts"
                 Return New DiscountsForm()
             Case "user_monitoring"
@@ -556,6 +561,7 @@ Public Class MainMenuForm
         _live.Start()
         SmsService.StartQueueWorker()
         Application.AddMessageFilter(Me)
+        AddHandler ShortcutKeys.Changed, AddressOf OnShortcutsChanged
         PerfLog.Mark("main window OnLoad done")
     End Sub
 
@@ -565,11 +571,13 @@ Public Class MainMenuForm
     End Sub
 
     ' ------------------------------------------------------------------ shortcut keys
-    Private Const HomeShortcut As Keys = Keys.Alt Or Keys.H
+    ' The keys are each person's own (Settings > Shortcut Keys); the factory keys are in ShortcutRules.
 
-    Private Shared Function ShortcutText(k As Keys) As String
-        Return New KeysConverter().ConvertToString(k)
-    End Function
+    ''' <summary>A key was changed on the Shortcut Keys screen: the menu shows the new keys straight away.</summary>
+    Private Sub OnShortcutsChanged()
+        If IsDisposed OrElse Not IsHandleCreated Then Return
+        BuildMenu()
+    End Sub
 
     ''' <summary>
     ''' The module shortcuts (Alt+P, Alt+S, F2 ...) for the whole window. Every key pressed in a module
@@ -604,7 +612,8 @@ Public Class MainMenuForm
         If keyData <> (Keys.Menu Or Keys.Alt) Then _eatAltRelease = False
         Dim handled As Boolean = False
         ' opened after this key is finished: the screen that has the key is closed by the switch
-        If keyData = HomeShortcut Then
+        Dim shortcutAction As String = ShortcutKeys.ActionFor(keyData)
+        If shortcutAction = ShortcutRules.HomeKey Then
             If _currentKey.Length > 0 Then
                 BeginInvoke(New Action(Sub()
                                            If Not BlockedByDatabaseTask() Then ShowHome()
@@ -613,7 +622,7 @@ Public Class MainMenuForm
             handled = True
         Else
             For Each m As ModuleInfo In ModuleCatalog.All
-                If m.Shortcut = Keys.None OrElse m.Shortcut <> keyData Then Continue For
+                If shortcutAction.Length = 0 OrElse m.Key <> shortcutAction Then Continue For
                 If Not Permissions.CanAccess(AppSession.Role, m.Key) Then Exit For   ' not theirs: let the key through
                 Dim target As ModuleInfo = m
                 If target.Key <> _currentKey Then BeginInvoke(New Action(Sub() OpenModule(target)))   ' already open: keep what is typed
@@ -717,6 +726,7 @@ Public Class MainMenuForm
 
     Protected Overrides Sub OnFormClosed(e As FormClosedEventArgs)
         Application.RemoveMessageFilter(Me)
+        RemoveHandler ShortcutKeys.Changed, AddressOf OnShortcutsChanged
         MyBase.OnFormClosed(e)
     End Sub
 

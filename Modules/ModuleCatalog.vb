@@ -9,14 +9,15 @@ Public Class ModuleInfo
     Public ReadOnly Property Group As String
     Public ReadOnly Property Title As String
     Public ReadOnly Property Description As String
-    Public ReadOnly Property Shortcut As Keys
+    ''' <summary>The factory shortcut key. The key in use is ShortcutKeys.KeyFor (each person can change it).</summary>
+    Public ReadOnly Property DefaultShortcut As Keys
 
     Public Sub New(key As String, group As String, title As String, description As String, Optional shortcut As Keys = Keys.None)
         Me.Key = key
         Me.Group = group
         Me.Title = title
         Me.Description = description
-        Me.Shortcut = shortcut
+        Me.DefaultShortcut = shortcut
     End Sub
 End Class
 
@@ -61,6 +62,7 @@ Public Module ModuleCatalog
         l.Add(New ModuleInfo("database_settings", "Settings", "Database Settings", "Backup, restore, backup folder and system reset"))
         l.Add(New ModuleInfo("permissions", "Settings", "Permission Maintenance", "Which roles and users can open each module"))
         l.Add(New ModuleInfo("text_size", "Settings", "Text Size", "Make the text bigger or smaller on this computer"))
+        l.Add(New ModuleInfo("shortcut_keys", "Settings", "Shortcut Keys", "Your own keys for opening each screen (Alt+P, F2 ...)"))
 
         l.Add(New ModuleInfo("devices", "Utilities", "Devices", "SMS modem, receipt printer and barcode scanner: check and test", Keys.Alt Or Keys.E))
         l.Add(New ModuleInfo("audit_trail", "Utilities", "Audit Trail", "Who did what, when and on which computer", Keys.Alt Or Keys.T))

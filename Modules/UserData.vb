@@ -254,9 +254,12 @@ Public Module UserRepository
 
     ''' <summary>The Superadmin can never be deleted from here.</summary>
     Public Function DeleteUser(userId As Integer) As Boolean
-        Return Db.NonQuery(
+        Dim removed As Boolean = Db.NonQuery(
             "DELETE FROM users WHERE id = @id AND role <> 'superadmin'",
             Db.Params("@id", userId)) = 1
+        ' their own shortcut keys go with the account
+        If removed Then ShortcutRepository.ResetAll(userId)
+        Return removed
     End Function
 
 End Module

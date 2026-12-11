@@ -11,6 +11,9 @@
     <PackageReference Include="MSTest.TestFramework" Version="3.*" />
   </ItemGroup>
   <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\DTSIMS2.vbproj" />
   </ItemGroup>
 </Project>

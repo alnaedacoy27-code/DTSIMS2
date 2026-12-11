@@ -20,6 +20,16 @@ Public Module Permissions
     ''' <summary>Only the Superadmin can ever open these.</summary>
     Public ReadOnly SuperadminOnly As String() = {"database_settings", "permissions", "audit_trail"}
 
+    ''' <summary>
+    ''' Settings that belong to each person's own account (their shortcut keys): every account can always open
+    ''' them, and they are not in Permission Maintenance.
+    ''' </summary>
+    Public ReadOnly PersonalModules As String() = {"shortcut_keys"}
+
+    Public Function IsPersonal(moduleKey As String) As Boolean
+        Return Array.IndexOf(PersonalModules, moduleKey) >= 0
+    End Function
+
     ''' <summary>The permission that lets a person sign in to the phone app (see MobileLinked).</summary>
     Public Const MobileAppKey As String = "mobile_app"
 
@@ -52,6 +62,7 @@ Public Module Permissions
 
     ''' <summary>The factory setting for a role (used for "Restore defaults" and when a row is missing).</summary>
     Public Function DefaultAccess(role As String, moduleKey As String) As Boolean
+        If IsPersonal(moduleKey) Then Return NormalizeRole(role).Length > 0
         Select Case NormalizeRole(role)
             Case "superadmin"
                 Return True
@@ -69,6 +80,7 @@ Public Module Permissions
         Dim r As String = NormalizeRole(role)
         If r = "superadmin" Then Return True
         If r <> "admin" AndAlso r <> "cashier" Then Return False
+        If IsPersonal(moduleKey) Then Return True
         If IsSuperadminOnly(moduleKey) Then Return False
         SyncLock _lock
             Dim v As Boolean
@@ -85,6 +97,7 @@ Public Module Permissions
         Dim r As String = NormalizeRole(role)
         If r = "superadmin" Then Return True
         If r <> "admin" AndAlso r <> "cashier" Then Return False
+        If IsPersonal(moduleKey) Then Return True
         If IsSuperadminOnly(moduleKey) Then Return False
         SyncLock _lock
             Dim v As Boolean
@@ -188,7 +201,7 @@ Public Module PermissionRepository
     Public Sub RestoreRoleDefaults()
         For Each r As String In Permissions.EditableRoles
             For Each m As ModuleInfo In ModuleCatalog.All
-                If Permissions.IsSuperadminOnly(m.Key) Then Continue For
+                If Permissions.IsSuperadminOnly(m.Key) OrElse Permissions.IsPersonal(m.Key) Then Continue For
                 UpsertRole(r, m.Key, Permissions.DefaultAccess(r, m.Key))
             Next
             UpsertRole(r, Permissions.MobileAppKey, Permissions.DefaultAccess(r, Permissions.MobileAppKey))
