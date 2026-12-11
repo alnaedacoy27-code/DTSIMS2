@@ -103,6 +103,9 @@ Public Class DeliveryForm
 
     ' the columns typed into while checking a batch from an order
     Private Shared ReadOnly EditableColumns As String() = {"qty", "over", "damaged", "wrong", "invoice"}
+    ' lines whose invoice cost box was unlocked ("Invoice cost is different?"); like the phone, the box is
+    ' locked to the order's cost until then, and locks again once the line is saved
+    Private ReadOnly _costOpen As New HashSet(Of Integer)()
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
@@ -924,8 +927,9 @@ Public Class DeliveryForm
             New TileItem("Cost differences", If(diffLines = 0, "None", If(diffValue >= 0D, "+", "-") & Currency.Format(Math.Abs(diffValue))),
                          If(diffLines = 0, "Matches the order", diffLines.ToString() & If(diffLines = 1, " item", " items") & ", asks you to confirm"),
                          If(diffLines = 0, TagKind.Green, TagKind.Amber))})
-        _note.Text = "Type straight into the boxes: **Arrived**, **Over**, **Damaged**, **Wrong item** and the **Invoice cost**. " &
-                     "Each change is saved when you leave the box. Double-click an item to change its selling price, or if nothing of it arrived." & vbLf &
+        _note.Text = "Type straight into the boxes: **Arrived**, **Over**, **Damaged** and **Wrong item**. " &
+                     "Each change is saved when you leave the box. The **Invoice cost** is locked to the order: double-click it if the invoice says a different price " &
+                     "(an Admin approves it). Double-click an item to change its selling price, or if nothing of it arrived." & vbLf &
                      "**Send to inventory** adds the good items to stock and updates the prices. Over, damaged and wrong items go to " &
                      "**Supplier Returns** as drafts, to send back to " & _company & ". What is still owed stays on order " & _poNo & "."
     End Sub
@@ -996,6 +1000,29 @@ Public Class DeliveryForm
         Return col >= 0 AndAlso Not _grid.Columns(col).ReadOnly AndAlso Array.IndexOf(EditableColumns, _grid.Columns(col).Name) >= 0
     End Function
 
+    ''' <summary>The invoice cost box of this line is locked (not unlocked with "Invoice cost is different?").</summary>
+    Private Function CostLockedAt(rowIndex As Integer, col As Integer) As Boolean
+        If rowIndex < 0 OrElse Not IsEditable(col) OrElse _grid.Columns(col).Name <> "invoice" Then Return False
+        Dim row As DataRowView = TryCast(_grid.Rows(rowIndex).DataBoundItem, DataRowView)
+        Return row IsNot Nothing AndAlso Not _costOpen.Contains(Convert.ToInt32(row("id")))
+    End Function
+
+    ''' <summary>Opens the invoice cost box of one line after a yes. The Admin's approval is still asked when it is saved.</summary>
+    Private Sub UnlockCost(rowIndex As Integer, col As Integer)
+        Dim row As DataRowView = TryCast(_grid.Rows(rowIndex).DataBoundItem, DataRowView)
+        If row Is Nothing Then Return
+        Dim onOrder As Boolean = Convert.ToInt64(row("on_order")) <> 0
+        If Not Confirm(Me, "Invoice cost is different?",
+                       "Only change the cost if the invoice really says a different price than " &
+                       If(onOrder, "the order.", _company & " charged before.") & Environment.NewLine &
+                       "An Admin or the Superadmin must approve it, and it is recorded in the audit trail. Unlock the cost?",
+                       MessageBoxIcon.Warning) Then Return
+        _costOpen.Add(Convert.ToInt32(row("id")))
+        _grid.InvalidateCell(col, rowIndex)
+        _grid.CurrentCell = _grid.Rows(rowIndex).Cells(col)
+        _grid.BeginEdit(True)
+    End Sub
+
     Private Sub OnItemCellPainting(sender As Object, e As DataGridViewCellPaintingEventArgs)
         If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
         Dim name As String = _grid.Columns(e.ColumnIndex).Name
@@ -1040,6 +1067,9 @@ Public Class DeliveryForm
             Case "invoice"
                 If onOrder AndAlso Math.Abs(Convert.ToDecimal(row("cost_price")) - Convert.ToDecimal(row("ordered_cost"))) >= 0.00005D Then line = Theme.AmberLine : fill = Theme.AmberFill
         End Select
+        ' a locked invoice cost: grey, with a padlock (double-click to unlock)
+        Dim locked As Boolean = CostLockedAt(e.RowIndex, e.ColumnIndex)
+        If locked AndAlso fill = Color.White Then fill = Theme.SoftBack
         Using path As GraphicsPath = Theme.RoundedRect(r, Theme.S(5))
             Using b As New SolidBrush(fill)
                 g.FillPath(b, path)
@@ -1048,11 +1078,31 @@ Public Class DeliveryForm
                 g.DrawPath(p, path)
             End Using
         End Using
+        Dim textLeft As Integer = r.X + Theme.S(6)
+        If locked Then
+            DrawPadlock(g, New Rectangle(r.X + Theme.S(7), r.Y + (r.Height - Theme.S(14)) \ 2, Theme.S(11), Theme.S(14)))
+            textLeft = r.X + Theme.S(20)
+        End If
         Dim text As String = If(name = "invoice", v.ToString("0.00", CultureInfo.InvariantCulture), Units.Number(v))
-        Dim fore As Color = If(v = 0D, Color.FromArgb(185, 185, 185), Theme.TextDark)
-        TextRenderer.DrawText(g, text, Theme.Body14, New Rectangle(r.X + Theme.S(6), r.Y, r.Width - Theme.S(12), r.Height), fore,
+        Dim fore As Color = If(v = 0D, Color.FromArgb(185, 185, 185), If(locked, Theme.TextMuted, Theme.TextDark))
+        TextRenderer.DrawText(g, text, Theme.Body14, New Rectangle(textLeft, r.Y, r.Right - Theme.S(6) - textLeft, r.Height), fore,
                               TextFormatFlags.Right Or TextFormatFlags.VerticalCenter Or TextFormatFlags.SingleLine Or TextFormatFlags.NoPadding)
         e.Handled = True
+    End Sub
+
+    ''' <summary>A small padlock: a rounded body and its shackle.</summary>
+    Private Shared Sub DrawPadlock(g As Graphics, box As Rectangle)
+        Dim bodyTop As Integer = box.Y + box.Height \ 2 - Theme.S(1)
+        Dim body As New Rectangle(box.X, bodyTop, box.Width, box.Bottom - bodyTop)
+        Dim shackle As New Rectangle(box.X + Theme.S(2), box.Y, box.Width - Theme.S(4), (bodyTop - box.Y) * 2)
+        Using p As New Pen(Theme.WaitAmber, Math.Max(1.5F, Theme.S(2) * 0.8F))
+            g.DrawArc(p, shackle, 180, 180)
+            g.DrawLine(p, shackle.X, shackle.Y + shackle.Height \ 2, shackle.X, bodyTop)
+            g.DrawLine(p, shackle.Right, shackle.Y + shackle.Height \ 2, shackle.Right, bodyTop)
+        End Using
+        Using b As New SolidBrush(Theme.WaitAmber), path As GraphicsPath = Theme.RoundedRect(body, Theme.S(2))
+            g.FillPath(b, path)
+        End Using
     End Sub
 
     Private Sub PaintItemCell(e As DataGridViewCellPaintingEventArgs, row As DataRowView)
@@ -1161,12 +1211,16 @@ Public Class DeliveryForm
     ''' <summary>One click on a box starts typing in it.</summary>
     Private Sub OnItemCellClick(sender As Object, e As DataGridViewCellEventArgs)
         If e.RowIndex < 0 OrElse Not IsEditable(e.ColumnIndex) OrElse _saving Then Return
+        If CostLockedAt(e.RowIndex, e.ColumnIndex) Then
+            ShowCheckMessage("The invoice cost is locked to the order. Double-click it if the invoice says a different price.")
+            Return
+        End If
         _grid.CurrentCell = _grid.Rows(e.RowIndex).Cells(e.ColumnIndex)
         _grid.BeginEdit(True)
     End Sub
 
     Private Sub OnItemBeginEdit(sender As Object, e As DataGridViewCellCancelEventArgs)
-        If Not IsEditable(e.ColumnIndex) OrElse _saving Then
+        If Not IsEditable(e.ColumnIndex) OrElse _saving OrElse CostLockedAt(e.RowIndex, e.ColumnIndex) Then
             e.Cancel = True
             Return
         End If
@@ -1342,6 +1396,7 @@ Public Class DeliveryForm
             Notify(Me, "Check item", "Could not save: " & ex.Message, MessageBoxIcon.Error)
         Finally
             _saving = False
+            _costOpen.Remove(itemId)   ' the invoice cost locks again (approved or refused)
             ' show what is saved now (a refused change goes back to the saved numbers), and stay on the same box
             ShowBatch()
             LoadBatches()
@@ -1827,6 +1882,10 @@ Public Class DeliveryForm
 
     Private Sub OnItemDoubleClick(sender As Object, e As DataGridViewCellEventArgs)
         If e.RowIndex < 0 OrElse Not _isDraft Then Return
+        If CostLockedAt(e.RowIndex, e.ColumnIndex) Then
+            If Not _saving Then UnlockCost(e.RowIndex, e.ColumnIndex)
+            Return
+        End If
         Dim row As DataRowView = SelectedItem()
         If row Is Nothing Then Return
         If _isChecking Then

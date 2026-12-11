@@ -746,6 +746,8 @@ Public Class CheckLineDialog
     Private ReadOnly _remove As New MaroonButton()
     Private ReadOnly _save As New MaroonButton()
     Private ReadOnly _cancel As New MaroonButton()
+    ' the invoice cost is locked to the order (like the phone) until "Invoice cost is different?" is confirmed
+    Private ReadOnly _linkUnlock As New LinkLabel()
 
     ''' <summary>After OK: a sentence for the audit trail, and whether the line was removed instead (nothing arrived).</summary>
     Public Property Summary As String = ""
@@ -816,29 +818,41 @@ Public Class CheckLineDialog
         _wrong.Location = New Point(x + Theme.S(176), Theme.S(240))
         _cost.Location = New Point(x, Theme.S(314))
         _price.Location = New Point(x + Theme.S(216), Theme.S(314))
+        _cost.IsReadOnly = True
+        _linkUnlock.AutoSize = True
+        _linkUnlock.Text = "Invoice cost is different" & If(_onOrder, " from the order", "") & "? Click here to unlock it"
+        _linkUnlock.Font = Theme.FontSmall
+        _linkUnlock.LinkColor = Theme.Maroon
+        _linkUnlock.ActiveLinkColor = Theme.MaroonDark
+        _linkUnlock.VisitedLinkColor = Theme.Maroon
+        _linkUnlock.LinkBehavior = LinkBehavior.AlwaysUnderline
+        _linkUnlock.Cursor = Cursors.Hand
+        _linkUnlock.Location = New Point(x, Theme.S(386))
+        AddHandler _linkUnlock.LinkClicked, AddressOf OnUnlockCost
+
         _preview.AutoSize = False
         _preview.Font = Theme.FontBase
         _preview.ForeColor = Theme.TextDark
-        _preview.SetBounds(x, Theme.S(392), Theme.S(540), Theme.S(44))
-        Message.SetBounds(x, Theme.S(438), Theme.S(540), Theme.S(36))
+        _preview.SetBounds(x, Theme.S(408), Theme.S(540), Theme.S(42))
+        Message.SetBounds(x, Theme.S(452), Theme.S(540), Theme.S(36))
 
         _remove.Text = "Nothing arrived"
         _remove.MakeDanger()
         _remove.Size = New Size(Theme.S(170), Theme.S(44))
-        _remove.Location = New Point(x, Theme.S(480))
+        _remove.Location = New Point(x, Theme.S(494))
         AddHandler _remove.Click, AddressOf OnRemove
         _cancel.Text = "Cancel"
         _cancel.MakeSecondary()
         _cancel.Size = New Size(Theme.S(130), Theme.S(44))
-        _cancel.Location = New Point(Theme.S(300), Theme.S(480))
+        _cancel.Location = New Point(Theme.S(300), Theme.S(494))
         AddHandler _cancel.Click, Sub(s, e) DialogResult = DialogResult.Cancel
         _save.Text = "Save"
         _save.Size = New Size(Theme.S(140), Theme.S(44))
-        _save.Location = New Point(Theme.S(440), Theme.S(480))
+        _save.Location = New Point(Theme.S(440), Theme.S(494))
         AddHandler _save.Click, AddressOf OnSave
 
-        Controls.AddRange(New Control() {_lblItem, _lblOrder, _arrived, _over, _damaged, _wrong, _cost, _price, _preview, _remove, _cancel, _save})
-        ClientSize = New Size(Theme.S(620), Theme.S(480) + Theme.S(44) + Theme.S(28))
+        Controls.AddRange(New Control() {_lblItem, _lblOrder, _arrived, _over, _damaged, _wrong, _cost, _linkUnlock, _price, _preview, _remove, _cancel, _save})
+        ClientSize = New Size(Theme.S(620), Theme.S(494) + Theme.S(44) + Theme.S(28))
         AcceptButton = _save
         CancelButton = _cancel
         UpdatePreview()
@@ -848,6 +862,18 @@ Public Class CheckLineDialog
         Dim d As Decimal = Convert.ToDecimal(v)
         Return If(d = 0D, "", d.ToString("0.###", CultureInfo.InvariantCulture))
     End Function
+
+    ''' <summary>Opens the cost box after a yes; the Admin's approval is asked when it is saved.</summary>
+    Private Sub OnUnlockCost(sender As Object, e As LinkLabelLinkClickedEventArgs)
+        If Not Confirm(Me, "Invoice cost is different?",
+                       "Only change the cost if the invoice really says a different price than " &
+                       If(_onOrder, "the order.", _company & " charged before.") & Environment.NewLine &
+                       "An Admin or the Superadmin must approve it, and it is recorded in the audit trail. Unlock the cost?",
+                       MessageBoxIcon.Warning) Then Return
+        _cost.IsReadOnly = False
+        _linkUnlock.Visible = False
+        _cost.FocusInput()
+    End Sub
 
     ''' <summary>Empty means 0.</summary>
     Private Shared Function Amount(f As InputField, ByRef v As Decimal) As Boolean
