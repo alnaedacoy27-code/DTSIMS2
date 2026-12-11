@@ -209,6 +209,10 @@ Public Class InventoryForm
         GridStyle.SetMinWidth(_grid.Columns("status"), Math.Max(_grid.Columns("status").MinimumWidth, Tags.Width("Out of stock") + Theme.S(20)))
         AddHandler _grid.CellPainting, AddressOf OnCellPainting
         AddHandler _grid.CellFormatting, AddressOf OnCellFormatting
+        ' the selling price is locked: double-click it to change it (an Admin approves)
+        _grid.ShowCellToolTips = True
+        AddHandler _grid.CellToolTipTextNeeded, AddressOf OnCellToolTip
+        AddHandler _grid.CellDoubleClick, AddressOf OnCellDoubleClick
 
         ListScreen.StyleEmpty(_empty)
 
@@ -375,7 +379,7 @@ Public Class InventoryForm
     Private Sub OnCellPainting(sender As Object, e As DataGridViewCellPaintingEventArgs)
         If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
         Dim colName As String = _grid.Columns(e.ColumnIndex).Name
-        If colName <> "item" AndAlso colName <> "status" AndAlso colName <> "stock" Then Return
+        If colName <> "item" AndAlso colName <> "status" AndAlso colName <> "stock" AndAlso colName <> "price" Then Return
         Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
         If row Is Nothing Then Return
 
@@ -383,6 +387,20 @@ Public Class InventoryForm
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias
 
         Dim c As Rectangle = e.CellBounds
+        If colName = "price" Then
+            ' the price with a small padlock in front of it
+            Dim text As String = Convert.ToString(e.FormattedValue)
+            Dim font As Font = If(e.CellStyle.Font, _grid.Font)
+            Dim tw As Integer = TextRenderer.MeasureText(text, font, Size.Empty, TextFormatFlags.NoPadding).Width
+            Dim lockW As Integer = Theme.S(10)
+            Dim lockH As Integer = Theme.S(13)
+            Dim lockX As Integer = Math.Max(c.X + Theme.S(6), c.Right - Theme.S(16) - tw - Theme.S(6) - lockW)
+            ListScreen.PaintPadlock(e.Graphics, New Rectangle(lockX, c.Y + (c.Height - lockH) \ 2, lockW, lockH))
+            TextRenderer.DrawText(e.Graphics, text, font, New Rectangle(c.X, c.Y, c.Width - Theme.S(16), c.Height), Theme.TextDark,
+                                  TextFormatFlags.Right Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine)
+            e.Handled = True
+            Return
+        End If
         Dim qty As Decimal = Convert.ToDecimal(row("qty_on_hand"))
         Dim limit As Decimal = Convert.ToDecimal(row("low_stock_threshold"))
         Dim status As String = InventoryRepository.StatusOf(qty, limit)
@@ -414,6 +432,22 @@ Public Class InventoryForm
                 Tags.Paint(e.Graphics, New Rectangle(c.X + Theme.S(10), c.Y + (c.Height - Tags.Height()) \ 2, tw, Tags.Height()), status, kind)
         End Select
         e.Handled = True
+    End Sub
+
+    Private Sub OnCellToolTip(sender As Object, e As DataGridViewCellToolTipTextNeededEventArgs)
+        If e.RowIndex >= 0 AndAlso e.ColumnIndex >= 0 AndAlso _grid.Columns(e.ColumnIndex).Name = "price" Then
+            e.ToolTipText = "Locked. Double-click to change the selling price (an Admin or the Superadmin approves)."
+        End If
+    End Sub
+
+    ''' <summary>Double-click a selling price: change it, with an Admin's approval.</summary>
+    Private Sub OnCellDoubleClick(sender As Object, e As DataGridViewCellEventArgs)
+        If e.RowIndex < 0 OrElse e.ColumnIndex < 0 OrElse _grid.Columns(e.ColumnIndex).Name <> "price" Then Return
+        Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
+        If row Is Nothing Then Return
+        Using dlg As New SellingPriceDialog(row)
+            If dlg.ShowDialog(OwnerOf(Me)) = DialogResult.OK Then LoadInventory()
+        End Using
     End Sub
 
     Private Sub OnCellFormatting(sender As Object, e As DataGridViewCellFormattingEventArgs)

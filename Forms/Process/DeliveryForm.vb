@@ -1080,7 +1080,7 @@ Public Class DeliveryForm
         End Using
         Dim textLeft As Integer = r.X + Theme.S(6)
         If locked Then
-            DrawPadlock(g, New Rectangle(r.X + Theme.S(7), r.Y + (r.Height - Theme.S(14)) \ 2, Theme.S(11), Theme.S(14)))
+            ListScreen.PaintPadlock(g, New Rectangle(r.X + Theme.S(7), r.Y + (r.Height - Theme.S(14)) \ 2, Theme.S(11), Theme.S(14)))
             textLeft = r.X + Theme.S(20)
         End If
         Dim text As String = If(name = "invoice", v.ToString("0.00", CultureInfo.InvariantCulture), Units.Number(v))
@@ -1088,21 +1088,6 @@ Public Class DeliveryForm
         TextRenderer.DrawText(g, text, Theme.Body14, New Rectangle(textLeft, r.Y, r.Right - Theme.S(6) - textLeft, r.Height), fore,
                               TextFormatFlags.Right Or TextFormatFlags.VerticalCenter Or TextFormatFlags.SingleLine Or TextFormatFlags.NoPadding)
         e.Handled = True
-    End Sub
-
-    ''' <summary>A small padlock: a rounded body and its shackle.</summary>
-    Private Shared Sub DrawPadlock(g As Graphics, box As Rectangle)
-        Dim bodyTop As Integer = box.Y + box.Height \ 2 - Theme.S(1)
-        Dim body As New Rectangle(box.X, bodyTop, box.Width, box.Bottom - bodyTop)
-        Dim shackle As New Rectangle(box.X + Theme.S(2), box.Y, box.Width - Theme.S(4), (bodyTop - box.Y) * 2)
-        Using p As New Pen(Theme.WaitAmber, Math.Max(1.5F, Theme.S(2) * 0.8F))
-            g.DrawArc(p, shackle, 180, 180)
-            g.DrawLine(p, shackle.X, shackle.Y + shackle.Height \ 2, shackle.X, bodyTop)
-            g.DrawLine(p, shackle.Right, shackle.Y + shackle.Height \ 2, shackle.Right, bodyTop)
-        End Using
-        Using b As New SolidBrush(Theme.WaitAmber), path As GraphicsPath = Theme.RoundedRect(body, Theme.S(2))
-            g.FillPath(b, path)
-        End Using
     End Sub
 
     Private Sub PaintItemCell(e As DataGridViewCellPaintingEventArgs, row As DataRowView)

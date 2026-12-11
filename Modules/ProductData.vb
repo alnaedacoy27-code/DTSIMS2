@@ -259,4 +259,83 @@ Public Module ProductRepository
         End Try
     End Function
 
+    ''' <summary>
+    ''' Changes the selling price of one product (already approved by an Admin). Lines of deliveries not sent yet
+    ''' ('draft' or 'checking') get the new price too, so sending them later does not put the old price back.
+    ''' expectedOld: the price the user saw; if someone changed it meanwhile, nothing is saved (Changed).
+    ''' batches: the batch numbers whose lines were updated.
+    ''' </summary>
+    Public Function ChangeSellingPrice(productId As Integer, expectedOld As Decimal, newPrice As Decimal,
+                                       ByRef batches As List(Of String)) As SellingPriceResult
+        batches = New List(Of String)()
+        Using conn As MySqlConnection = Db.OpenConnection()
+            Using tx As MySqlTransaction = conn.BeginTransaction()
+                Try
+                    Dim cur As Object
+                    Using cmd As New MySqlCommand("SELECT selling_price FROM products WHERE id = @p FOR UPDATE", conn, tx)
+                        cmd.Parameters.AddWithValue("@p", productId)
+                        cur = cmd.ExecuteScalar()
+                    End Using
+                    If cur Is Nothing OrElse cur Is DBNull.Value Then
+                        tx.Rollback()
+                        Return SellingPriceResult.NotFound
+                    End If
+                    If Convert.ToDecimal(cur) <> expectedOld Then
+                        tx.Rollback()
+                        Return SellingPriceResult.Changed
+                    End If
+                    Using cmd As New MySqlCommand("UPDATE products SET selling_price = @s WHERE id = @p", conn, tx)
+                        cmd.Parameters.AddWithValue("@s", newPrice)
+                        cmd.Parameters.AddWithValue("@p", productId)
+                        cmd.ExecuteNonQuery()
+                    End Using
+
+                    Dim lines As New DataTable()
+                    Using cmd As New MySqlCommand(
+                        "SELECT i.id, i.delivery_id, i.qty, i.line_cost, d.batch_no FROM delivery_items i " &
+                        "INNER JOIN deliveries d ON d.id = i.delivery_id " &
+                        "WHERE i.product_id = @p AND d.status IN ('draft', 'checking') FOR UPDATE", conn, tx)
+                        cmd.Parameters.AddWithValue("@p", productId)
+                        Using a As New MySqlDataAdapter(cmd)
+                            a.Fill(lines)
+                        End Using
+                    End Using
+                    Dim touched As New HashSet(Of Integer)()
+                    For Each r As DataRow In lines.Rows
+                        Using cmd As New MySqlCommand("UPDATE delivery_items SET selling_price = @s, expected_profit = @ep WHERE id = @i", conn, tx)
+                            cmd.Parameters.AddWithValue("@s", newPrice)
+                            cmd.Parameters.AddWithValue("@ep", SellingPriceRules.LineProfit(Convert.ToDecimal(r("qty")), newPrice, Convert.ToDecimal(r("line_cost"))))
+                            cmd.Parameters.AddWithValue("@i", Convert.ToInt32(r("id")))
+                            cmd.ExecuteNonQuery()
+                        End Using
+                        Dim batchId As Integer = Convert.ToInt32(r("delivery_id"))
+                        If touched.Add(batchId) Then batches.Add(r("batch_no").ToString())
+                    Next
+                    For Each batchId As Integer In touched
+                        Using cmd As New MySqlCommand(
+                            "UPDATE deliveries SET expected_profit = " &
+                            "(SELECT COALESCE(SUM(expected_profit), 0) FROM delivery_items WHERE delivery_id = @b) WHERE id = @b", conn, tx)
+                            cmd.Parameters.AddWithValue("@b", batchId)
+                            cmd.ExecuteNonQuery()
+                        End Using
+                    Next
+                    tx.Commit()
+                    Return SellingPriceResult.Ok
+                Catch ex As MySqlException
+                    tx.Rollback()
+                    batches.Clear()
+                    Return SellingPriceResult.Failed
+                End Try
+            End Using
+        End Using
+    End Function
+
 End Module
+
+Public Enum SellingPriceResult
+    Ok
+    ''' <summary>Someone changed the price on another computer meanwhile.</summary>
+    Changed
+    NotFound
+    Failed
+End Enum

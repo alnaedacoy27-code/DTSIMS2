@@ -1439,4 +1439,22 @@ Public Module ListScreen
         e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground Or DataGridViewPaintParts.Border)
     End Sub
 
+    ''' <summary>A small amber padlock for a locked value (double-click to change it): a rounded body and its shackle.</summary>
+    Public Sub PaintPadlock(g As Graphics, box As Rectangle)
+        Dim bodyTop As Integer = box.Y + box.Height \ 2 - Theme.S(1)
+        Dim body As New Rectangle(box.X, bodyTop, box.Width, box.Bottom - bodyTop)
+        Dim shackle As New Rectangle(box.X + Theme.S(2), box.Y, box.Width - Theme.S(4), (bodyTop - box.Y) * 2)
+        Dim mode As SmoothingMode = g.SmoothingMode
+        g.SmoothingMode = SmoothingMode.AntiAlias
+        Using p As New Pen(Theme.WaitAmber, Math.Max(1.5F, Theme.S(2) * 0.8F))
+            g.DrawArc(p, shackle, 180, 180)
+            g.DrawLine(p, shackle.X, shackle.Y + shackle.Height \ 2, shackle.X, bodyTop)
+            g.DrawLine(p, shackle.Right, shackle.Y + shackle.Height \ 2, shackle.Right, bodyTop)
+        End Using
+        Using b As New SolidBrush(Theme.WaitAmber), path As GraphicsPath = Theme.RoundedRect(body, Theme.S(2))
+            g.FillPath(b, path)
+        End Using
+        g.SmoothingMode = mode
+    End Sub
+
 End Module

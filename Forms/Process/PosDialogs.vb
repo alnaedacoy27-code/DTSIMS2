@@ -516,13 +516,18 @@ Public Module PriceChangeApproval
 
     ''' <summary>True when the change is approved; approverName is who approved it (for the audit trail).</summary>
     Public Function Ask(screen As Form, summary As String, area As String, ByRef approverName As String) As Boolean
+        Return Ask(screen, summary, area, "supplier price change", approverName)
+    End Function
+
+    ''' <summary>what: what is approved, e.g. "selling price change".</summary>
+    Public Function Ask(screen As Form, summary As String, area As String, what As String, ByRef approverName As String) As Boolean
         approverName = ""
         Dim role As String = Permissions.NormalizeRole(AppSession.Role)
         If role = "admin" OrElse role = "superadmin" Then
             approverName = AppSession.FullName
             Return True
         End If
-        Using ap As New ApprovalDialog(summary, "supplier price change", area)
+        Using ap As New ApprovalDialog(summary, what, area)
             If ap.ShowDialog(OwnerOf(screen)) <> DialogResult.OK Then Return False
             approverName = ap.ApproverName
             Return True
