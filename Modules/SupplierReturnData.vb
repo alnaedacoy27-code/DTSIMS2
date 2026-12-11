@@ -125,6 +125,19 @@ Public Module SupplierReturnRepository
             "WHERE di.product_id = @p AND di.qty_remaining > 0 ORDER BY d.sent_at, di.id", Db.Params("@p", productId))
     End Function
 
+    ''' <summary>
+    ''' The suppliers that delivered this product before (a sent delivery): only they can take it back.
+    ''' id, company_name, company_address.
+    ''' </summary>
+    Public Function GetSuppliersFor(productId As Integer) As DataTable
+        Return Db.Table(HistorySuppliersSql & "ORDER BY s.company_name, s.company_address", Db.Params("@p", productId))
+    End Function
+
+    Private Const HistorySuppliersSql As String =
+        "SELECT s.id, s.company_name, s.company_address FROM suppliers s " &
+        "WHERE EXISTS (SELECT 1 FROM deliveries d INNER JOIN delivery_items di ON di.delivery_id = d.id " &
+        "WHERE d.supplier_id = s.id AND d.status = 'sent' AND di.product_id = @p) "
+
     ''' <summary>id, name, measurement, unit, barcode, qty_on_hand, cost_price (or Nothing).</summary>
     Public Function GetProduct(productId As Integer) As DataRow
         Dim dt As DataTable = Db.Table(
@@ -212,7 +225,8 @@ Public Module SupplierReturnRepository
                         unitCost = Convert.ToDecimal(it.Rows(0)("cost_price"))
                         Run(conn, tx, "UPDATE delivery_items SET qty_remaining = qty_remaining - @q WHERE id = @i", "@q", qty, "@i", deliveryItemId)
                     Else
-                        Dim sup As Object = Scalar(conn, tx, "SELECT id FROM suppliers WHERE id = @s", "@s", supplierId)
+                        ' only a supplier that delivered this product before
+                        Dim sup As Object = Scalar(conn, tx, HistorySuppliersSql & "AND s.id = @s", "@p", productId, "@s", supplierId)
                         If sup Is Nothing OrElse sup Is DBNull.Value Then
                             tx.Rollback()
                             Return ReturnResult.Invalid

@@ -67,7 +67,8 @@ Public Class MarkDamagedDialog
         AddHandler _from.ValueChanged, AddressOf OnFromChanged
 
         Dim sups As New List(Of String)()
-        For Each s As DataRow In DeliveryRepository.GetSupplierChoices().Rows
+        ' only the suppliers that delivered this item before
+        For Each s As DataRow In SupplierReturnRepository.GetSuppliersFor(productId).Rows
             _supplierIds.Add(Convert.ToInt32(s("id")))
             Dim addr As String = s("company_address").ToString()
             sups.Add(s("company_name").ToString() & If(addr.Length > 0, "  -  " & addr, ""))
@@ -159,6 +160,9 @@ Public Class MarkDamagedDialog
             problem = If(BatchIndex() >= 0, "Only " & Units.Format(MaxQty(), _unit) & " is left from this delivery.",
                          "Only " & Units.Format(_stock, _unit) & " is in stock.")
         End If
+        If problem.Length = 0 AndAlso BatchIndex() < 0 AndAlso _supplierIds.Count = 0 Then
+            problem = "No supplier has delivered " & _label & " yet, so there is no one to send it back to."
+        End If
         If problem.Length = 0 AndAlso BatchIndex() < 0 AndAlso _supplier.SelectedIndex < 0 Then problem = "Choose the supplier to send it back to."
         If problem.Length > 0 Then
             ShowMessage(problem, True)
@@ -189,7 +193,7 @@ Public Class MarkDamagedDialog
             Case ReturnResult.NotFound
                 ShowMessage("This product or delivery no longer exists.", True)
             Case ReturnResult.Invalid
-                ShowMessage("Check the quantity and the supplier.", True)
+                ShowMessage("Check the quantity, and choose a supplier that delivered this item before.", True)
             Case Else
                 ShowMessage("Could not save. Try again.", True)
         End Select
