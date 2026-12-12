@@ -24,6 +24,12 @@ Public Module PurchaseOrderMath
         Return arrived - over - damaged - wrong
     End Function
 
+    ''' <summary>Extra quantity on an order delivery, calculated from what arrived and was still owed.</summary>
+    Public Function Over(arrived As Decimal, owed As Decimal, onOrder As Boolean) As Decimal
+        If Not onOrder Then Return 0D
+        Return Math.Max(0D, arrived - Math.Max(0D, owed))
+    End Function
+
     ''' <summary>"" when the checked quantities make sense for the unit; otherwise what is wrong.</summary>
     Public Function CheckProblem(arrived As Decimal, over As Decimal, damaged As Decimal, wrong As Decimal, unit As Object) As String
         Dim p As String = Units.Problem(arrived, unit)

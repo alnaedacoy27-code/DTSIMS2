@@ -18,6 +18,14 @@ Public Class PurchaseOrderMathTests
     End Sub
 
     <TestMethod>
+    Public Sub Over_IsCalculatedFromArrivedAndStillOwed()
+        Assert.AreEqual(1D, PurchaseOrderMath.Over(21D, 20D, True))
+        Assert.AreEqual(0D, PurchaseOrderMath.Over(20D, 20D, True))
+        Assert.AreEqual(0D, PurchaseOrderMath.Over(12D, 20D, True))
+        Assert.AreEqual(0D, PurchaseOrderMath.Over(21D, 20D, False))
+    End Sub
+
+    <TestMethod>
     Public Sub CheckProblem_AcceptsAValidLine()
         Assert.AreEqual("", PurchaseOrderMath.CheckProblem(56D, 6D, 0D, 0D, "piece"))
         Assert.AreEqual("", PurchaseOrderMath.CheckProblem(12.5D, 0D, 0.25D, 0D, "kilo"))

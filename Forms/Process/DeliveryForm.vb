@@ -102,7 +102,7 @@ Public Class DeliveryForm
     Private ReadOnly _linkUnlock As New LinkLabel()
 
     ' the columns typed into while checking a batch from an order
-    Private Shared ReadOnly EditableColumns As String() = {"qty", "over", "damaged", "wrong", "invoice"}
+    Private Shared ReadOnly EditableColumns As String() = {"qty", "damaged", "wrong", "invoice", "price"}
     ' lines whose invoice cost box was unlocked ("Invoice cost is different?"); like the phone, the box is
     ' locked to the order's cost until then, and locks again once the line is saved
     Private ReadOnly _costOpen As New HashSet(Of Integer)()
@@ -326,7 +326,7 @@ Public Class DeliveryForm
         AddGridColumn("size", "SIZE", "measurement", 9, False)
         AddGridColumn("owed", "STILL OWED", "owed_before", 9, True)
         AddGridColumn("qty", "QUANTITY", "qty", 9, True)
-        AddGridColumn("over", "OVER", "qty_over", 8, True)
+        AddGridColumn("over", "OVER (CALCULATED)", "qty_over", 8, True)
         AddGridColumn("damaged", "DAMAGED", "qty_damaged", 8, True)
         AddGridColumn("wrong", "WRONG ITEM", "qty_wrong", 8, True)
         AddGridColumn("usable", "GOOD", "", 8, True)
@@ -748,8 +748,15 @@ Public Class DeliveryForm
         _poNo = hdr("po_no").ToString()
         If _items IsNot Nothing AndAlso Not _items.Columns.Contains("back") Then
             _items.Columns.Add("back", GetType(Decimal))
+        End If
+        If _items IsNot Nothing Then
             For Each r As DataRow In _items.Rows
-                r("back") = Convert.ToDecimal(r("qty_over")) + Convert.ToDecimal(r("qty_damaged")) + Convert.ToDecimal(r("qty_wrong"))
+                If _isChecking Then
+                    r("qty_over") = PurchaseOrderMath.Over(Convert.ToDecimal(r("qty")), Convert.ToDecimal(r("owed_before")), Convert.ToInt64(r("on_order")) <> 0)
+                End If
+                If _items.Columns.Contains("back") Then
+                    r("back") = Convert.ToDecimal(r("qty_over")) + Convert.ToDecimal(r("qty_damaged")) + Convert.ToDecimal(r("qty_wrong"))
+                End If
             Next
         End If
 
@@ -927,7 +934,7 @@ Public Class DeliveryForm
             New TileItem("Cost differences", If(diffLines = 0, "None", If(diffValue >= 0D, "+", "-") & Currency.Format(Math.Abs(diffValue))),
                          If(diffLines = 0, "Matches the order", diffLines.ToString() & If(diffLines = 1, " item", " items") & ", asks you to confirm"),
                          If(diffLines = 0, TagKind.Green, TagKind.Amber))})
-        _note.Text = "Enter **Arrived**, **Over**, **Damaged** and **Wrong item**; changes save when you leave a box. " &
+        _note.Text = "Enter **Arrived**, **Damaged**, **Wrong item** and **Selling price**; Over is calculated from the order. Changes save when you leave a box. " &
                      "Double-click **Invoice cost** to request approval. Send to inventory adds good items to stock."
     End Sub
 
@@ -1242,6 +1249,12 @@ Public Class DeliveryForm
             ElseIf v <> Math.Round(v, 2) OrElse v > 9999999.99D Then
                 problem = "The invoice cost has at most 2 decimals."
             End If
+        ElseIf _grid.Columns(e.ColumnIndex).Name = "price" Then
+            If v <= 0D Then
+                problem = "The selling price must be more than zero."
+            ElseIf v <> Math.Round(v, 2) OrElse v > 9999999.99D Then
+                problem = "The selling price has at most 2 decimals."
+            End If
         ElseIf v > 0D Then
             problem = Units.Problem(v, row("unit"))
         End If
@@ -1308,7 +1321,8 @@ Public Class DeliveryForm
             Dim pack As Decimal = Math.Max(0.001D, Convert.ToDecimal(r("pack_size")))
             Dim refCost As Decimal = If(onOrder, Convert.ToDecimal(r("ordered_cost")), -1D)
             Dim a As Decimal = Convert.ToDecimal(r("qty"))
-            Dim o As Decimal = Convert.ToDecimal(r("qty_over"))
+            Dim o As Decimal = PurchaseOrderMath.Over(a, Convert.ToDecimal(r("owed_before")), onOrder)
+            r("qty_over") = o
             Dim d As Decimal = Convert.ToDecimal(r("qty_damaged"))
             Dim w As Decimal = Convert.ToDecimal(r("qty_wrong"))
             Dim c As Decimal = Convert.ToDecimal(r("entered_cost"))

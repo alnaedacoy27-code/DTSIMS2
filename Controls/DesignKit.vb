@@ -96,7 +96,7 @@ Public Module Tags
         Dim back As Color, fore As Color
         Colors(kind, back, fore)
         g.SmoothingMode = SmoothingMode.AntiAlias
-        Using path As GraphicsPath = Theme.RoundedRect(r, Math.Max(2, Math.Min(Theme.S(10), r.Height \ 2)))
+        Using path As GraphicsPath = Theme.RoundedRect(r, Math.Max(2, Math.Min(Theme.S(4), r.Height \ 2)))
             Using b As New SolidBrush(back)
                 g.FillPath(b, path)
             End Using

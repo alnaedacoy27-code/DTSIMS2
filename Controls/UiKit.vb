@@ -15,7 +15,7 @@ Imports System.Windows.Forms
 ''' <summary>Rounded "pill" labels (role, status ...) and their colors.</summary>
 Public Module Pills
 
-    ' the design's tag: 12px semibold, padding 2 by 9, radius 10
+    ' compact status labels: 12px semibold, padding 2 by 9, radius 4
     Private ReadOnly PillFont As Font = Theme.FontPx(12, True)
 
     Public Function Measure(text As String) As Integer
@@ -30,7 +30,7 @@ Public Module Pills
 
     Public Sub PaintPill(g As Graphics, r As Rectangle, text As String, back As Color, fore As Color)
         g.SmoothingMode = SmoothingMode.AntiAlias
-        Using path As GraphicsPath = Theme.RoundedRect(r, Math.Max(2, Math.Min(Theme.S(10), r.Height \ 2)))
+        Using path As GraphicsPath = Theme.RoundedRect(r, Math.Max(2, Math.Min(Theme.S(4), r.Height \ 2)))
             Using b As New SolidBrush(back)
                 g.FillPath(b, path)
             End Using

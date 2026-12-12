@@ -473,7 +473,8 @@ Public Module DeliveryRepository
                         Return BatchResult.NotDraft
                     End If
                     Dim line As DataTable = Rows(conn, tx,
-                        "SELECT di.product_id, di.po_item_id, di.cost_mode, di.pack_size, p.unit, COALESCE(i.cost_price, -1) AS ordered_cost " &
+                        "SELECT di.product_id, di.po_item_id, di.cost_mode, di.pack_size, p.unit, COALESCE(i.cost_price, -1) AS ordered_cost, " &
+                        "IF(i.id IS NULL, 0, GREATEST(0, i.qty - " & PurchaseOrderRepository.ReceivedSql & " - " & PurchaseOrderRepository.WrittenOffSql & ")) AS owed " &
                         "FROM delivery_items di INNER JOIN products p ON p.id = di.product_id " &
                         "LEFT JOIN purchase_order_items i ON i.id = di.po_item_id " &
                         "WHERE di.id = @i AND di.delivery_id = @b FOR UPDATE", "@i", itemId, "@b", batchId)
@@ -483,6 +484,7 @@ Public Module DeliveryRepository
                     End If
                     Dim r As DataRow = line.Rows(0)
                     Dim unit As String = Units.Normalize(r("unit"))
+                    over = PurchaseOrderMath.Over(arrived, Convert.ToDecimal(r("owed")), r("po_item_id") IsNot DBNull.Value)
                     If PurchaseOrderMath.CheckProblem(arrived, over, damaged, wrong, unit).Length > 0 Then
                         tx.Rollback()
                         Return BatchResult.Invalid
@@ -553,10 +555,17 @@ Public Module DeliveryRepository
                             tx.Rollback()
                             Return BatchResult.OrderClosed
                         End If
+                        ' Older checking drafts may still contain the formerly editable Over amount.
+                        ' Recalculate it from the outstanding order quantity before any stock or return rows are created.
+                        Run(conn, tx,
+                            "UPDATE delivery_items di LEFT JOIN purchase_order_items i ON i.id = di.po_item_id " &
+                            "SET di.qty_over = IF(i.id IS NULL, 0, GREATEST(0, di.qty - GREATEST(0, i.qty - " &
+                            PurchaseOrderRepository.ReceivedSql & " - " & PurchaseOrderRepository.WrittenOffSql & "))) " &
+                            "WHERE di.delivery_id = @b", "@b", batchId)
                     End If
 
                     Dim items As DataTable = Rows(conn, tx,
-                        "SELECT id, product_id, qty, cost_price, selling_price, qty_over, qty_damaged, qty_wrong FROM delivery_items " &
+                        "SELECT id, product_id, po_item_id, qty, cost_price, selling_price, qty_over, qty_damaged, qty_wrong FROM delivery_items " &
                         "WHERE delivery_id = @b ORDER BY id", "@b", batchId)
                     If items.Rows.Count = 0 Then
                         tx.Rollback()

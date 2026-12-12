@@ -748,7 +748,6 @@ Public Class CheckLineDialog
     Private ReadOnly _lblItem As New Label()
     Private ReadOnly _lblOrder As New Label()
     Private ReadOnly _arrived As New InputField("Arrived", InputKind.WholeNumber, 160, True)
-    Private ReadOnly _over As New InputField("Over (more than ordered)", InputKind.WholeNumber, 200, False)
     Private ReadOnly _damaged As New InputField("Damaged", InputKind.WholeNumber, 160, False)
     Private ReadOnly _wrong As New InputField("Wrong item", InputKind.WholeNumber, 160, False)
     Private ReadOnly _cost As New InputField("Invoice cost", InputKind.Money, 200, True)
@@ -779,7 +778,7 @@ Public Class CheckLineDialog
         _company = company
         Dim size As String = line("measurement").ToString()
         _name = line("name").ToString() & If(size.Length > 0, " " & size, "")
-        Subtitle = "Type only what is different from the order. Over, damaged and wrong items go back to " & company & "."
+        Subtitle = "Enter what arrived and mark damaged or wrong items. Extra items are calculated from the order and go back to " & company & "."
 
         Dim x As Integer = Theme.S(40)
         _lblItem.AutoSize = False
@@ -798,7 +797,7 @@ Public Class CheckLineDialog
             "Not on the order: added by hand")
 
         Dim kind As InputKind = If(Units.IsKilo(_unit), InputKind.Weight, InputKind.WholeNumber)
-        For Each f As InputField In {_arrived, _over, _damaged, _wrong}
+        For Each f As InputField In {_arrived, _damaged, _wrong}
             f.Kind = kind
             f.MaxNumber = Units.MaxQty
             f.MinNumber = 0D
@@ -816,7 +815,6 @@ Public Class CheckLineDialog
 
         Dim inv As CultureInfo = CultureInfo.InvariantCulture
         _arrived.Value = Convert.ToDecimal(line("qty")).ToString("0.###", inv)
-        _over.Value = NonZero(line("qty_over"))
         _damaged.Value = NonZero(line("qty_damaged"))
         _wrong.Value = NonZero(line("qty_wrong"))
         _cost.Value = Convert.ToDecimal(line("entered_cost")).ToString("0.00", inv)
@@ -824,9 +822,8 @@ Public Class CheckLineDialog
         _price.Value = If(p > 0D, p.ToString("0.00", inv), "")
 
         _arrived.Location = New Point(x, Theme.S(166))
-        _over.Location = New Point(x + Theme.S(176), Theme.S(166))
-        _damaged.Location = New Point(x, Theme.S(240))
-        _wrong.Location = New Point(x + Theme.S(176), Theme.S(240))
+        _damaged.Location = New Point(x + Theme.S(176), Theme.S(166))
+        _wrong.Location = New Point(x, Theme.S(240))
         _cost.Location = New Point(x, Theme.S(314))
         _price.Location = New Point(x + Theme.S(216), Theme.S(314))
         _cost.IsReadOnly = True
@@ -844,26 +841,26 @@ Public Class CheckLineDialog
         _preview.AutoSize = False
         _preview.Font = Theme.FontBase
         _preview.ForeColor = Theme.TextDark
-        _preview.SetBounds(x, Theme.S(408), Theme.S(540), Theme.S(42))
-        Message.SetBounds(x, Theme.S(452), Theme.S(540), Theme.S(36))
+        _preview.SetBounds(x, Theme.S(408), Theme.S(540), Theme.S(66))
+        Message.SetBounds(x, Theme.S(478), Theme.S(540), Theme.S(36))
 
         _remove.Text = "Nothing arrived"
         _remove.MakeDanger()
         _remove.Size = New Size(Theme.S(170), Theme.S(44))
-        _remove.Location = New Point(x, Theme.S(494))
+        _remove.Location = New Point(x, Theme.S(522))
         AddHandler _remove.Click, AddressOf OnRemove
         _cancel.Text = "Cancel"
         _cancel.MakeSecondary()
         _cancel.Size = New Size(Theme.S(130), Theme.S(44))
-        _cancel.Location = New Point(Theme.S(300), Theme.S(494))
+        _cancel.Location = New Point(Theme.S(300), Theme.S(522))
         AddHandler _cancel.Click, Sub(s, e) DialogResult = DialogResult.Cancel
         _save.Text = "Save"
         _save.Size = New Size(Theme.S(140), Theme.S(44))
-        _save.Location = New Point(Theme.S(440), Theme.S(494))
+        _save.Location = New Point(Theme.S(440), Theme.S(522))
         AddHandler _save.Click, AddressOf OnSave
 
-        Controls.AddRange(New Control() {_lblItem, _lblOrder, _arrived, _over, _damaged, _wrong, _cost, _linkUnlock, _price, _preview, _remove, _cancel, _save})
-        ClientSize = New Size(Theme.S(620), Theme.S(494) + Theme.S(44) + Theme.S(28))
+        Controls.AddRange(New Control() {_lblItem, _lblOrder, _arrived, _damaged, _wrong, _cost, _linkUnlock, _price, _preview, _remove, _cancel, _save})
+        ClientSize = New Size(Theme.S(620), Theme.S(522) + Theme.S(44) + Theme.S(28))
         AcceptButton = _save
         CancelButton = _cancel
         UpdatePreview()
@@ -904,11 +901,12 @@ Public Class CheckLineDialog
     End Function
 
     Private Sub UpdatePreview()
-        Dim a, o, d, w As Decimal
-        If Not (Amount(_arrived, a) AndAlso Amount(_over, o) AndAlso Amount(_damaged, d) AndAlso Amount(_wrong, w)) Then
+        Dim a, d, w As Decimal
+        If Not (Amount(_arrived, a) AndAlso Amount(_damaged, d) AndAlso Amount(_wrong, w)) Then
             _preview.Text = ""
             Return
         End If
+        Dim o As Decimal = PurchaseOrderMath.Over(a, _owed, _onOrder)
         Dim problem As String = PurchaseOrderMath.CheckProblem(a, o, d, w, _unit)
         If problem.Length > 0 Then
             _preview.ForeColor = Theme.AlertRed
@@ -918,8 +916,17 @@ Public Class CheckLineDialog
         Dim unitCost As Decimal = 0D
         Dim hasCost As Boolean = UnitCostTyped(unitCost)
         _preview.ForeColor = Theme.TextDark
-        _preview.Text = "Good, into stock: " & Units.Format(PurchaseOrderMath.Good(a, o, d, w), _unit)
+        Dim good As Decimal = PurchaseOrderMath.Good(a, o, d, w)
+        _preview.Text = "Over (calculated): " & Units.Format(o, _unit) & "   |   Good, into stock: " & Units.Format(good, _unit)
         If o + d + w > 0D Then _preview.Text &= "   |   Back to the supplier: " & Units.Format(o + d + w, _unit)
+        Dim sellingPrice As Decimal
+        If hasCost AndAlso Amount(_price, sellingPrice) AndAlso sellingPrice > 0D Then
+            Dim enteredCost As Decimal
+            Dim lineCost As Decimal = If(Amount(_cost, enteredCost), PurchaseOrderMath.LineCost(a, _byPack, enteredCost, _pack), 0D)
+            Dim sales As Decimal = Units.LineTotal(a, sellingPrice)
+            _preview.Text &= Environment.NewLine & "Expected sales: " & Currency.Format(sales) &
+                             "   |   Expected profit: " & Currency.Format(sales - lineCost)
+        End If
         If _onOrder Then
             _preview.Text &= Environment.NewLine & PurchaseOrderMath.CheckNote(_owed, a, o, d, w, _refCost, If(hasCost, unitCost, _refCost), _unit)
         End If
@@ -935,17 +942,18 @@ Public Class CheckLineDialog
 
     Private Sub OnSave(sender As Object, e As EventArgs)
         ShowMessage("", False)
-        Dim problem As String = InputField.CheckAll(_arrived, _over, _damaged, _wrong, _cost, _price)
+        Dim problem As String = InputField.CheckAll(_arrived, _damaged, _wrong, _cost, _price)
         If problem.Length > 0 Then
             ShowMessage(problem, True)
             Return
         End If
-        Dim a, o, d, w, c, p As Decimal
-        If Not (Amount(_arrived, a) AndAlso Amount(_over, o) AndAlso Amount(_damaged, d) AndAlso Amount(_wrong, w) AndAlso
+        Dim a, d, w, c, p As Decimal
+        If Not (Amount(_arrived, a) AndAlso Amount(_damaged, d) AndAlso Amount(_wrong, w) AndAlso
                 Amount(_cost, c) AndAlso Amount(_price, p)) Then
             ShowMessage("Use numbers only.", True)
             Return
         End If
+        Dim o As Decimal = PurchaseOrderMath.Over(a, _owed, _onOrder)
         problem = PurchaseOrderMath.CheckProblem(a, o, d, w, _unit)
         If problem.Length > 0 Then
             ShowMessage(problem, True)
