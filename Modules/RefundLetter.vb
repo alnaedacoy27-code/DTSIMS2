@@ -232,9 +232,25 @@ Public Module RefundLetter
             c.BeginPage()
             y = Margin
         End If
+        Dim hasOver As Boolean = False
+        Dim hasOther As Boolean = False
+        For Each line As DataRow In m.Lines.Rows
+            If line("reason").ToString() = SupplierReturnRepository.Over Then
+                hasOver = True
+            Else
+                hasOther = True
+            End If
+        Next
+        Dim closing As String
+        If hasOver AndAlso Not hasOther Then
+            closing = "The excess items listed above were not ordered or charged. Please arrange their return or collection. Kindly quote the number " & m.RequestNo
+        Else
+            closing = "Please issue a supplier credit for " & Php(m.Total) & " or arrange good replacement items."
+            If hasOver Then closing &= " Excess items were not charged and are listed for return only."
+            closing &= " Kindly quote the number " & m.RequestNo
+        End If
         y = Paragraph(c, x, y, w,
-            "Please issue a supplier credit for " & Php(m.Total) & " or arrange good replacement items. Kindly quote the number " & m.RequestNo &
-            " when you reply" & If(m.ShopContact.Length > 0, ", or contact us at " & m.ShopContact, "") & ". Thank you.", 10.0F, Ink)
+            closing & " when you reply" & If(m.ShopContact.Length > 0, ", or contact us at " & m.ShopContact, "") & ". Thank you.", 10.0F, Ink)
         y += 14.0F
         c.Text(x, y, w, "Respectfully,", 10.0F, False, Ink)
         y += 48.0F

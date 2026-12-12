@@ -221,11 +221,14 @@ Public Class SettleReturnDialog
     Public Sub New(lines As IList(Of DataRowView))
         MyBase.New("Settle returned items", "Choose the result for each return line", 1120, 700)
         Dim total As Decimal = 0D
+        Dim onlyOver As Boolean = lines.Count > 0
         For Each r As DataRowView In lines
             total += Convert.ToDecimal(r("amount"))
+            If r("reason").ToString() <> SupplierReturnRepository.Over Then onlyOver = False
         Next
         Dim company As String = If(lines.Count > 0, lines(0)("company_name").ToString(), "")
-        Subtitle = lines.Count.ToString() & If(lines.Count = 1, " item", " items") & " from " & company & ", worth " & Currency.Format(total)
+        Subtitle = lines.Count.ToString() & If(lines.Count = 1, " item", " items") & " from " & company &
+                   If(onlyOver, ", excess goods not billed", ", worth " & Currency.Format(total))
 
         _grid.AllowUserToAddRows = False
         _grid.AllowUserToDeleteRows = False
@@ -237,38 +240,86 @@ Public Class SettleReturnDialog
         _grid.SelectionMode = DataGridViewSelectionMode.CellSelect
         _grid.EditMode = DataGridViewEditMode.EditOnEnter
         _grid.Font = Theme.FontSmall
-        _hint.Text = "Record each line separately. Cash and supplier credits need an amount and reference. Replacement stock is posted as a new delivery batch."
+        _hint.Text = "Record what the supplier did for each line. Free over-deliveries have no refund value. Link replacements already received in a delivery batch to avoid counting the stock twice."
         _hint.Font = Theme.FontSmall
         _hint.ForeColor = Theme.TextMuted
         _hint.AutoSize = False
-        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "item", .HeaderText = "ITEM", .ReadOnly = True, .Width = Theme.S(230)})
-        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "reason", .HeaderText = "REASON", .ReadOnly = True, .Width = Theme.S(110)})
-        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "qty", .HeaderText = "QTY", .ReadOnly = True, .Width = Theme.S(80)})
-        Dim outcomes As New DataGridViewComboBoxColumn() With {.Name = "outcome", .HeaderText = "SUPPLIER DID", .Width = Theme.S(210), .FlatStyle = FlatStyle.Flat}
+        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "item", .HeaderText = "ITEM", .ReadOnly = True, .MinimumWidth = Theme.S(130), .FillWeight = 19})
+        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "reason", .HeaderText = "REASON", .ReadOnly = True, .MinimumWidth = Theme.S(80), .FillWeight = 10})
+        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "qty", .HeaderText = "QTY", .ReadOnly = True, .MinimumWidth = Theme.S(58), .FillWeight = 7})
+        Dim outcomes As New DataGridViewComboBoxColumn() With {.Name = "outcome", .HeaderText = "SUPPLIER DID", .MinimumWidth = Theme.S(160), .FillWeight = 20, .FlatStyle = FlatStyle.Flat}
         outcomes.Items.Add(OptReplaced) : outcomes.Items.Add(OptCash) : outcomes.Items.Add(OptCredit) : outcomes.Items.Add(OptTakenBack) : outcomes.Items.Add(OptMistake)
         _grid.Columns.Add(outcomes)
-        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "amount", .HeaderText = "REFUND / CREDIT (PHP)", .Width = Theme.S(150)})
-        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "reference", .HeaderText = "CASH / CREDIT REFERENCE", .Width = Theme.S(230)})
+        Dim replacement As New DataGridViewComboBoxColumn() With {.Name = "replacement", .HeaderText = "REPLACEMENT", .MinimumWidth = Theme.S(145), .FillWeight = 17, .FlatStyle = FlatStyle.Flat}
+        _grid.Columns.Add(replacement)
+        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "amount", .HeaderText = "REFUND / CREDIT" & vbLf & "PHP", .MinimumWidth = Theme.S(105), .FillWeight = 12})
+        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "reference", .HeaderText = "CASH / CREDIT" & vbLf & "REFERENCE", .MinimumWidth = Theme.S(135), .FillWeight = 15})
+        _grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+        _grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.True
         For Each r As DataRowView In lines
             Dim item As String = r("name").ToString() & If(r("measurement").ToString().Length > 0, " " & r("measurement").ToString(), "")
             Dim rowIndex As Integer = _grid.Rows.Add(item, SupplierReturnRepository.ReasonText(r("reason")), Units.Format(r("qty"), r("unit")),
                                                      If(r("reason").ToString() = SupplierReturnRepository.Over OrElse r("reason").ToString() = SupplierReturnRepository.WrongItem, OptTakenBack, OptReplaced),
-                                                     "", "")
+                                                     "", "", "")
+            Dim replacementCell As DataGridViewComboBoxCell = DirectCast(_grid.Rows(rowIndex).Cells("replacement"), DataGridViewComboBoxCell)
+            Dim replacementChoices As New Dictionary(Of String, Integer) From {{"Create replacement receipt", 0}}
+            replacementCell.Items.Add("Create replacement receipt")
+            For Each packed As String In r("replacement_batches").ToString().Split(New Char() {"|"c}, StringSplitOptions.RemoveEmptyEntries)
+                Dim split As Integer = packed.IndexOf(":"c)
+                Dim batchId As Integer
+                If split <= 0 OrElse Not Integer.TryParse(packed.Substring(0, split), batchId) Then Continue For
+                Dim label As String = "Already received: " & packed.Substring(split + 1)
+                If Not replacementChoices.ContainsKey(label) Then
+                    replacementChoices.Add(label, batchId)
+                    replacementCell.Items.Add(label)
+                End If
+            Next
+            replacementCell.Tag = replacementChoices
+            replacementCell.Value = If(replacementCell.Items.Count > 1, replacementCell.Items(1).ToString(), "Create replacement receipt")
             _grid.Rows(rowIndex).Cells("amount").Tag = Convert.ToDecimal(r("amount")).ToString("0.00", CultureInfo.InvariantCulture)
             _grid.Rows(rowIndex).Cells("amount").ReadOnly = True
             _grid.Rows(rowIndex).Cells("reference").ReadOnly = True
             If r("reason").ToString() = SupplierReturnRepository.Over OrElse r("reason").ToString() = SupplierReturnRepository.WrongItem Then
                 DirectCast(_grid.Rows(rowIndex).Cells("outcome"), DataGridViewComboBoxCell).Items.Remove(OptReplaced)
             End If
+            If r("reason").ToString() = SupplierReturnRepository.Over Then
+                Dim outcomeCell As DataGridViewComboBoxCell = DirectCast(_grid.Rows(rowIndex).Cells("outcome"), DataGridViewComboBoxCell)
+                outcomeCell.Items.Remove(OptCash)
+                outcomeCell.Items.Remove(OptCredit)
+                outcomeCell.Value = OptTakenBack
+            End If
+            If r("checking_batch").ToString().Length > 0 AndAlso Convert.ToInt64(r("po_item_id")) > 0 AndAlso
+               r("reason").ToString() <> SupplierReturnRepository.Over AndAlso
+               r("reason").ToString() <> SupplierReturnRepository.WrongItem Then
+                Dim outcomeCell As DataGridViewComboBoxCell = DirectCast(_grid.Rows(rowIndex).Cells("outcome"), DataGridViewComboBoxCell)
+                outcomeCell.Items.Clear()
+                Dim finishFirst As String = "Finish " & r("checking_batch").ToString() & " first"
+                outcomeCell.Items.Add(finishFirst)
+                If r("reason").ToString() = SupplierReturnRepository.Over Then
+                    outcomeCell.Items.Add(OptTakenBack)
+                    outcomeCell.Items.Add(OptMistake)
+                Else
+                    outcomeCell.Items.Add(OptCash)
+                    outcomeCell.Items.Add(OptCredit)
+                    outcomeCell.Items.Add(OptTakenBack)
+                    outcomeCell.Items.Add(OptMistake)
+                End If
+                outcomeCell.Value = finishFirst
+            End If
+            replacementCell.ReadOnly = Convert.ToString(_grid.Rows(rowIndex).Cells("outcome").Value) <> OptReplaced
             _grid.Rows(rowIndex).Tag = Convert.ToInt32(r("id"))
         Next
         AddHandler _grid.CurrentCellDirtyStateChanged, Sub(s, e)
                                                             If _grid.IsCurrentCellDirty Then _grid.CommitEdit(DataGridViewDataErrorContexts.Commit)
                                                         End Sub
         AddHandler _grid.CellValueChanged, AddressOf OnOutcomeChanged
-        _grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells
-        _grid.ColumnHeadersHeight = Theme.S(38)
-        _grid.RowTemplate.Height = Theme.S(40)
+        _grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None
+        _grid.ColumnHeadersHeight = Theme.S(46)
+        _grid.RowTemplate.Height = Theme.S(38)
+        For Each gridRow As DataGridViewRow In _grid.Rows
+            gridRow.Height = Theme.S(38)
+        Next
+        _grid.Height = Math.Min(Theme.S(360), Theme.S(46) + Theme.S(38) * Math.Max(1, lines.Count))
 
         _cancel.Text = "Cancel"
         _cancel.MakeSecondary()
@@ -298,8 +349,9 @@ Public Class SettleReturnDialog
         Dim x As Integer = Theme.S(40)
         Dim y As Integer = Theme.S(104)
         Dim gap As Integer = Theme.S(10)
-        _hint.SetBounds(x, y, Theme.S(1040), Theme.S(36)) : y = _hint.Bottom + Theme.S(6)
-        _grid.SetBounds(x, y, Theme.S(1040), Theme.S(400)) : y = _grid.Bottom + gap
+        _hint.SetBounds(x, y, Theme.S(1040), Theme.S(44)) : y = _hint.Bottom + Theme.S(6)
+        _grid.SetBounds(x, y, Theme.S(1040), _grid.Height) : y = _grid.Bottom + gap
+        _note.Width = Theme.S(1040)
         _note.Location = New Point(x, y) : y = _note.Bottom + gap
         Message.SetBounds(x, y, _note.Width, Theme.S(40)) : y = Message.Bottom + Theme.S(6)
         _cancel.Location = New Point(x, y)
@@ -311,8 +363,11 @@ Public Class SettleReturnDialog
         If e.RowIndex < 0 OrElse _grid.Columns(e.ColumnIndex).Name <> "outcome" Then Return
         Dim row As DataGridViewRow = _grid.Rows(e.RowIndex)
         Dim needsMoney As Boolean = (Convert.ToString(row.Cells("outcome").Value) = OptCash OrElse Convert.ToString(row.Cells("outcome").Value) = OptCredit)
+        Dim replacement As Boolean = (Convert.ToString(row.Cells("outcome").Value) = OptReplaced)
         row.Cells("amount").ReadOnly = Not needsMoney
         row.Cells("reference").ReadOnly = Not needsMoney
+        row.Cells("replacement").ReadOnly = Not replacement
+        If Not replacement Then row.Cells("replacement").Value = "Create replacement receipt"
         If needsMoney AndAlso String.IsNullOrWhiteSpace(Convert.ToString(row.Cells("amount").Value)) Then
             row.Cells("amount").Value = Convert.ToString(row.Cells("amount").Tag)
         ElseIf Not needsMoney Then
@@ -327,6 +382,10 @@ Public Class SettleReturnDialog
         Dim summaries As New List(Of String)()
         For Each row As DataGridViewRow In _grid.Rows
             Dim choice As String = Convert.ToString(row.Cells("outcome").Value)
+            If choice.StartsWith("Finish ", StringComparison.Ordinal) Then
+                ShowMessage(choice & " before settling its replacement. Then choose that delivery in the Replacement column.", True)
+                Return
+            End If
             Dim outcome As String = If(choice = OptCash, "refunded", If(choice = OptCredit, "credited", If(choice = OptTakenBack, "taken_back", If(choice = OptMistake, "cancelled", "replaced"))))
             Dim amount As Decimal = 0D
             Dim method As String = If(choice = OptCash, "cash", If(choice = OptCredit, "credit", ""))
@@ -342,8 +401,18 @@ Public Class SettleReturnDialog
                     Return
                 End If
             End If
-            decisions.Add(New SupplierReturnDecision With {.ReturnId = Convert.ToInt32(row.Tag), .Outcome = outcome, .Amount = amount, .Method = method, .Reference = reference})
-            summaries.Add(Convert.ToString(row.Cells("item").Value) & ": " & choice & If(method.Length > 0, " " & Currency.Format(amount) & " (" & reference & ")", ""))
+            Dim replacementDeliveryId As Integer = 0
+            If outcome = "replaced" Then
+                Dim choices As Dictionary(Of String, Integer) = TryCast(row.Cells("replacement").Tag, Dictionary(Of String, Integer))
+                If choices Is Nothing OrElse Not choices.TryGetValue(Convert.ToString(row.Cells("replacement").Value), replacementDeliveryId) Then
+                    ShowMessage("Choose whether to create a replacement receipt or link one already received.", True)
+                    Return
+                End If
+            End If
+            decisions.Add(New SupplierReturnDecision With {.ReturnId = Convert.ToInt32(row.Tag), .Outcome = outcome, .Amount = amount, .Method = method, .Reference = reference, .ReplacementDeliveryId = replacementDeliveryId})
+            summaries.Add(Convert.ToString(row.Cells("item").Value) & ": " & choice &
+                          If(outcome = "replaced" AndAlso replacementDeliveryId > 0, " (already received in " & Convert.ToString(row.Cells("replacement").Value).Replace("Already received: ", "") & ")", "") &
+                          If(method.Length > 0, " " & Currency.Format(amount) & " (" & reference & ")", ""))
         Next
         Dim result As ReturnResult
         Try
@@ -361,7 +430,9 @@ Public Class SettleReturnDialog
             Case ReturnResult.NotFound
                 ShowMessage("One of these items no longer exists.", True)
             Case ReturnResult.Invalid
-                ShowMessage("One of these choices cannot be used for that return. Same-item replacement is only for damaged or rusted goods.", True)
+                ShowMessage("One of these choices cannot be used for that return. Unbilled excess can only be marked taken back or by mistake; same-item replacement is for damaged or rusted goods.", True)
+            Case ReturnResult.OrderBusy
+                ShowMessage("Finish the open delivery batch for this order first. Then link it as the replacement or create a new replacement receipt.", True)
             Case Else
                 ShowMessage("Could not save. Try again.", True)
         End Select
@@ -392,7 +463,7 @@ Public Class RefundLetterDialog
     Private _layoutReady As Boolean
 
     Public Sub New(model As RefundLetterModel)
-        MyBase.New("Supplier return request " & model.RequestNo, "To " & model.SupplierCompany & "  -  " & Currency.Format(model.Total), 1000, 780)
+        MyBase.New("Supplier return request " & model.RequestNo, LetterSubtitle(model), 1000, 780)
         _model = model
         _pages = RefundLetter.Build(model, RefundLetter.PageW, RefundLetter.PageH)
 
@@ -451,6 +522,16 @@ Public Class RefundLetterDialog
         SetZoom(0.0F)
         ShowPage(0)
     End Sub
+
+    Private Shared Function LetterSubtitle(model As RefundLetterModel) As String
+        Dim onlyOver As Boolean = model.Lines IsNot Nothing AndAlso model.Lines.Rows.Count > 0
+        If model.Lines IsNot Nothing Then
+            For Each line As DataRow In model.Lines.Rows
+                If line("reason").ToString() <> SupplierReturnRepository.Over Then onlyOver = False
+            Next
+        End If
+        Return "To " & model.SupplierCompany & If(onlyOver, "  -  excess items, not billed", "  -  " & Currency.Format(model.Total))
+    End Function
 
     Private Sub LayoutPreview(sender As Object, e As EventArgs)
         If ClientSize.Width <= 0 OrElse ClientSize.Height <= 0 Then Return

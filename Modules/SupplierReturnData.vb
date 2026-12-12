@@ -16,6 +16,8 @@ Public Enum ReturnResult
     WrongStatus
     ''' <summary>The items picked for one letter belong to different suppliers.</summary>
     MixedSuppliers
+    ''' <summary>A purchase order still has a delivery batch being checked; finish it before settling a replacement.</summary>
+    OrderBusy
     Failed
 End Enum
 
@@ -25,6 +27,8 @@ Public Class SupplierReturnDecision
     Public Property Amount As Decimal
     Public Property Method As String = ""
     Public Property Reference As String = ""
+    ''' <summary>When the replacement was already received, link it instead of adding its stock twice.</summary>
+    Public Property ReplacementDeliveryId As Integer
 End Class
 
 ''' <summary>
@@ -156,7 +160,18 @@ Public Module SupplierReturnRepository
     End Function
 
     Private Const ListSql As String =
-        "SELECT r.id, r.product_id, r.supplier_id, r.delivery_id, r.qty, r.unit_cost, ROUND(r.qty * r.unit_cost, 2) AS amount, " &
+        "SELECT r.id, r.product_id, r.supplier_id, r.delivery_id, r.qty, " &
+        "IF(r.reason = 'over', 0, r.unit_cost) AS unit_cost, IF(r.reason = 'over', 0, ROUND(r.qty * r.unit_cost, 2)) AS amount, " &
+        "COALESCE(r.po_item_id, 0) AS po_item_id, " &
+        "COALESCE((SELECT GROUP_CONCAT(DISTINCT CONCAT(rd.id, ':', rd.batch_no) ORDER BY rd.id DESC SEPARATOR '|') " &
+        "FROM deliveries rd INNER JOIN delivery_items rdi ON rdi.delivery_id = rd.id " &
+        "WHERE rd.status = 'sent' AND rd.id > COALESCE(r.delivery_id, 0) AND rd.sent_at >= COALESCE(r.requested_at, r.created_at) " &
+        "AND rd.supplier_id = r.supplier_id AND rdi.product_id = r.product_id " &
+        "AND (r.po_item_id IS NULL OR rdi.po_item_id = r.po_item_id) " &
+        "AND rdi.qty - rdi.qty_over - rdi.qty_damaged - rdi.qty_wrong >= r.qty " &
+        "AND NOT EXISTS (SELECT 1 FROM supplier_returns used WHERE used.replacement_delivery_id = rd.id AND used.status = 'replaced')), '') AS replacement_batches, " &
+        "COALESCE((SELECT chk.batch_no FROM purchase_order_items oi INNER JOIN deliveries chk ON chk.purchase_order_id = oi.po_id " &
+        "AND chk.status = 'checking' WHERE oi.id = r.po_item_id ORDER BY chk.id DESC LIMIT 1), '') AS checking_batch, " &
         "r.reason, COALESCE(r.note, '') AS note, r.status, COALESCE(r.request_no, '') AS request_no, r.requested_at, " &
         "r.refund_amount, COALESCE(r.settlement_method, '') AS settlement_method, " &
         "COALESCE(r.settlement_reference, '') AS settlement_reference, COALESCE(r.settled_note, '') AS settled_note, " &
@@ -360,8 +375,8 @@ Public Module SupplierReturnRepository
 
     ' ------------------------------------------------------------------ 3. settle
     ''' <summary>
-    ''' Saves each selected line's actual outcome. Same-item replacements create a new receipt lot, never reopen the old lot.
-    ''' Cash refunds and supplier credits require their own reference. Different replacement goods must be received as a new delivery.
+    ''' Saves each selected line's actual outcome. Same-item replacements link an already received lot or create one new lot.
+    ''' Cash refunds and supplier credits require their own reference. Over-deliveries were not billed and cannot be refunded.
     ''' </summary>
     Public Function Settle(decisions As IList(Of SupplierReturnDecision), note As String, userId As Integer) As ReturnResult
         If decisions Is Nothing OrElse decisions.Count = 0 Then Return ReturnResult.Invalid
@@ -410,14 +425,47 @@ Public Module SupplierReturnRepository
                         Dim qty As Decimal = Convert.ToDecimal(l("qty"))
                         Dim productId As Integer = Convert.ToInt32(l("product_id"))
                         Dim refund As Object = Nothing
+                        Dim replacementDeliveryId As Object = If(decision.ReplacementDeliveryId > 0, CObj(decision.ReplacementDeliveryId), Nothing)
 
                         If outcome = "replaced" AndAlso
                            (l("reason").ToString() = Over OrElse l("reason").ToString() = WrongItem) Then
                             tx.Rollback()
                             Return ReturnResult.Invalid
                         End If
+                        If l("reason").ToString() = Over AndAlso outcome <> "taken_back" AndAlso outcome <> "cancelled" Then
+                            tx.Rollback()
+                            Return ReturnResult.Invalid
+                        End If
 
-                        If outcome = "refunded" OrElse outcome = "credited" Then
+                        If outcome = "replaced" AndAlso l("po_item_id") IsNot DBNull.Value Then
+                            Dim poId As Object = Scalar(conn, tx,
+                                "SELECT po.id FROM purchase_order_items oi INNER JOIN purchase_orders po ON po.id = oi.po_id WHERE oi.id = @i FOR UPDATE", "@i", Convert.ToInt32(l("po_item_id")))
+                            If poId IsNot Nothing AndAlso poId IsNot DBNull.Value Then
+                                Dim checking As Object = Scalar(conn, tx,
+                                    "SELECT batch_no FROM deliveries WHERE purchase_order_id = @p AND status = 'checking' ORDER BY id DESC LIMIT 1", "@p", Convert.ToInt32(poId))
+                                If checking IsNot Nothing AndAlso checking IsNot DBNull.Value Then
+                                    tx.Rollback()
+                                    Return ReturnResult.OrderBusy
+                                End If
+                            End If
+                        End If
+
+                        If outcome = "replaced" AndAlso decision.ReplacementDeliveryId > 0 Then
+                            Dim linked As DataTable = Rows(conn, tx,
+                                "SELECT d.id FROM deliveries d INNER JOIN delivery_items di ON di.delivery_id = d.id " &
+                                "WHERE d.id = @d AND d.supplier_id = @s AND d.status = 'sent' AND di.product_id = @p " &
+                                "AND di.qty - di.qty_over - di.qty_damaged - di.qty_wrong >= @q " &
+                                "AND ((@po IS NULL AND di.po_item_id IS NULL) OR di.po_item_id = @po) " &
+                                "AND NOT EXISTS (SELECT 1 FROM supplier_returns used WHERE used.replacement_delivery_id = d.id AND used.status = 'replaced') FOR UPDATE",
+                                "@d", decision.ReplacementDeliveryId, "@s", Convert.ToInt32(l("supplier_id")), "@p", productId, "@q", qty,
+                                "@po", If(l("po_item_id") Is DBNull.Value, DBNull.Value, l("po_item_id")))
+                            If linked.Rows.Count = 0 Then
+                                tx.Rollback()
+                                Return ReturnResult.Invalid
+                            End If
+                            ' This goods line already increased stock and the order receipt when its batch was sent.
+                            ' Linking it records the supplier's replacement without adding the same stock twice.
+                        ElseIf outcome = "refunded" OrElse outcome = "credited" Then
                             refund = decision.Amount
                         ElseIf outcome = "taken_back" Then
                             ' the supplier has them: the stock stays out, nothing to record but the outcome
@@ -443,7 +491,8 @@ Public Module SupplierReturnRepository
                                 End If
                                 Dim unitCost As Decimal = Convert.ToDecimal(l("unit_cost"))
                                 Dim sell As Decimal = Convert.ToDecimal(Scalar(conn, tx, "SELECT selling_price FROM products WHERE id = @p", "@p", productId))
-                                Dim lineCost As Decimal = Math.Round(qty * unitCost, 2, MidpointRounding.AwayFromZero)
+                                ' The original returned goods already carry the purchase cost. A replacement adds stock, not another purchase.
+                                Dim lineCost As Decimal = 0D
                                 Dim batchNo As String = "SR-" & Date.Now.Year.ToString() & "-" & id.ToString("000000")
                                 Using cmd As New MySqlCommand(
                                     "INSERT INTO deliveries (batch_no, supplier_id, purchase_order_id, status, delivery_date, total_cost, expected_profit, created_by, sent_by, sent_at) " &
@@ -452,7 +501,7 @@ Public Module SupplierReturnRepository
                                     cmd.Parameters.AddWithValue("@s", Convert.ToInt32(l("supplier_id")))
                                     cmd.Parameters.AddWithValue("@po", If(product.Rows(0)("po_id") Is DBNull.Value OrElse Convert.ToInt32(product.Rows(0)("po_id")) = 0, DBNull.Value, If(l("po_item_id") Is DBNull.Value, DBNull.Value, product.Rows(0)("po_id"))))
                                     cmd.Parameters.AddWithValue("@cost", lineCost)
-                                    cmd.Parameters.AddWithValue("@profit", Math.Round(qty * (sell - unitCost), 2, MidpointRounding.AwayFromZero))
+                                    cmd.Parameters.AddWithValue("@profit", Units.LineTotal(qty, sell))
                                     cmd.Parameters.AddWithValue("@u", UserOrNull(userId))
                                     cmd.ExecuteNonQuery()
                                     Dim batchId As Integer = Convert.ToInt32(cmd.LastInsertedId)
@@ -466,10 +515,10 @@ Public Module SupplierReturnRepository
                                         item.Parameters.AddWithValue("@c", unitCost)
                                         item.Parameters.AddWithValue("@sell", sell)
                                         item.Parameters.AddWithValue("@cost", lineCost)
-                                        item.Parameters.AddWithValue("@profit", Math.Round(qty * (sell - unitCost), 2, MidpointRounding.AwayFromZero))
+                                        item.Parameters.AddWithValue("@profit", Units.LineTotal(qty, sell))
                                         item.ExecuteNonQuery()
                                     End Using
-                                    Run(conn, tx, "UPDATE supplier_returns SET replacement_delivery_id = @d WHERE id = @r", "@d", batchId, "@r", id)
+                                    replacementDeliveryId = batchId
                                     Run(conn, tx,
                                         "INSERT INTO inventory_movements (product_id, movement_type, qty_change, balance_after, reference_type, reference_id, user_id) " &
                                         "VALUES (@p, 'delivery_in', @q, (SELECT qty_on_hand FROM products WHERE id = @p), 'delivery', @d, @u)",
@@ -489,8 +538,9 @@ Public Module SupplierReturnRepository
                         Dim method As Object = If(outcome = "credited" OrElse outcome = "refunded", CObj(decision.Method), Nothing)
                         Dim reference As Object = If(outcome = "credited" OrElse outcome = "refunded", CObj(decision.Reference), Nothing)
                         Run(conn, tx,
-                            "UPDATE supplier_returns SET status = @s, refund_amount = @a, settlement_method = @m, settlement_reference = @ref, settled_note = @n, settled_at = NOW(), settled_by = @u WHERE id = @i",
-                            "@s", storedStatus, "@a", refund, "@m", method, "@ref", reference,
+                            "UPDATE supplier_returns SET status = @s, refund_amount = @a, settlement_method = @m, settlement_reference = @ref, " &
+                            "replacement_delivery_id = @rd, settled_note = @n, settled_at = NOW(), settled_by = @u WHERE id = @i",
+                            "@s", storedStatus, "@a", refund, "@m", method, "@ref", reference, "@rd", replacementDeliveryId,
                             "@n", If(note.Length = 0, Nothing, CObj(note)), "@u", UserOrNull(userId), "@i", id)
                     Next
 

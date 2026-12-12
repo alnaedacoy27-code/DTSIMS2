@@ -509,12 +509,14 @@ Public Module DeliveryRepository
                             Return BatchResult.PriceLocked
                         End If
                     End If
-                    Dim lineCost As Decimal = PurchaseOrderMath.LineCost(arrived, byPack, enteredCost, pack)
+                    Dim paidQty As Decimal = arrived - over
+                    Dim goodQty As Decimal = PurchaseOrderMath.Good(arrived, over, damaged, wrong)
+                    Dim lineCost As Decimal = PurchaseOrderMath.LineCost(paidQty, byPack, enteredCost, pack)
                     Run(conn, tx,
                         "UPDATE delivery_items SET qty = @q, qty_over = @o, qty_damaged = @d, qty_wrong = @w, entered_cost = @e, cost_price = @c, " &
                         "selling_price = @s, line_cost = @lc, expected_profit = @ep WHERE id = @i",
                         "@q", arrived, "@o", over, "@d", damaged, "@w", wrong, "@e", enteredCost, "@c", unitCost, "@s", price,
-                        "@lc", lineCost, "@ep", Units.LineTotal(arrived, price) - lineCost, "@i", itemId)
+                        "@lc", lineCost, "@ep", Units.LineTotal(goodQty, price) - lineCost, "@i", itemId)
                     RecalcTotals(conn, tx, batchId)
                     tx.Commit()
                     Return BatchResult.Ok
@@ -569,7 +571,7 @@ Public Module DeliveryRepository
                     End If
 
                     Dim items As DataTable = Rows(conn, tx,
-                        "SELECT id, product_id, po_item_id, qty, cost_price, selling_price, qty_over, qty_damaged, qty_wrong FROM delivery_items " &
+                        "SELECT id, product_id, po_item_id, qty, cost_price, cost_mode, pack_size, entered_cost, selling_price, qty_over, qty_damaged, qty_wrong FROM delivery_items " &
                         "WHERE delivery_id = @b ORDER BY id", "@b", batchId)
                     If items.Rows.Count = 0 Then
                         tx.Rollback()
@@ -591,6 +593,17 @@ Public Module DeliveryRepository
                         Dim itemId As Integer = Convert.ToInt32(r("id"))
                         Dim productId As Integer = Convert.ToInt32(r("product_id"))
                         Dim qty As Decimal = Convert.ToDecimal(r("qty"))
+                        Dim over As Decimal = Convert.ToDecimal(r("qty_over"))
+                        Dim damaged As Decimal = Convert.ToDecimal(r("qty_damaged"))
+                        Dim wrong As Decimal = Convert.ToDecimal(r("qty_wrong"))
+                        Dim good As Decimal = PurchaseOrderMath.Good(qty, over, damaged, wrong)
+                        Dim byPack As Boolean = r("cost_mode").ToString() = "pack"
+                        Dim pack As Decimal = Math.Max(0.001D, Convert.ToDecimal(r("pack_size")))
+                        Dim enteredCost As Decimal = Convert.ToDecimal(r("entered_cost"))
+                        Dim lineCost As Decimal = PurchaseOrderMath.LineCost(qty - over, byPack, enteredCost, pack)
+                        Dim expectedProfit As Decimal = Units.LineTotal(good, Convert.ToDecimal(r("selling_price"))) - lineCost
+                        Run(conn, tx, "UPDATE delivery_items SET line_cost = @lc, expected_profit = @ep WHERE id = @i",
+                            "@lc", lineCost, "@ep", expectedProfit, "@i", itemId)
 
                         Run(conn, tx,
                             "UPDATE products SET qty_on_hand = qty_on_hand + @q, cost_price = @c, selling_price = @s WHERE id = @p",
@@ -613,7 +626,8 @@ Public Module DeliveryRepository
                             If q <= 0D Then Continue For
                             back += q
                             anyReturn = True
-                            Dim note As String = "Found when checking " & batchNo & If(poNo.Length > 0, " (order " & poNo & ")", "")
+                            Dim note As String = "Found when checking " & batchNo & If(poNo.Length > 0, " (order " & poNo & ")", "") &
+                                                 If(mark.Value = "over", " (extra not billed; return only)", "")
                             Dim returnId As Integer
                             Using cmd As New MySqlCommand(
                                 "INSERT INTO supplier_returns (product_id, supplier_id, delivery_id, delivery_item_id, po_item_id, po_treatment, qty, unit_cost, reason, note, status, created_by) " &
@@ -624,7 +638,7 @@ Public Module DeliveryRepository
                                 cmd.Parameters.AddWithValue("@i", itemId)
                                 cmd.Parameters.AddWithValue("@po", If(r("po_item_id") Is DBNull.Value, DBNull.Value, r("po_item_id")))
                                 cmd.Parameters.AddWithValue("@q", q)
-                                cmd.Parameters.AddWithValue("@c", Convert.ToDecimal(r("cost_price")))
+                                cmd.Parameters.AddWithValue("@c", If(mark.Value = "over", 0D, Convert.ToDecimal(r("cost_price"))))
                                 cmd.Parameters.AddWithValue("@r", mark.Value)
                                 cmd.Parameters.AddWithValue("@n", note)
                                 cmd.Parameters.AddWithValue("@u", If(userId > 0, CObj(userId), DBNull.Value))

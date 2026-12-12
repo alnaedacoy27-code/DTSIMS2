@@ -39,7 +39,7 @@ Public Module PurchaseOrderRepository
         "INNER JOIN deliveries dd ON dd.id = dx.delivery_id AND dd.status = 'sent' WHERE dx.po_item_id = i.id), 0) + " &
         "COALESCE((SELECT SUM(rx.qty) FROM supplier_returns rx INNER JOIN delivery_items dy ON dy.id = rx.delivery_item_id " &
         "WHERE dy.po_item_id = i.id AND (" &
-        "(rx.po_treatment IN ('legacy','checking') AND rx.status = 'cancelled') OR " &
+        "(rx.po_treatment IN ('legacy','checking') AND rx.status = 'cancelled' AND rx.reason <> 'over') OR " &
         "(rx.po_treatment = 'legacy' AND rx.status = 'replaced' AND rx.replacement_delivery_id IS NULL))), 0))"
 
     ''' <summary>Damaged / wrong items on order line i.id that the supplier refunded: no longer owed.</summary>

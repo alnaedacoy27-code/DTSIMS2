@@ -879,7 +879,10 @@ Public Class DeliveryForm
                 Dim q As Decimal = Convert.ToDecimal(r("qty"))
                 If Units.IsKilo(r("unit")) Then kgs += q Else pcs += q
                 cost += Convert.ToDecimal(r("line_cost"))
-                sales += Units.LineTotal(q, Convert.ToDecimal(r("selling_price")))
+                Dim sellable As Decimal = If(_isChecking,
+                    PurchaseOrderMath.Good(q, Convert.ToDecimal(r("qty_over")), Convert.ToDecimal(r("qty_damaged")), Convert.ToDecimal(r("qty_wrong"))),
+                    Convert.ToDecimal(r("qty_remaining")))
+                sales += Units.LineTotal(sellable, Convert.ToDecimal(r("selling_price")))
                 profit += Convert.ToDecimal(r("expected_profit"))
             Next
         End If
@@ -911,7 +914,7 @@ Public Class DeliveryForm
             goodValue += Math.Round(good * unitCost, 2, MidpointRounding.AwayFromZero)
             If o + d + w > 0D Then
                 backLines += 1
-                backValue += Math.Round((o + d + w) * unitCost, 2, MidpointRounding.AwayFromZero)
+                backValue += Math.Round((d + w) * unitCost, 2, MidpointRounding.AwayFromZero)
             End If
             If Convert.ToInt64(r("on_order")) <> 0 Then
                 Dim owed As Decimal = Math.Max(0D, Convert.ToDecimal(r("owed_before")) - good)
@@ -919,7 +922,7 @@ Public Class DeliveryForm
                 Dim diff As Decimal = unitCost - Convert.ToDecimal(r("ordered_cost"))
                 If Math.Abs(diff) >= 0.00005D Then
                     diffLines += 1
-                    diffValue += Math.Round(diff * a, 2, MidpointRounding.AwayFromZero)
+                    diffValue += Math.Round(diff * (a - o), 2, MidpointRounding.AwayFromZero)
                 End If
             End If
         Next
@@ -934,7 +937,7 @@ Public Class DeliveryForm
             New TileItem("Cost differences", If(diffLines = 0, "None", If(diffValue >= 0D, "+", "-") & Currency.Format(Math.Abs(diffValue))),
                          If(diffLines = 0, "Matches the order", diffLines.ToString() & If(diffLines = 1, " item", " items") & ", asks you to confirm"),
                          If(diffLines = 0, TagKind.Green, TagKind.Amber))})
-        _note.Text = "Enter **Arrived**, **Damaged**, **Wrong item** and **Selling price**; Over is calculated from the order. Changes save when you leave a box. " &
+        _note.Text = "Enter **Arrived**, **Damaged**, **Wrong item** and **Selling price**; Over is calculated from the order and unbilled extras carry no purchase value. Changes save when you leave a box. " &
                      "Double-click **Invoice cost** to request approval. Send to inventory adds good items to stock."
     End Sub
 

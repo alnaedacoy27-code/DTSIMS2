@@ -922,8 +922,9 @@ Public Class CheckLineDialog
         Dim sellingPrice As Decimal
         If hasCost AndAlso Amount(_price, sellingPrice) AndAlso sellingPrice > 0D Then
             Dim enteredCost As Decimal
-            Dim lineCost As Decimal = If(Amount(_cost, enteredCost), PurchaseOrderMath.LineCost(a, _byPack, enteredCost, _pack), 0D)
-            Dim sales As Decimal = Units.LineTotal(a, sellingPrice)
+            Dim paidQty As Decimal = a - o
+            Dim lineCost As Decimal = If(Amount(_cost, enteredCost), PurchaseOrderMath.LineCost(paidQty, _byPack, enteredCost, _pack), 0D)
+            Dim sales As Decimal = Units.LineTotal(good, sellingPrice)
             _preview.Text &= Environment.NewLine & "Expected sales: " & Currency.Format(sales) &
                              "   |   Expected profit: " & Currency.Format(sales - lineCost)
         End If
