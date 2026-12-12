@@ -15,6 +15,8 @@ Public Class DateField
     Private ReadOnly _box As New Panel()
     Private ReadOnly _picker As New DateTimePicker()
 
+    Public Event ValueChanged As EventHandler
+
     Public Sub New(caption As String, Optional fieldWidth As Integer = 233)
         Size = New Size(fieldWidth, Theme.S(70))
         BackColor = Color.White
@@ -32,6 +34,7 @@ Public Class DateField
 
         _picker.Format = DateTimePickerFormat.Custom
         _picker.CustomFormat = "MMM d, yyyy"
+        AddHandler _picker.ValueChanged, Sub(s, e) RaiseEvent ValueChanged(Me, EventArgs.Empty)
         _picker.Font = Theme.FontInput
         _picker.Left = Theme.S(8)
         _picker.Width = fieldWidth - Theme.S(16)
@@ -52,12 +55,21 @@ Public Class DateField
         End Set
     End Property
 
+    Public Property MinDate As Date
+        Get
+            Return _picker.MinDate
+        End Get
+        Set(v As Date)
+            _picker.MinDate = v
+        End Set
+    End Property
+
     Public Property Value As Date
         Get
             Return _picker.Value.Date
         End Get
         Set(v As Date)
-            _picker.Value = If(v > _picker.MaxDate, _picker.MaxDate, v)
+            _picker.Value = If(v > _picker.MaxDate, _picker.MaxDate, If(v < _picker.MinDate, _picker.MinDate, v))
         End Set
     End Property
 

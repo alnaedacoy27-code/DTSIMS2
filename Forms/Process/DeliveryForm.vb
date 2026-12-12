@@ -438,7 +438,7 @@ Public Class DeliveryForm
             If _totals.Visible Then below += Theme.S(10) + _totals.Height
 
             Dim rows As Integer = If(_grid.Rows.Count = 0, 1, _grid.Rows.Count)
-            Dim minGrid As Integer = _grid.ColumnHeadersHeight + Math.Min(rows, 3) * _grid.RowTemplate.Height + SystemInformation.HorizontalScrollBarHeight + 2
+            Dim minGrid As Integer = _grid.ColumnHeadersHeight + Math.Min(rows, 4) * _grid.RowTemplate.Height + SystemInformation.HorizontalScrollBarHeight + 2
             Dim gridH As Integer = Math.Max(minGrid, _batchPanel.ClientSize.Height - y - below)
             _grid.SetBounds(0, y, w, gridH)
             y = _grid.Bottom
@@ -927,11 +927,8 @@ Public Class DeliveryForm
             New TileItem("Cost differences", If(diffLines = 0, "None", If(diffValue >= 0D, "+", "-") & Currency.Format(Math.Abs(diffValue))),
                          If(diffLines = 0, "Matches the order", diffLines.ToString() & If(diffLines = 1, " item", " items") & ", asks you to confirm"),
                          If(diffLines = 0, TagKind.Green, TagKind.Amber))})
-        _note.Text = "Type straight into the boxes: **Arrived**, **Over**, **Damaged** and **Wrong item**. " &
-                     "Each change is saved when you leave the box. The **Invoice cost** is locked to the order: double-click it if the invoice says a different price " &
-                     "(an Admin approves it). Double-click an item to change its selling price, or if nothing of it arrived." & vbLf &
-                     "**Send to inventory** adds the good items to stock and updates the prices. Over, damaged and wrong items go to " &
-                     "**Supplier Returns** as drafts, to send back to " & _company & ". What is still owed stays on order " & _poNo & "."
+        _note.Text = "Enter **Arrived**, **Over**, **Damaged** and **Wrong item**; changes save when you leave a box. " &
+                     "Double-click **Invoice cost** to request approval. Send to inventory adds good items to stock."
     End Sub
 
     Private _summaryA As String = ""
@@ -1084,7 +1081,7 @@ Public Class DeliveryForm
             textLeft = r.X + Theme.S(20)
         End If
         Dim text As String = If(name = "invoice", v.ToString("0.00", CultureInfo.InvariantCulture), Units.Number(v))
-        Dim fore As Color = If(v = 0D, Color.FromArgb(185, 185, 185), If(locked, Theme.TextMuted, Theme.TextDark))
+        Dim fore As Color = If(locked, Theme.TextMuted, Theme.TextDark)
         TextRenderer.DrawText(g, text, Theme.Body14, New Rectangle(textLeft, r.Y, r.Right - Theme.S(6) - textLeft, r.Height), fore,
                               TextFormatFlags.Right Or TextFormatFlags.VerticalCenter Or TextFormatFlags.SingleLine Or TextFormatFlags.NoPadding)
         e.Handled = True

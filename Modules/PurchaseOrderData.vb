@@ -188,7 +188,8 @@ Public Module PurchaseOrderRepository
     Public Function Create(supplierId As Integer, orderDate As Date, expected As Date?, note As String, userId As Integer,
                            ByRef newId As Integer) As OrderResult
         newId = 0
-        If expected.HasValue AndAlso expected.Value.Date < orderDate.Date Then Return OrderResult.Invalid
+        If orderDate.Date < Date.Today Then Return OrderResult.Invalid
+        If expected.HasValue AndAlso expected.Value.Date < Date.Today Then Return OrderResult.Invalid
         note = CleanNote(note)
         Using conn As MySqlConnection = Db.OpenConnection()
             ' one number at a time, even from two laptops
@@ -255,7 +256,15 @@ Public Module PurchaseOrderRepository
                         tx.Rollback()
                         Return OrderResult.NotFound
                     End If
+                    If expected.HasValue AndAlso expected.Value.Date < Date.Today Then
+                        tx.Rollback()
+                        Return OrderResult.Invalid
+                    End If
                     If st = PurchaseOrderMath.Draft Then
+                        If orderDate.Date < Date.Today OrElse (expected.HasValue AndAlso expected.Value.Date < orderDate.Date) Then
+                            tx.Rollback()
+                            Return OrderResult.Invalid
+                        End If
                         Run(conn, tx, "UPDATE purchase_orders SET supplier_id = @s, order_date = @d, expected_date = @e, note = @n WHERE id = @id",
                             "@s", supplierId, "@d", orderDate.Date, "@e", If(expected.HasValue, CObj(expected.Value.Date), Nothing),
                             "@n", If(note.Length = 0, Nothing, CObj(note)), "@id", poId)

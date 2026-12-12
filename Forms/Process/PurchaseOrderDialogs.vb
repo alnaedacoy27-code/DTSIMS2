@@ -52,13 +52,15 @@ Public Class OrderDetailsDialog
         Dim x As Integer = Theme.S(40)
         _supplier.Location = New Point(x, Theme.S(104))
         _dateBox.Location = New Point(x, Theme.S(178))
-        _dateBox.MaxDate = Date.Today
+        _dateBox.MinDate = Date.Today
         _hasExpected.Text = "The supplier should deliver by"
         _hasExpected.AutoSize = True
         _hasExpected.Font = Theme.FontBase
         _hasExpected.Location = New Point(x + Theme.S(250), Theme.S(178))
         AddHandler _hasExpected.CheckedChanged, Sub(s, e) _expectedBox.Enabled = _hasExpected.Checked
         _expectedBox.Location = New Point(x + Theme.S(247), Theme.S(178))
+        _expectedBox.MinDate = Date.Today
+        AddHandler _dateBox.ValueChanged, AddressOf OnOrderDateChanged
         _expectedBox.Visible = True
         _noteBox.Location = New Point(x, Theme.S(256))
         Message.Location = New Point(x, Theme.S(334))
@@ -85,6 +87,11 @@ Public Class OrderDetailsDialog
         ClientSize = New Size(Theme.S(560), Theme.S(374) + Theme.S(44) + Theme.S(28))
         AcceptButton = _save
         CancelButton = _cancel
+    End Sub
+
+    Private Sub OnOrderDateChanged(sender As Object, e As EventArgs)
+        _expectedBox.MinDate = If(_dateBox.Value > Date.Today, _dateBox.Value, Date.Today)
+        If _expectedBox.Value < _expectedBox.MinDate Then _expectedBox.Value = _expectedBox.MinDate
     End Sub
 
     Private Sub LoadSuppliers(selectId As Integer)
@@ -124,6 +131,10 @@ Public Class OrderDetailsDialog
         End If
         If _hasExpected.Checked AndAlso _expectedBox.Value < _dateBox.Value Then
             ShowMessage("The expected delivery date cannot be before the order date.", True)
+            Return
+        End If
+        If _hasExpected.Checked AndAlso _expectedBox.Value < Date.Today Then
+            ShowMessage("The expected delivery date must be today or later.", True)
             Return
         End If
         SupplierId = _ids(label)
