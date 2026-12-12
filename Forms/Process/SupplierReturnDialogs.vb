@@ -350,62 +350,153 @@ Public Class RefundLetterDialog
 
     Private ReadOnly _model As RefundLetterModel
     Private ReadOnly _pages As RecordingCanvas
+    Private ReadOnly _viewport As New Panel()
     Private ReadOnly _paper As New Panel()
     Private ReadOnly _print As New MaroonButton()
     Private ReadOnly _pdf As New MaroonButton()
     Private ReadOnly _close As New MaroonButton()
+    Private ReadOnly _zoomOut As New MaroonButton()
+    Private ReadOnly _zoomIn As New MaroonButton()
+    Private ReadOnly _fit As New MaroonButton()
+    Private ReadOnly _actualSize As New MaroonButton()
     Private ReadOnly _prev As New MaroonButton()
     Private ReadOnly _next As New MaroonButton()
     Private ReadOnly _pageLabel As New Label()
+    Private ReadOnly _zoomLabel As New Label()
     Private _page As Integer
+    Private _zoom As Single
+    Private _layoutReady As Boolean
 
     Public Sub New(model As RefundLetterModel)
-        MyBase.New("Refund request " & model.RequestNo, "To " & model.SupplierCompany & "  -  " & Currency.Format(model.Total), 720, 760)
+        MyBase.New("Refund request " & model.RequestNo, "To " & model.SupplierCompany & "  -  " & Currency.Format(model.Total), 1000, 780)
         _model = model
         _pages = RefundLetter.Build(model, RefundLetter.PageW, RefundLetter.PageH)
 
-        ' the page, drawn to fit the window (A4 is 595 x 842 points)
-        Dim paperW As Integer = Theme.S(440)
-        Dim paperH As Integer = CInt(paperW * RefundLetter.PageH / RefundLetter.PageW)
-        Dim screenMax As Integer = Screen.FromPoint(Cursor.Position).WorkingArea.Height - Theme.S(300)
-        If paperH > screenMax Then
-            paperH = Math.Max(Theme.S(300), screenMax)
-            paperW = CInt(paperH * RefundLetter.PageW / RefundLetter.PageH)
-        End If
-        _paper.SetBounds(Theme.S(40), Theme.S(104), paperW, paperH)
+        FormBorderStyle = FormBorderStyle.Sizable
+        MaximizeBox = True
+        MinimumSize = New Size(Theme.S(820), Theme.S(560))
+
+        _viewport.AutoScroll = True
+        _viewport.BackColor = Color.FromArgb(238, 236, 236)
+        _viewport.BorderStyle = BorderStyle.FixedSingle
+        _paper.Location = New Point(0, 0)
         _paper.BackColor = Color.White
         _paper.BorderStyle = BorderStyle.FixedSingle
         AddHandler _paper.Paint, AddressOf OnPaperPaint
         GetType(Panel).GetProperty("DoubleBuffered", Reflection.BindingFlags.Instance Or Reflection.BindingFlags.NonPublic).SetValue(_paper, True, Nothing)
+        _viewport.Controls.Add(_paper)
 
-        Dim bx As Integer = _paper.Right + Theme.S(24)
-        Dim bw As Integer = Theme.S(190)
-        SetupButton(_print, "Print...", bx, _paper.Top, bw, False)
-        SetupButton(_pdf, "Save as PDF...", bx, _print.Bottom + Theme.S(12), bw, True)
-        SetupButton(_close, "Close", bx, _pdf.Bottom + Theme.S(12), bw, True)
+        SetupButton(_print, "Print...", 0, 0, Theme.S(190), False)
+        SetupButton(_pdf, "Save as PDF...", 0, 0, Theme.S(190), True)
+        SetupButton(_close, "Close", 0, 0, Theme.S(190), True)
+        SetupButton(_zoomOut, "-", 0, 0, Theme.S(56), True)
+        SetupButton(_zoomIn, "+", 0, 0, Theme.S(56), True)
+        SetupButton(_fit, "Fit page", 0, 0, Theme.S(190), True)
+        SetupButton(_actualSize, "100%", 0, 0, Theme.S(190), True)
+        AddHandler _zoomOut.Click, Sub(s, e) ChangeZoom(-0.25F)
+        AddHandler _zoomIn.Click, Sub(s, e) ChangeZoom(0.25F)
+        AddHandler _fit.Click, Sub(s, e) SetZoom(0.0F)
+        AddHandler _actualSize.Click, Sub(s, e) SetZoom(1.0F)
         AddHandler _print.Click, AddressOf OnPrintClick
         AddHandler _pdf.Click, AddressOf OnPdf
         AddHandler _close.Click, Sub(s, e) Close()
 
-        SetupButton(_prev, "<", bx, _close.Bottom + Theme.S(36), Theme.S(56), True)
-        SetupButton(_next, ">", bx + Theme.S(66), _prev.Top, Theme.S(56), True)
+        SetupButton(_prev, "<", 0, 0, Theme.S(56), True)
+        SetupButton(_next, ">", 0, 0, Theme.S(56), True)
         AddHandler _prev.Click, Sub(s, e) ShowPage(_page - 1)
         AddHandler _next.Click, Sub(s, e) ShowPage(_page + 1)
+
+        _zoomLabel.AutoSize = True
+        _zoomLabel.Font = Theme.FontSmall
+        _zoomLabel.ForeColor = Theme.TextMuted
+        Controls.Add(_zoomLabel)
         _pageLabel.AutoSize = True
         _pageLabel.Font = Theme.FontSmall
         _pageLabel.ForeColor = Theme.TextMuted
-        _pageLabel.Location = New Point(bx, _prev.Bottom + Theme.S(6))
         Controls.Add(_pageLabel)
         Dim many As Boolean = (_pages.PageCount > 1)
         _prev.Visible = many
         _next.Visible = many
         _pageLabel.Visible = many
 
-        Message.SetBounds(bx, _pageLabel.Bottom + Theme.S(16), bw, Theme.S(120))
-        Controls.Add(_paper)
-        ClientSize = New Size(bx + bw + Theme.S(40), _paper.Bottom + Theme.S(28))
+        Controls.Add(_viewport)
+        AddHandler Me.Resize, AddressOf LayoutPreview
+        AddHandler _viewport.Resize, AddressOf OnViewportResize
+        LayoutPreview(Nothing, EventArgs.Empty)
         CancelButton = _close
+        SetZoom(0.0F)
         ShowPage(0)
+    End Sub
+
+    Private Sub LayoutPreview(sender As Object, e As EventArgs)
+        If ClientSize.Width <= 0 OrElse ClientSize.Height <= 0 Then Return
+        Dim margin As Integer = Theme.S(24)
+        Dim sideWidth As Integer = Theme.S(190)
+        Dim gap As Integer = Theme.S(18)
+        Dim top As Integer = If(_layoutReady, _viewport.Top, Theme.S(104))
+        Dim viewWidth As Integer = Math.Max(Theme.S(280), ClientSize.Width - margin * 2 - sideWidth - gap)
+        Dim viewHeight As Integer = Math.Max(Theme.S(260), ClientSize.Height - top - margin)
+        _viewport.SetBounds(margin, top, viewWidth, viewHeight)
+
+        Dim x As Integer = _viewport.Right + gap
+        Dim w As Integer = Math.Max(Theme.S(150), ClientSize.Width - x - margin)
+        Dim y As Integer = top
+        SetupButton(_print, "Print...", x, y, w, False) : y = _print.Bottom + Theme.S(10)
+        SetupButton(_pdf, "Save as PDF...", x, y, w, True) : y = _pdf.Bottom + Theme.S(10)
+        SetupButton(_close, "Close", x, y, w, True) : y = _close.Bottom + Theme.S(22)
+
+        SetupButton(_zoomOut, "-", x, y, Theme.S(56), True)
+        SetupButton(_zoomIn, "+", x + Theme.S(64), y, Theme.S(56), True)
+        _zoomLabel.Location = New Point(x, _zoomOut.Bottom + Theme.S(4))
+        SetupButton(_fit, "Fit page", x, _zoomLabel.Bottom + Theme.S(6), w, True)
+        SetupButton(_actualSize, "100%", x, _fit.Bottom + Theme.S(8), w, True)
+        y = _actualSize.Bottom + Theme.S(20)
+
+        SetupButton(_prev, "<", x, y, Theme.S(56), True)
+        SetupButton(_next, ">", x + Theme.S(64), y, Theme.S(56), True)
+        _pageLabel.Location = New Point(x, _prev.Bottom + Theme.S(4))
+        Message.SetBounds(x, _pageLabel.Bottom + Theme.S(12), w, Math.Max(Theme.S(40), ClientSize.Height - _pageLabel.Bottom - margin - Theme.S(12)))
+        _layoutReady = True
+        UpdatePaperSize()
+    End Sub
+
+    Private Sub OnViewportResize(sender As Object, e As EventArgs)
+        UpdatePaperSize()
+    End Sub
+
+    Private Function FitZoom() As Single
+        If _viewport.ClientSize.Width <= 0 OrElse _viewport.ClientSize.Height <= 0 Then Return 0.5F
+        Using g As Graphics = _viewport.CreateGraphics()
+            Dim pxPerPoint As Single = g.DpiX / 72.0F
+            Dim availableW As Single = Math.Max(1, _viewport.ClientSize.Width - Theme.S(24))
+            Dim availableH As Single = Math.Max(1, _viewport.ClientSize.Height - Theme.S(24))
+            Return Math.Min(availableW / (RefundLetter.PageW * pxPerPoint), availableH / (RefundLetter.PageH * pxPerPoint))
+        End Using
+    End Function
+
+    Private Sub UpdatePaperSize()
+        If _viewport.ClientSize.Width <= 0 Then Return
+        Dim zoom As Single = If(_zoom <= 0.0F, FitZoom(), _zoom)
+        Using g As Graphics = _viewport.CreateGraphics()
+            Dim pxPerPoint As Single = g.DpiX / 72.0F
+            Dim w As Integer = CInt(Math.Ceiling(RefundLetter.PageW * pxPerPoint * zoom))
+            Dim h As Integer = CInt(Math.Ceiling(RefundLetter.PageH * pxPerPoint * zoom))
+            Dim left As Integer = Math.Max(Theme.S(8), (_viewport.ClientSize.Width - w) \ 2)
+            _paper.SetBounds(left, Theme.S(8), w, h)
+            _viewport.AutoScrollMinSize = New Size(left + w + Theme.S(8), h + Theme.S(16))
+        End Using
+        _zoomLabel.Text = If(_zoom <= 0.0F, "Fit page", CInt(Math.Round(_zoom * 100.0F)).ToString() & "%")
+        _paper.Invalidate()
+    End Sub
+
+    Private Sub SetZoom(value As Single)
+        _zoom = If(value <= 0.0F, 0.0F, Math.Max(0.5F, Math.Min(2.5F, value)))
+        UpdatePaperSize()
+    End Sub
+
+    Private Sub ChangeZoom(amount As Single)
+        Dim current As Single = If(_zoom <= 0.0F, FitZoom(), _zoom)
+        SetZoom(current + amount)
     End Sub
 
     Private Sub SetupButton(b As MaroonButton, text As String, x As Integer, y As Integer, w As Integer, secondary As Boolean)
@@ -425,7 +516,7 @@ Public Class RefundLetterDialog
 
     Private Sub OnPaperPaint(sender As Object, e As PaintEventArgs)
         e.Graphics.Clear(Color.White)
-        ' GdiCanvas draws in points: scale the page (595 points wide) to the panel
+        ' GdiCanvas draws in points; the paper panel size sets its on-screen zoom.
         Dim pxPerPoint As Single = e.Graphics.DpiX / 72.0F
         Dim s As Single = _paper.ClientSize.Width / (RefundLetter.PageW * pxPerPoint)
         e.Graphics.ScaleTransform(s, s)

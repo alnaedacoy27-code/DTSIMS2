@@ -398,12 +398,9 @@ Public Class SupplierReturnsForm
             If SupplierReturnRepository.IsOpen(v("status")) Then value += Convert.ToDecimal(v("amount"))
         Next
 
-        Dim selPending As Integer = sel.Where(Function(v) v("status").ToString() = "pending").Count()
         _btnLetter.Enabled = (pending > 0)
-        Dim letterCount As Integer = If(selPending > 0, selPending, pending)
-        Dim letterScope As String = If(selPending > 0, " selected item", " pending item")
-        Dim letterText As String = If(letterCount > 0,
-                                      "One letter for " & letterCount.ToString() & letterScope & If(letterCount = 1, "", "s"),
+        Dim letterText As String = If(pending > 0,
+                                      "One letter for " & pending.ToString() & If(pending = 1, " pending item", " pending items"),
                                       "No pending returns")
         If _btnLetter.Text <> letterText Then
             _btnLetter.Text = letterText
@@ -573,18 +570,17 @@ Public Class SupplierReturnsForm
     End Function
 
     Private Sub OnMakeLetter(sender As Object, e As EventArgs)
-        Dim lines As List(Of DataRowView) = SelectedLines().Where(Function(v) v("status").ToString() = "pending").ToList()
-        If lines.Count = 0 Then lines = LinesWith("pending")
+        Dim lines As List(Of DataRowView) = LinesWith("pending")
         If lines.Count = 0 Then Return
         Dim value As Decimal = lines.Sum(Function(v) Convert.ToDecimal(v("amount")))
         Dim batchCount As Integer = lines.Select(Function(v) v("batch_no").ToString()).
             Where(Function(v) v.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count()
         Dim batchText As String = If(batchCount = 0, "", " across " & batchCount.ToString() & If(batchCount = 1, " delivery", " deliveries"))
         If Not Confirm(Me, "Refund request",
-                       "Make one letter to " & lines(0)("company_name").ToString() & " for " & lines.Count.ToString() &
+                       "Make one letter to " & lines(0)("company_name").ToString() & " for all " & lines.Count.ToString() &
                        If(lines.Count = 1, " return line", " return lines") & batchText & ", worth " & Currency.Format(value) & "?" &
                        Environment.NewLine & Environment.NewLine &
-                       "The letter keeps each item's delivery reference. All selected items get one request number.", MessageBoxIcon.Question) Then Return
+                       "The letter keeps each item's delivery reference. Every pending return for this supplier gets one request number.", MessageBoxIcon.Question) Then Return
 
         Dim ids As New List(Of Integer)(lines.Select(Function(v) Convert.ToInt32(v("id"))))
         Dim requestNo As String = ""

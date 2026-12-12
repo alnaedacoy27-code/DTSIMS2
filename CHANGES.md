@@ -2,8 +2,9 @@
 
 ## Supplier return letters and follow-up (no database change)
 
-- Create one refund request letter for selected return lines from the same supplier. The letter keeps each delivery reference, even when the same product came from multiple deliveries.
+- Create one refund request letter for all pending return lines from the same supplier. The letter keeps each delivery reference, even when the same product came from multiple deliveries.
 - Open returns show how many days they have been waiting. Settled rows keep their supplier credit or payment reference visible.
+- Read letters on screen with a resizable preview, zoom controls, Fit page, and 100% size.
 - No database upgrade is needed.
 
 ## Loss and promotions reports (no database change)
