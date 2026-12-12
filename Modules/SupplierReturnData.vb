@@ -151,6 +151,7 @@ Public Module SupplierReturnRepository
         "SELECT r.id, r.product_id, r.supplier_id, r.delivery_id, r.qty, r.unit_cost, ROUND(r.qty * r.unit_cost, 2) AS amount, " &
         "r.reason, COALESCE(r.note, '') AS note, r.status, COALESCE(r.request_no, '') AS request_no, r.requested_at, " &
         "r.refund_amount, COALESCE(r.settled_note, '') AS settled_note, r.settled_at, r.created_at, " &
+        "DATEDIFF(COALESCE(DATE(r.settled_at), CURDATE()), DATE(COALESCE(r.requested_at, r.created_at))) AS age_days, " &
         "p.name, p.measurement, p.unit, p.barcode, s.company_name, s.company_address, s.name AS contact, s.contact_number, " &
         "COALESCE(d.batch_no, '') AS batch_no, d.delivery_date, " &
         "COALESCE((SELECT u.full_name FROM users u WHERE u.id = r.created_by), '') AS marked_by, " &

@@ -277,6 +277,7 @@ Public Class SettleReturnDialog
     End Function
 
     Private Sub OnOutcomeChanged()
+        _note.Caption = If(Chosen() = "refunded", "Credit note / payment reference (optional)", "Settlement note (optional)")
         _amount.Visible = (Chosen() = "refunded")
         Select Case Chosen()
             Case "refunded"

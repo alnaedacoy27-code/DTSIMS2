@@ -163,7 +163,7 @@ Public Class SupplierReturnsForm
         _panel.BackColor = Color.White
         _panel.AutoScroll = True
 
-        _btnLetter.Text = "Make refund request letter"
+        _btnLetter.Text = "One letter for this supplier"
         RecordHeader.StyleSmall(_btnLetter)
         AddHandler _btnLetter.Click, AddressOf OnMakeLetter
         _btnOpen.Text = "Open letter"
@@ -263,6 +263,7 @@ Public Class SupplierReturnsForm
         sups.Columns.Add("pending", GetType(Integer))
         sups.Columns.Add("requested", GetType(Integer))
         sups.Columns.Add("value", GetType(Decimal))
+        sups.Columns.Add("oldest_open_days", GetType(Integer))
         Dim index As New Dictionary(Of Integer, DataRow)()
         For Each r As DataRow In _all.Rows
             Dim sid As Integer = Convert.ToInt32(r("supplier_id"))
@@ -276,12 +277,16 @@ Public Class SupplierReturnsForm
                 s("pending") = 0
                 s("requested") = 0
                 s("value") = 0D
+                s("oldest_open_days") = 0
                 sups.Rows.Add(s)
                 index(sid) = s
             End If
             s("items") = CInt(s("items")) + 1
             If r("status").ToString() = "pending" Then s("pending") = CInt(s("pending")) + 1
             If r("status").ToString() = "requested" Then s("requested") = CInt(s("requested")) + 1
+            If SupplierReturnRepository.IsOpen(r("status")) Then
+                s("oldest_open_days") = Math.Max(CInt(s("oldest_open_days")), Convert.ToInt32(r("age_days")))
+            End If
             s("value") = CDec(s("value")) + Convert.ToDecimal(r("amount"))
         Next
         _suppliers = sups
@@ -395,8 +400,11 @@ Public Class SupplierReturnsForm
 
         Dim selPending As Integer = sel.Where(Function(v) v("status").ToString() = "pending").Count()
         _btnLetter.Enabled = (pending > 0)
-        Dim letterText As String = If(selPending > 0, "Letter for " & selPending.ToString() & If(selPending = 1, " selected item", " selected items"),
-                                      "Make refund request letter")
+        Dim letterCount As Integer = If(selPending > 0, selPending, pending)
+        Dim letterScope As String = If(selPending > 0, " selected item", " pending item")
+        Dim letterText As String = If(letterCount > 0,
+                                      "One letter for " & letterCount.ToString() & letterScope & If(letterCount = 1, "", "s"),
+                                      "No pending returns")
         If _btnLetter.Text <> letterText Then
             _btnLetter.Text = letterText
             RecordHeader.StyleSmall(_btnLetter)
@@ -429,10 +437,12 @@ Public Class SupplierReturnsForm
         Dim kind As TagKind
         Dim tag As String = SupplierTag(row, kind)
         Dim n As Integer = CInt(row("items"))
+        Dim oldest As Integer = CInt(row("oldest_open_days"))
         ListCards.Paint(e, _supGrid.Rows(e.RowIndex).Selected,
                         row("company_name").ToString(), Currency.Format(row("value")),
                         row("company_address").ToString(), tag, kind,
-                        n.ToString() & If(n = 1, " item", " items"), "")
+                        n.ToString() & If(n = 1, " item", " items") &
+                        If(oldest > 0, "  ·  oldest open " & oldest.ToString() & If(oldest = 1, " day", " days"), ""), "")
         e.Handled = True
     End Sub
 
@@ -480,6 +490,12 @@ Public Class SupplierReturnsForm
             Dim line2 As String = "Marked " & Convert.ToDateTime(row("created_at")).ToString("MMM d, yyyy")
             If row("marked_by").ToString().Length > 0 Then line2 &= " by " & row("marked_by").ToString()
             If row("note").ToString().Length > 0 Then line2 &= "  " & ChrW(183) & "  " & row("note").ToString()
+            If SupplierReturnRepository.IsOpen(row("status")) Then
+                Dim age As Integer = Convert.ToInt32(row("age_days"))
+                line2 &= "  " & ChrW(183) & "  " & age.ToString() & If(age = 1, " day open", " days open")
+            ElseIf row("settled_note").ToString().Length > 0 Then
+                line2 &= "  " & ChrW(183) & "  Settlement: " & row("settled_note").ToString()
+            End If
             TextRenderer.DrawText(e.Graphics, line2, Theme.Small12,
                                   New Rectangle(c.X + Theme.S(10), top + h1, c.Width - Theme.S(14), h2), Theme.TextMuted, flags)
         Else
@@ -561,10 +577,14 @@ Public Class SupplierReturnsForm
         If lines.Count = 0 Then lines = LinesWith("pending")
         If lines.Count = 0 Then Return
         Dim value As Decimal = lines.Sum(Function(v) Convert.ToDecimal(v("amount")))
+        Dim batchCount As Integer = lines.Select(Function(v) v("batch_no").ToString()).
+            Where(Function(v) v.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count()
+        Dim batchText As String = If(batchCount = 0, "", " across " & batchCount.ToString() & If(batchCount = 1, " delivery", " deliveries"))
         If Not Confirm(Me, "Refund request",
-                       "Make a refund request letter to " & lines(0)("company_name").ToString() & " for " & lines.Count.ToString() &
-                       If(lines.Count = 1, " item", " items") & ", worth " & Currency.Format(value) & "?" & Environment.NewLine & Environment.NewLine &
-                       "The items get a request number and show as Letter sent.", MessageBoxIcon.Question) Then Return
+                       "Make one letter to " & lines(0)("company_name").ToString() & " for " & lines.Count.ToString() &
+                       If(lines.Count = 1, " return line", " return lines") & batchText & ", worth " & Currency.Format(value) & "?" &
+                       Environment.NewLine & Environment.NewLine &
+                       "The letter keeps each item's delivery reference. All selected items get one request number.", MessageBoxIcon.Question) Then Return
 
         Dim ids As New List(Of Integer)(lines.Select(Function(v) Convert.ToInt32(v("id"))))
         Dim requestNo As String = ""

@@ -1,5 +1,11 @@
 # Changes added to DTSIMS2
 
+## Supplier return letters and follow-up (no database change)
+
+- Create one refund request letter for selected return lines from the same supplier. The letter keeps each delivery reference, even when the same product came from multiple deliveries.
+- Open returns show how many days they have been waiting. Settled rows keep their supplier credit or payment reference visible.
+- No database upgrade is needed.
+
 ## Loss and promotions reports (no database change)
 
 - The **Loss Report** now lists sales where the sale total was below the recorded cost of the items. Redeemed points
