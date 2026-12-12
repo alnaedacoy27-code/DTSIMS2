@@ -1,11 +1,13 @@
 # Changes added to DTSIMS2
 
-## Supplier return letters and follow-up (no database change)
+## Supplier return settlement (database version 14)
 
-- Create one refund request letter for all pending return lines from the same supplier. The letter keeps each delivery reference, even when the same product came from multiple deliveries.
-- Open returns show how many days they have been waiting. Settled rows keep their supplier credit or payment reference visible.
-- Read letters on screen with a resizable preview, zoom controls, Fit page, and 100% size.
-- No database upgrade is needed.
+- Choose the supplier's actual result separately for every return line: same-item replacement, cash refund, supplier credit, taken back with no credit, or marked by mistake.
+- Cash refunds and supplier credits require an amount and reference number and are shown distinctly in the return list. The module records these references; it does not post cash or supplier-account entries.
+- Same-item replacements arrive as a new delivery batch, linked back to the return. Wrong-item and over-delivery lines cannot be restocked as replacements for the same product; receive the correct product through Delivery Management.
+- New checking returns remain tied to their purchase-order line. Manual stock returns do not count the same order quantity twice. Older return rows keep their previous purchase-order behavior.
+- Request letters are titled **Supplier Return Request** and ask for supplier credit or replacement goods. The preview can be resized and zoomed.
+- The desktop app applies database version 14 automatically. Update the mobile API after the database is upgraded.
 
 ## Loss and promotions reports (no database change)
 

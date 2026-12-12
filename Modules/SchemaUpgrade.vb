@@ -44,8 +44,31 @@ Public Module SchemaUpgrade
             UpgradeTo13(conn)
             v = 13
         End If
+        If v = 13 Then
+            UpgradeTo14(conn)
+            v = 14
+        End If
         Return v
     End Function
+
+    ' 14: supplier return outcomes keep their references and replacement receipts as new delivery lots.
+    Private Sub UpgradeTo14(conn As MySqlConnection)
+        AddColumnIfMissing(conn, "supplier_returns", "po_item_id", "int NULL AFTER `delivery_item_id`")
+        AddColumnIfMissing(conn, "supplier_returns", "po_treatment", "enum('legacy','checking','stock') NOT NULL DEFAULT 'legacy' AFTER `po_item_id`")
+        AddColumnIfMissing(conn, "supplier_returns", "replacement_delivery_id", "int NULL AFTER `po_item_id`")
+        AddColumnIfMissing(conn, "supplier_returns", "settlement_method", "enum('cash','credit') NULL AFTER `refund_amount`")
+        AddColumnIfMissing(conn, "supplier_returns", "settlement_reference", "varchar(100) NULL AFTER `settlement_method`")
+        If Not IndexExists(conn, "supplier_returns", "fk_sreturns_poitem") Then
+            Exec(conn, "ALTER TABLE `supplier_returns` ADD KEY `fk_sreturns_poitem` (`po_item_id`), " &
+                       "ADD CONSTRAINT `fk_sreturns_poitem` FOREIGN KEY (`po_item_id`) REFERENCES `purchase_order_items` (`id`) ON DELETE SET NULL")
+        End If
+        If Not IndexExists(conn, "supplier_returns", "fk_sreturns_replacement_delivery") Then
+            Exec(conn, "ALTER TABLE `supplier_returns` ADD KEY `fk_sreturns_replacement_delivery` (`replacement_delivery_id`), " &
+                       "ADD CONSTRAINT `fk_sreturns_replacement_delivery` FOREIGN KEY (`replacement_delivery_id`) REFERENCES `deliveries` (`id`) ON DELETE SET NULL")
+        End If
+        Exec(conn, "INSERT IGNORE INTO schema_version (version, description) VALUES " &
+                   "(14, 'Supplier return settlement references and replacement receipts')")
+    End Sub
 
     ''' <summary>
     ''' Version 12 also adds what "unlock with a code" needs: an email address per user and one code per user

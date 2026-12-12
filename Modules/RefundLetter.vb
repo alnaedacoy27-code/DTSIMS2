@@ -6,7 +6,7 @@ Imports System.Data
 Imports System.Drawing
 Imports System.Globalization
 
-''' <summary>One refund request letter, ready to lay out (see RefundLetter.Build).</summary>
+''' <summary>One supplier return request letter, ready to lay out (see RefundLetter.Build).</summary>
 Public Class RefundLetterModel
     Public Property RequestNo As String = ""
     Public Property RequestedAt As DateTime = DateTime.Now
@@ -37,7 +37,7 @@ Public Class RefundLetterModel
 End Class
 
 ''' <summary>
-''' The refund request letter sent to a supplier for damaged or rusted items: shop letterhead, the supplier,
+''' The supplier return request sent for damaged or rusted items: shop letterhead, the supplier,
 ''' the items (with the delivery each came from), the amount asked back and two signature lines.
 ''' Portrait A4 in points; prints and saves as PDF through ReportExport like the reports.
 ''' </summary>
@@ -116,7 +116,7 @@ Public Module RefundLetter
 
         ' ---- letterhead
         c.Text(x, y, w * 0.6F, m.ShopName, 16.0F, True, Wine)
-        c.Text(x + w * 0.55F, y, w * 0.45F, "REFUND REQUEST", 14.0F, True, Ink, 2)
+        c.Text(x + w * 0.52F, y, w * 0.48F, "SUPPLIER RETURN REQUEST", 12.0F, True, Ink, 2)
         y += 22.0F
         Dim headY As Single = y
         For Each s As String In {m.ShopAddress, m.ShopContact, If(m.ShopTin.Length > 0, "TIN: " & m.ShopTin, "")}
@@ -194,7 +194,7 @@ Public Module RefundLetter
                 c.Text(x, bottom, w, "Continued on the next page", 8.0F, False, Muted, 2)
                 c.BeginPage()
                 y = Margin
-                c.Text(x, y, w, m.ShopName & "  -  Refund request " & m.RequestNo & " (continued)", 9.0F, True, Muted)
+                c.Text(x, y, w, m.ShopName & "  -  Supplier return request " & m.RequestNo & " (continued)", 9.0F, True, Muted)
                 y += 20.0F
                 drawHeader()
             End If
@@ -233,7 +233,7 @@ Public Module RefundLetter
             y = Margin
         End If
         y = Paragraph(c, x, y, w,
-            "Please refund " & Php(m.Total) & ", or replace the items with good ones. Kindly quote the number " & m.RequestNo &
+            "Please issue a supplier credit for " & Php(m.Total) & " or arrange good replacement items. Kindly quote the number " & m.RequestNo &
             " when you reply" & If(m.ShopContact.Length > 0, ", or contact us at " & m.ShopContact, "") & ". Thank you.", 10.0F, Ink)
         y += 14.0F
         c.Text(x, y, w, "Respectfully,", 10.0F, False, Ink)

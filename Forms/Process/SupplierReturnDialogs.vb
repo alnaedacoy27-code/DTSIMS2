@@ -204,44 +204,72 @@ End Class
 Public Class SettleReturnDialog
     Inherits ModalDialog
 
-    Private Const OptReplaced As String = "Replaced with good items (they go back into stock)"
-    Private Const OptRefunded As String = "Refunded the money (the items stay out of stock)"
-    Private Const OptMistake As String = "Marked by mistake (they go back into stock)"
-    Private Const OptTakenBack As String = "Taken back by the supplier, no money (over or wrong items; they stay out of stock)"
+    Private Const OptReplaced As String = "Same item replaced"
+    Private Const OptCash As String = "Cash refund"
+    Private Const OptCredit As String = "Supplier credit"
+    Private Const OptTakenBack As String = "Taken back; no refund"
+    Private Const OptMistake As String = "Marked by mistake"
 
-    Private ReadOnly _ids As New List(Of Integer)()
-    Private ReadOnly _value As Decimal
-    Private ReadOnly _what As New ChoiceField("What did the supplier do?", 520)
-    Private ReadOnly _amount As New InputField("Amount refunded (PHP)", InputKind.Money, 250, True)
-    Private ReadOnly _note As New InputField("Note (optional), e.g. refunded by GCash, OR 1234", InputKind.Text, 520, False)
+    Private ReadOnly _grid As New DataGridView()
     Private ReadOnly _hint As New Label()
+    Private ReadOnly _note As New InputField("Note (optional)", InputKind.Text, 850, False)
     Private ReadOnly _save As New MaroonButton()
     Private ReadOnly _cancel As New MaroonButton()
 
-    Public Property Outcome As String = ""
     Public Property Summary As String = ""
 
     ''' <summary>lines: the chosen open supplier_returns rows (id, qty, unit, amount, name, measurement, company_name).</summary>
     Public Sub New(lines As IList(Of DataRowView))
-        MyBase.New("Settle returned items", "", 600, 440)
-        Dim names As New List(Of String)()
+        MyBase.New("Settle returned items", "Choose the result for each return line", 1120, 700)
+        Dim total As Decimal = 0D
         For Each r As DataRowView In lines
-            _ids.Add(Convert.ToInt32(r("id")))
-            _value += Convert.ToDecimal(r("amount"))
-            names.Add(Units.Format(r("qty"), r("unit")) & " " & r("name").ToString())
+            total += Convert.ToDecimal(r("amount"))
         Next
         Dim company As String = If(lines.Count > 0, lines(0)("company_name").ToString(), "")
-        Subtitle = lines.Count.ToString() & If(lines.Count = 1, " item", " items") & " from " & company & ", worth " & Currency.Format(_value)
+        Subtitle = lines.Count.ToString() & If(lines.Count = 1, " item", " items") & " from " & company & ", worth " & Currency.Format(total)
 
-        _what.SetChoices(New String() {OptReplaced, OptRefunded, OptTakenBack, OptMistake})
-        AddHandler _what.ValueChanged, AddressOf OnOutcomeChanged
-        _amount.MinNumber = 0.01D
-        _amount.MaxNumber = 999999999D
-        _amount.Value = _value.ToString("0.00", CultureInfo.InvariantCulture)
-
-        _hint.AutoSize = False
+        _grid.AllowUserToAddRows = False
+        _grid.AllowUserToDeleteRows = False
+        _grid.AllowUserToResizeRows = False
+        _grid.AutoGenerateColumns = False
+        _grid.BackgroundColor = Color.White
+        _grid.BorderStyle = BorderStyle.FixedSingle
+        _grid.RowHeadersVisible = False
+        _grid.SelectionMode = DataGridViewSelectionMode.CellSelect
+        _grid.EditMode = DataGridViewEditMode.EditOnEnter
+        _grid.Font = Theme.FontSmall
+        _hint.Text = "Record each line separately. Cash and supplier credits need an amount and reference. Replacement stock is posted as a new delivery batch."
         _hint.Font = Theme.FontSmall
         _hint.ForeColor = Theme.TextMuted
+        _hint.AutoSize = False
+        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "item", .HeaderText = "ITEM", .ReadOnly = True, .Width = Theme.S(230)})
+        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "reason", .HeaderText = "REASON", .ReadOnly = True, .Width = Theme.S(110)})
+        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "qty", .HeaderText = "QTY", .ReadOnly = True, .Width = Theme.S(80)})
+        Dim outcomes As New DataGridViewComboBoxColumn() With {.Name = "outcome", .HeaderText = "SUPPLIER DID", .Width = Theme.S(210), .FlatStyle = FlatStyle.Flat}
+        outcomes.Items.Add(OptReplaced) : outcomes.Items.Add(OptCash) : outcomes.Items.Add(OptCredit) : outcomes.Items.Add(OptTakenBack) : outcomes.Items.Add(OptMistake)
+        _grid.Columns.Add(outcomes)
+        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "amount", .HeaderText = "REFUND / CREDIT (PHP)", .Width = Theme.S(150)})
+        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "reference", .HeaderText = "CASH / CREDIT REFERENCE", .Width = Theme.S(230)})
+        For Each r As DataRowView In lines
+            Dim item As String = r("name").ToString() & If(r("measurement").ToString().Length > 0, " " & r("measurement").ToString(), "")
+            Dim rowIndex As Integer = _grid.Rows.Add(item, SupplierReturnRepository.ReasonText(r("reason")), Units.Format(r("qty"), r("unit")),
+                                                     If(r("reason").ToString() = SupplierReturnRepository.Over OrElse r("reason").ToString() = SupplierReturnRepository.WrongItem, OptTakenBack, OptReplaced),
+                                                     "", "")
+            _grid.Rows(rowIndex).Cells("amount").Tag = Convert.ToDecimal(r("amount")).ToString("0.00", CultureInfo.InvariantCulture)
+            _grid.Rows(rowIndex).Cells("amount").ReadOnly = True
+            _grid.Rows(rowIndex).Cells("reference").ReadOnly = True
+            If r("reason").ToString() = SupplierReturnRepository.Over OrElse r("reason").ToString() = SupplierReturnRepository.WrongItem Then
+                DirectCast(_grid.Rows(rowIndex).Cells("outcome"), DataGridViewComboBoxCell).Items.Remove(OptReplaced)
+            End If
+            _grid.Rows(rowIndex).Tag = Convert.ToInt32(r("id"))
+        Next
+        AddHandler _grid.CurrentCellDirtyStateChanged, Sub(s, e)
+                                                            If _grid.IsCurrentCellDirty Then _grid.CommitEdit(DataGridViewDataErrorContexts.Commit)
+                                                        End Sub
+        AddHandler _grid.CellValueChanged, AddressOf OnOutcomeChanged
+        _grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells
+        _grid.ColumnHeadersHeight = Theme.S(38)
+        _grid.RowTemplate.Height = Theme.S(40)
 
         _cancel.Text = "Cancel"
         _cancel.MakeSecondary()
@@ -251,44 +279,19 @@ Public Class SettleReturnDialog
         _save.Size = New Size(Theme.S(180), Theme.S(46))
         AddHandler _save.Click, AddressOf OnSave
 
-        Controls.Add(_what)
-        Controls.Add(_amount)
-        Controls.Add(_note)
+        Controls.Add(_grid)
         Controls.Add(_hint)
+        Controls.Add(_note)
         Controls.Add(_cancel)
         Controls.Add(_save)
         AcceptButton = _save
         CancelButton = _cancel
-        Summary = String.Join(", ", names)
-        OnOutcomeChanged()
-    End Sub
-
-    Private Function Chosen() As String
-        Select Case _what.Value
-            Case OptRefunded
-                Return "refunded"
-            Case OptTakenBack
-                Return "taken_back"
-            Case OptMistake
-                Return "cancelled"
-            Case Else
-                Return "replaced"
-        End Select
-    End Function
-
-    Private Sub OnOutcomeChanged()
-        _note.Caption = If(Chosen() = "refunded", "Credit note / payment reference (optional)", "Settlement note (optional)")
-        _amount.Visible = (Chosen() = "refunded")
-        Select Case Chosen()
-            Case "refunded"
-                _hint.Text = "The items stay out of stock (the supplier keeps them). The amount is recorded on each item, shared by its value."
-            Case "taken_back"
-                _hint.Text = "The supplier collected the items and paid nothing: they stay out of stock. Use this for over deliveries and wrong items that were sent back."
-            Case "cancelled"
-                _hint.Text = "Use this only when the item was marked by mistake: it goes back into stock as if nothing happened."
-            Case Else
-                _hint.Text = "The same quantity comes back into stock (good items), and is counted again in the delivery it came from."
-        End Select
+        _note.Value = ""
+        Dim itemNames As New List(Of String)()
+        For Each r As DataRowView In lines
+            itemNames.Add(Units.Format(r("qty"), r("unit")) & " " & r("name").ToString())
+        Next
+        Summary = String.Join(", ", itemNames)
         DoLayout()
     End Sub
 
@@ -296,48 +299,70 @@ Public Class SettleReturnDialog
         Dim x As Integer = Theme.S(40)
         Dim y As Integer = Theme.S(104)
         Dim gap As Integer = Theme.S(10)
-        _what.Location = New Point(x, y) : y = _what.Bottom + gap
-        If _amount.Visible Then
-            _amount.Location = New Point(x, y) : y = _amount.Bottom + gap
-        End If
+        _hint.SetBounds(x, y, Theme.S(1040), Theme.S(36)) : y = _hint.Bottom + Theme.S(6)
+        _grid.SetBounds(x, y, Theme.S(1040), Theme.S(400)) : y = _grid.Bottom + gap
         _note.Location = New Point(x, y) : y = _note.Bottom + gap
-        Dim hintH As Integer = TextRenderer.MeasureText(_hint.Text, _hint.Font, New Size(_note.Width, 0), TextFormatFlags.WordBreak).Height + Theme.S(4)
-        _hint.SetBounds(x, y, _note.Width, hintH) : y = _hint.Bottom + Theme.S(6)
         Message.SetBounds(x, y, _note.Width, Theme.S(40)) : y = Message.Bottom + Theme.S(6)
         _cancel.Location = New Point(x, y)
         _save.Location = New Point(_note.Right - _save.Width, y)
         ClientSize = New Size(_note.Right + Theme.S(40), _save.Bottom + Theme.S(24))
     End Sub
 
-    Private Sub OnSave(sender As Object, e As EventArgs)
-        Dim kind As String = Chosen()
-        Dim amount As Decimal = 0D
-        If kind = "refunded" Then
-            Dim problem As String = InputField.CheckAll(_amount)
-            If problem.Length > 0 Then
-                ShowMessage(problem, True)
-                Return
-            End If
-            amount = Decimal.Parse(_amount.Value.Trim(), CultureInfo.InvariantCulture)
+    Private Sub OnOutcomeChanged(sender As Object, e As DataGridViewCellEventArgs)
+        If e.RowIndex < 0 OrElse _grid.Columns(e.ColumnIndex).Name <> "outcome" Then Return
+        Dim row As DataGridViewRow = _grid.Rows(e.RowIndex)
+        Dim needsMoney As Boolean = (Convert.ToString(row.Cells("outcome").Value) = OptCash OrElse Convert.ToString(row.Cells("outcome").Value) = OptCredit)
+        row.Cells("amount").ReadOnly = Not needsMoney
+        row.Cells("reference").ReadOnly = Not needsMoney
+        If needsMoney AndAlso String.IsNullOrWhiteSpace(Convert.ToString(row.Cells("amount").Value)) Then
+            row.Cells("amount").Value = Convert.ToString(row.Cells("amount").Tag)
+        ElseIf Not needsMoney Then
+            row.Cells("amount").Value = ""
+            row.Cells("reference").Value = ""
         End If
+    End Sub
+
+    Private Sub OnSave(sender As Object, e As EventArgs)
+        _grid.EndEdit()
+        Dim decisions As New List(Of SupplierReturnDecision)()
+        Dim summaries As New List(Of String)()
+        For Each row As DataGridViewRow In _grid.Rows
+            Dim choice As String = Convert.ToString(row.Cells("outcome").Value)
+            Dim outcome As String = If(choice = OptCash, "refunded", If(choice = OptCredit, "credited", If(choice = OptTakenBack, "taken_back", If(choice = OptMistake, "cancelled", "replaced"))))
+            Dim amount As Decimal = 0D
+            Dim method As String = If(choice = OptCash, "cash", If(choice = OptCredit, "credit", ""))
+            Dim reference As String = Convert.ToString(row.Cells("reference").Value).Trim()
+            If method.Length > 0 Then
+                If Not Decimal.TryParse(Convert.ToString(row.Cells("amount").Value), NumberStyles.Number, CultureInfo.InvariantCulture, amount) OrElse
+                   amount <= 0D OrElse amount > 999999999D OrElse amount <> Math.Round(amount, 2) Then
+                    ShowMessage("Enter a valid amount with no more than 2 decimal places for each refund or credit.", True)
+                    Return
+                End If
+                If reference.Length = 0 OrElse reference.Length > 100 Then
+                    ShowMessage("Enter the cash payment or supplier credit reference for each settled amount.", True)
+                    Return
+                End If
+            End If
+            decisions.Add(New SupplierReturnDecision With {.ReturnId = Convert.ToInt32(row.Tag), .Outcome = outcome, .Amount = amount, .Method = method, .Reference = reference})
+            summaries.Add(Convert.ToString(row.Cells("item").Value) & ": " & choice & If(method.Length > 0, " " & Currency.Format(amount) & " (" & reference & ")", ""))
+        Next
         Dim result As ReturnResult
         Try
-            result = SupplierReturnRepository.Settle(_ids, kind, amount, _note.Value, AppSession.UserId)
+            result = SupplierReturnRepository.Settle(decisions, _note.Value, AppSession.UserId)
         Catch ex As Exception
             ShowMessage("Could not save: " & ex.Message, True)
             Return
         End Try
         Select Case result
             Case ReturnResult.Ok
-                Outcome = kind
-                Summary = If(kind = "refunded", "Refund of " & Currency.Format(amount) & " for ", If(kind = "replaced", "Replaced: ", If(kind = "taken_back", "Taken back by the supplier: ", "Marked by mistake, back in stock: "))) & Summary
+                Summary = String.Join("; ", summaries)
                 DialogResult = DialogResult.OK
             Case ReturnResult.WrongStatus
                 ShowMessage("Someone already settled one of these items. Close this window to see the latest.", True)
             Case ReturnResult.NotFound
                 ShowMessage("One of these items no longer exists.", True)
             Case ReturnResult.Invalid
-                ShowMessage("Check the amount: more than 0, at most 2 decimals.", True)
+                ShowMessage("One of these choices cannot be used for that return. Same-item replacement is only for damaged or rusted goods.", True)
             Case Else
                 ShowMessage("Could not save. Try again.", True)
         End Select
@@ -368,7 +393,7 @@ Public Class RefundLetterDialog
     Private _layoutReady As Boolean
 
     Public Sub New(model As RefundLetterModel)
-        MyBase.New("Refund request " & model.RequestNo, "To " & model.SupplierCompany & "  -  " & Currency.Format(model.Total), 1000, 780)
+        MyBase.New("Supplier return request " & model.RequestNo, "To " & model.SupplierCompany & "  -  " & Currency.Format(model.Total), 1000, 780)
         _model = model
         _pages = RefundLetter.Build(model, RefundLetter.PageW, RefundLetter.PageH)
 
@@ -524,7 +549,7 @@ Public Class RefundLetterDialog
     End Sub
 
     Private Sub OnPrintClick(sender As Object, e As EventArgs)
-        ReportExport.PrintPages("Refund request " & _model.RequestNo,
+        ReportExport.PrintPages("Supplier return request " & _model.RequestNo,
                                 Function(w As Single, h As Single) RefundLetter.Build(_model, w, h), False, Me, "letter")
     End Sub
 

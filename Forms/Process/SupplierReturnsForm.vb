@@ -409,7 +409,7 @@ Public Class SupplierReturnsForm
         End If
         _btnOpen.Enabled = (sel.Any(Function(v) v("request_no").ToString().Length > 0) OrElse
                             (sel.Count = 0 AndAlso _items.Cast(Of DataRowView)().Any(Function(v) v("request_no").ToString().Length > 0)))
-        _btnSettle.Enabled = (sel.Count > 0 AndAlso sel.All(Function(v) SupplierReturnRepository.IsOpen(v("status"))))
+        _btnSettle.Enabled = (sel.Count > 0 AndAlso sel.Count <= 20 AndAlso sel.All(Function(v) SupplierReturnRepository.IsOpen(v("status"))))
 
         _tiles.SetItems(New TileItem() {
             New TileItem("ITEMS", _items.Count.ToString()),
@@ -490,8 +490,9 @@ Public Class SupplierReturnsForm
             If SupplierReturnRepository.IsOpen(row("status")) Then
                 Dim age As Integer = Convert.ToInt32(row("age_days"))
                 line2 &= "  " & ChrW(183) & "  " & age.ToString() & If(age = 1, " day open", " days open")
-            ElseIf row("settled_note").ToString().Length > 0 Then
-                line2 &= "  " & ChrW(183) & "  Settlement: " & row("settled_note").ToString()
+            Else
+                If row("replacement_batch_no").ToString().Length > 0 Then line2 &= "  " & ChrW(183) & "  Replacement batch " & row("replacement_batch_no").ToString()
+                If row("settled_note").ToString().Length > 0 Then line2 &= "  " & ChrW(183) & "  " & row("settled_note").ToString()
             End If
             TextRenderer.DrawText(e.Graphics, line2, Theme.Small12,
                                   New Rectangle(c.X + Theme.S(10), top + h1, c.Width - Theme.S(14), h2), Theme.TextMuted, flags)
@@ -501,7 +502,11 @@ Public Class SupplierReturnsForm
             If name = "status" Then
                 Dim st As String = row("status").ToString()
                 text = SupplierReturnRepository.StatusText(st)
-                If st = "refunded" AndAlso Not IsDBNull(row("refund_amount")) Then text &= " " & Currency.Format(row("refund_amount"))
+                If st = "refunded" AndAlso Not IsDBNull(row("refund_amount")) Then
+                    Dim paymentText As String = If(row("settlement_method").ToString() = "credit", " Credit ", If(row("settlement_method").ToString() = "cash", " Cash ", " "))
+                    text &= paymentText & Currency.Format(row("refund_amount"))
+                    If row("settlement_reference").ToString().Length > 0 Then text &= " · " & row("settlement_reference").ToString()
+                End If
                 kind = StatusKind(st)
             Else
                 text = SupplierReturnRepository.ReasonText(row("reason"))
@@ -576,7 +581,7 @@ Public Class SupplierReturnsForm
         Dim batchCount As Integer = lines.Select(Function(v) v("batch_no").ToString()).
             Where(Function(v) v.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count()
         Dim batchText As String = If(batchCount = 0, "", " across " & batchCount.ToString() & If(batchCount = 1, " delivery", " deliveries"))
-        If Not Confirm(Me, "Refund request",
+        If Not Confirm(Me, "Supplier return request",
                        "Make one letter to " & lines(0)("company_name").ToString() & " for all " & lines.Count.ToString() &
                        If(lines.Count = 1, " return line", " return lines") & batchText & ", worth " & Currency.Format(value) & "?" &
                        Environment.NewLine & Environment.NewLine &
@@ -588,22 +593,22 @@ Public Class SupplierReturnsForm
         Try
             result = SupplierReturnRepository.CreateRequest(ids, AppSession.UserId, requestNo)
         Catch ex As Exception
-            Notify(Me, "Refund request", "Could not make the request: " & ex.Message, MessageBoxIcon.Error)
+            Notify(Me, "Supplier return request", "Could not make the request: " & ex.Message, MessageBoxIcon.Error)
             Return
         End Try
         Select Case result
             Case ReturnResult.Ok
-                AuditLog.Write("ADD", "Supplier Returns", "Refund request " & requestNo & " to " & lines(0)("company_name").ToString() &
+                AuditLog.Write("ADD", "Supplier Returns", "Return request " & requestNo & " to " & lines(0)("company_name").ToString() &
                                " for " & lines.Count.ToString() & " items, " & Currency.Format(value))
                 LoadData()
                 ShowLetter(requestNo)
             Case ReturnResult.WrongStatus
-                Notify(Me, "Refund request", "One of these items already has a letter. The list is now up to date.", MessageBoxIcon.Information)
+                Notify(Me, "Supplier return request", "One of these items already has a letter. The list is now up to date.", MessageBoxIcon.Information)
                 LoadData()
             Case ReturnResult.MixedSuppliers
-                Notify(Me, "Refund request", "All the items on one letter must be from the same supplier.", MessageBoxIcon.Information)
+                Notify(Me, "Supplier return request", "All the items on one letter must be from the same supplier.", MessageBoxIcon.Information)
             Case Else
-                Notify(Me, "Refund request", "Could not make the request. Try again.", MessageBoxIcon.Error)
+                Notify(Me, "Supplier return request", "Could not make the request. Try again.", MessageBoxIcon.Error)
                 LoadData()
         End Select
     End Sub
@@ -621,11 +626,11 @@ Public Class SupplierReturnsForm
         Try
             model = RefundLetter.Load(requestNo)
         Catch ex As Exception
-            Notify(Me, "Refund request", "Could not load the letter: " & ex.Message, MessageBoxIcon.Error)
+            Notify(Me, "Supplier return request", "Could not load the letter: " & ex.Message, MessageBoxIcon.Error)
             Return
         End Try
         If model Is Nothing Then
-            Notify(Me, "Refund request", "This letter no longer exists.", MessageBoxIcon.Information)
+            Notify(Me, "Supplier return request", "This letter no longer exists.", MessageBoxIcon.Information)
             Return
         End If
         Using dlg As New RefundLetterDialog(model)

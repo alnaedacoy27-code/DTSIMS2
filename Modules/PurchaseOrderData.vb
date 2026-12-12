@@ -28,22 +28,25 @@ End Enum
 '''              While it is sent it shows as "Partly received" or "Received" (worked out from the deliveries, never stored).
 '''   closed     the rest will not come: what arrived stays, nothing is owed any more
 '''   cancelled  before anything arrived
-''' How much of a line arrived is always worked out from the deliveries and the supplier returns (ReceivedSql),
+''' How much of a line arrived is always worked out from sent deliveries and supplier credit write-offs,
 ''' so the phone app or a second laptop can never leave a stored counter out of step.
 ''' </summary>
 Public Module PurchaseOrderRepository
 
-    ''' <summary>Good items received on order line i.id: what was kept from sent deliveries, plus returned items that came back.</summary>
+    ''' <summary>Good items received on order line i.id, including separately recorded supplier replacement receipts.</summary>
     Friend Const ReceivedSql As String =
         "(COALESCE((SELECT SUM(dx.qty - dx.qty_over - dx.qty_damaged - dx.qty_wrong) FROM delivery_items dx " &
         "INNER JOIN deliveries dd ON dd.id = dx.delivery_id AND dd.status = 'sent' WHERE dx.po_item_id = i.id), 0) + " &
         "COALESCE((SELECT SUM(rx.qty) FROM supplier_returns rx INNER JOIN delivery_items dy ON dy.id = rx.delivery_item_id " &
-        "WHERE dy.po_item_id = i.id AND rx.status IN ('replaced', 'cancelled')), 0))"
+        "WHERE dy.po_item_id = i.id AND (" &
+        "(rx.po_treatment IN ('legacy','checking') AND rx.status = 'cancelled') OR " &
+        "(rx.po_treatment = 'legacy' AND rx.status = 'replaced' AND rx.replacement_delivery_id IS NULL))), 0))"
 
     ''' <summary>Damaged / wrong items on order line i.id that the supplier refunded: no longer owed.</summary>
     Friend Const WrittenOffSql As String =
-        "COALESCE((SELECT SUM(rx.qty) FROM supplier_returns rx INNER JOIN delivery_items dy ON dy.id = rx.delivery_item_id " &
-        "WHERE dy.po_item_id = i.id AND rx.status = 'refunded' AND rx.reason <> 'over'), 0)"
+        "COALESCE((SELECT SUM(rx.qty) FROM supplier_returns rx LEFT JOIN delivery_items dy ON dy.id = rx.delivery_item_id " &
+        "WHERE ((rx.po_treatment = 'checking' AND rx.po_item_id = i.id) OR (rx.po_treatment = 'legacy' AND dy.po_item_id = i.id)) " &
+        "AND rx.status = 'refunded' AND rx.reason <> 'over'), 0)"
 
     ' ------------------------------------------------------------------ transaction helpers
     Private Function Run(conn As MySqlConnection, tx As MySqlTransaction, sql As String, ParamArray kv As Object()) As Integer

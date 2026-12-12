@@ -16,7 +16,7 @@ End Enum
 Public Module Db
 
     ''' <summary>The schema_version this build of the app expects.</summary>
-    Public Const RequiredSchemaVersion As Integer = 13
+    Public Const RequiredSchemaVersion As Integer = 14
 
     Private _settings As New ConnectionSettings()
 

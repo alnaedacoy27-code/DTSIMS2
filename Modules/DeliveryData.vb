@@ -603,12 +603,13 @@ Public Module DeliveryRepository
                             Dim note As String = "Found when checking " & batchNo & If(poNo.Length > 0, " (order " & poNo & ")", "")
                             Dim returnId As Integer
                             Using cmd As New MySqlCommand(
-                                "INSERT INTO supplier_returns (product_id, supplier_id, delivery_id, delivery_item_id, qty, unit_cost, reason, note, status, created_by) " &
-                                "VALUES (@p, @s, @d, @i, @q, @c, @r, @n, 'pending', @u)", conn, tx)
+                                "INSERT INTO supplier_returns (product_id, supplier_id, delivery_id, delivery_item_id, po_item_id, po_treatment, qty, unit_cost, reason, note, status, created_by) " &
+                                "VALUES (@p, @s, @d, @i, @po, 'checking', @q, @c, @r, @n, 'pending', @u)", conn, tx)
                                 cmd.Parameters.AddWithValue("@p", productId)
                                 cmd.Parameters.AddWithValue("@s", supplierId)
                                 cmd.Parameters.AddWithValue("@d", batchId)
                                 cmd.Parameters.AddWithValue("@i", itemId)
+                                cmd.Parameters.AddWithValue("@po", If(r("po_item_id") Is DBNull.Value, DBNull.Value, r("po_item_id")))
                                 cmd.Parameters.AddWithValue("@q", q)
                                 cmd.Parameters.AddWithValue("@c", Convert.ToDecimal(r("cost_price")))
                                 cmd.Parameters.AddWithValue("@r", mark.Value)
