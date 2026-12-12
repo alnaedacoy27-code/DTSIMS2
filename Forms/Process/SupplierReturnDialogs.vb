@@ -5,6 +5,7 @@ Imports System.Collections.Generic
 Imports System.Data
 Imports System.Drawing
 Imports System.Globalization
+Imports System.Linq
 Imports System.Windows.Forms
 
 ''' <summary>
@@ -208,6 +209,7 @@ Public Class SettleReturnDialog
     Private Const OptCredit As String = "Supplier credit"
     Private Const OptTakenBack As String = "Taken back; no refund"
     Private Const OptMistake As String = "Marked by mistake"
+    Private Const OptNotNeeded As String = "Not needed"
 
     Private ReadOnly _grid As New DataGridView()
     Private ReadOnly _hint As New Label()
@@ -219,7 +221,7 @@ Public Class SettleReturnDialog
 
     ''' <summary>lines: the chosen open supplier_returns rows (id, qty, unit, amount, name, measurement, company_name).</summary>
     Public Sub New(lines As IList(Of DataRowView))
-        MyBase.New("Settle returned items", "Choose the result for each return line", 1120, 700)
+        MyBase.New("Settle returned items", "Choose the result for each return line", 1320, 700)
         Dim total As Decimal = 0D
         Dim onlyOver As Boolean = lines.Count > 0
         For Each r As DataRowView In lines
@@ -259,16 +261,16 @@ Public Class SettleReturnDialog
         _hint.AutoSize = False
         _hint.BackColor = Color.FromArgb(250, 244, 244)
         _hint.Padding = New Padding(Theme.S(10), Theme.S(5), Theme.S(10), Theme.S(5))
-        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "item", .HeaderText = "ITEM", .ReadOnly = True, .MinimumWidth = Theme.S(130), .FillWeight = 19})
-        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "reason", .HeaderText = "REASON", .ReadOnly = True, .MinimumWidth = Theme.S(80), .FillWeight = 10})
-        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "qty", .HeaderText = "QTY", .ReadOnly = True, .MinimumWidth = Theme.S(58), .FillWeight = 7})
-        Dim outcomes As New DataGridViewComboBoxColumn() With {.Name = "outcome", .HeaderText = "SUPPLIER DID", .MinimumWidth = Theme.S(160), .FillWeight = 20, .FlatStyle = FlatStyle.Flat}
+        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "item", .HeaderText = "ITEM", .ReadOnly = True, .MinimumWidth = Theme.S(150), .FillWeight = 17})
+        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "reason", .HeaderText = "REASON", .ReadOnly = True, .MinimumWidth = Theme.S(95), .FillWeight = 11})
+        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "qty", .HeaderText = "QTY", .ReadOnly = True, .MinimumWidth = Theme.S(72), .FillWeight = 8})
+        Dim outcomes As New DataGridViewComboBoxColumn() With {.Name = "outcome", .HeaderText = "SUPPLIER DID", .MinimumWidth = Theme.S(185), .FillWeight = 20, .FlatStyle = FlatStyle.Flat}
         outcomes.Items.Add(OptReplaced) : outcomes.Items.Add(OptCash) : outcomes.Items.Add(OptCredit) : outcomes.Items.Add(OptTakenBack) : outcomes.Items.Add(OptMistake)
         _grid.Columns.Add(outcomes)
-        Dim replacement As New DataGridViewComboBoxColumn() With {.Name = "replacement", .HeaderText = "REPLACEMENT", .MinimumWidth = Theme.S(145), .FillWeight = 17, .FlatStyle = FlatStyle.Flat}
+        Dim replacement As New DataGridViewComboBoxColumn() With {.Name = "replacement", .HeaderText = "REPLACEMENT", .MinimumWidth = Theme.S(180), .FillWeight = 19, .FlatStyle = FlatStyle.Flat}
         _grid.Columns.Add(replacement)
-        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "amount", .HeaderText = "REFUND / CREDIT" & vbLf & "PHP", .MinimumWidth = Theme.S(105), .FillWeight = 12})
-        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "reference", .HeaderText = "CASH / CREDIT" & vbLf & "REFERENCE", .MinimumWidth = Theme.S(135), .FillWeight = 15})
+        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "amount", .HeaderText = "REFUND / CREDIT (PHP)", .MinimumWidth = Theme.S(140), .FillWeight = 13})
+        _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "reference", .HeaderText = "CASH / CREDIT REFERENCE", .MinimumWidth = Theme.S(170), .FillWeight = 17})
         _grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
         _grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.True
         For Each r As DataRowView In lines
@@ -279,6 +281,7 @@ Public Class SettleReturnDialog
             Dim replacementCell As DataGridViewComboBoxCell = DirectCast(_grid.Rows(rowIndex).Cells("replacement"), DataGridViewComboBoxCell)
             Dim replacementChoices As New Dictionary(Of String, Integer) From {{"Create replacement receipt", 0}}
             replacementCell.Items.Add("Create replacement receipt")
+            replacementCell.Items.Add(OptNotNeeded)
             For Each packed As String In r("replacement_batches").ToString().Split(New Char() {"|"c}, StringSplitOptions.RemoveEmptyEntries)
                 Dim split As Integer = packed.IndexOf(":"c)
                 Dim batchId As Integer
@@ -290,7 +293,9 @@ Public Class SettleReturnDialog
                 End If
             Next
             replacementCell.Tag = replacementChoices
-            replacementCell.Value = If(replacementCell.Items.Count > 1, replacementCell.Items(1).ToString(), "Create replacement receipt")
+            replacementCell.Value = If(Convert.ToString(_grid.Rows(rowIndex).Cells("outcome").Value) = OptReplaced AndAlso replacementChoices.Keys.Any(Function(k) k.StartsWith("Already received: ", StringComparison.Ordinal)),
+                                       replacementChoices.Keys.First(Function(k) k.StartsWith("Already received: ", StringComparison.Ordinal)),
+                                       If(Convert.ToString(_grid.Rows(rowIndex).Cells("outcome").Value) = OptReplaced, "Create replacement receipt", OptNotNeeded))
             _grid.Rows(rowIndex).Cells("amount").Tag = Convert.ToDecimal(r("amount")).ToString("0.00", CultureInfo.InvariantCulture)
             _grid.Rows(rowIndex).Cells("amount").ReadOnly = True
             _grid.Rows(rowIndex).Cells("reference").ReadOnly = True
@@ -328,13 +333,18 @@ Public Class SettleReturnDialog
                                                             If _grid.IsCurrentCellDirty Then _grid.CommitEdit(DataGridViewDataErrorContexts.Commit)
                                                         End Sub
         AddHandler _grid.CellValueChanged, AddressOf OnOutcomeChanged
+        AddHandler _grid.CellEndEdit, Sub(s, e)
+                                          If e.RowIndex >= 0 Then
+                                              _grid.Rows(e.RowIndex).Cells(e.ColumnIndex).ErrorText = ""
+                                          End If
+                                      End Sub
         _grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None
-        _grid.ColumnHeadersHeight = Theme.S(46)
-        _grid.RowTemplate.Height = Theme.S(38)
+        _grid.ColumnHeadersHeight = Theme.S(54)
+        _grid.RowTemplate.Height = Theme.S(48)
         For Each gridRow As DataGridViewRow In _grid.Rows
-            gridRow.Height = Theme.S(38)
+            gridRow.Height = Theme.S(48)
         Next
-        _grid.Height = Math.Min(Theme.S(360), Theme.S(46) + Theme.S(38) * Math.Max(1, lines.Count))
+        _grid.Height = Math.Min(Theme.S(420), Theme.S(54) + Theme.S(48) * Math.Max(1, lines.Count))
 
         _cancel.Text = "Cancel"
         _cancel.MakeSecondary()
@@ -364,9 +374,10 @@ Public Class SettleReturnDialog
         Dim x As Integer = Theme.S(40)
         Dim y As Integer = Theme.S(104)
         Dim gap As Integer = Theme.S(10)
-        _hint.SetBounds(x, y, Theme.S(1040), Theme.S(44)) : y = _hint.Bottom + Theme.S(6)
-        _grid.SetBounds(x, y, Theme.S(1040), _grid.Height) : y = _grid.Bottom + gap
-        _note.Width = Theme.S(1040)
+        Dim contentWidth As Integer = ClientSize.Width - Theme.S(80)
+        _hint.SetBounds(x, y, contentWidth, Theme.S(56)) : y = _hint.Bottom + Theme.S(8)
+        _grid.SetBounds(x, y, contentWidth, _grid.Height) : y = _grid.Bottom + gap
+        _note.Width = contentWidth
         _note.Location = New Point(x, y) : y = _note.Bottom + gap
         Message.SetBounds(x, y, _note.Width, Theme.S(40)) : y = Message.Bottom + Theme.S(6)
         _cancel.Location = New Point(x, y)
@@ -382,7 +393,13 @@ Public Class SettleReturnDialog
         row.Cells("amount").ReadOnly = Not needsMoney
         row.Cells("reference").ReadOnly = Not needsMoney
         row.Cells("replacement").ReadOnly = Not replacement
-        If Not replacement Then row.Cells("replacement").Value = "Create replacement receipt"
+        If Not replacement Then
+            row.Cells("replacement").Value = OptNotNeeded
+        ElseIf Convert.ToString(row.Cells("replacement").Value) = OptNotNeeded Then
+            Dim choices As Dictionary(Of String, Integer) = TryCast(row.Cells("replacement").Tag, Dictionary(Of String, Integer))
+            Dim existing As String = If(choices Is Nothing, Nothing, choices.Keys.FirstOrDefault(Function(k) k.StartsWith("Already received: ", StringComparison.Ordinal)))
+            row.Cells("replacement").Value = If(String.IsNullOrEmpty(existing), "Create replacement receipt", existing)
+        End If
         If needsMoney AndAlso String.IsNullOrWhiteSpace(Convert.ToString(row.Cells("amount").Value)) Then
             row.Cells("amount").Value = Convert.ToString(row.Cells("amount").Tag)
         ElseIf Not needsMoney Then
@@ -393,6 +410,11 @@ Public Class SettleReturnDialog
 
     Private Sub OnSave(sender As Object, e As EventArgs)
         _grid.EndEdit()
+        For Each gridRow As DataGridViewRow In _grid.Rows
+            For Each cell As DataGridViewCell In gridRow.Cells
+                cell.ErrorText = ""
+            Next
+        Next
         Dim decisions As New List(Of SupplierReturnDecision)()
         Dim summaries As New List(Of String)()
         For Each row As DataGridViewRow In _grid.Rows
@@ -408,11 +430,15 @@ Public Class SettleReturnDialog
             If method.Length > 0 Then
                 If Not Decimal.TryParse(Convert.ToString(row.Cells("amount").Value), NumberStyles.Number, CultureInfo.InvariantCulture, amount) OrElse
                    amount <= 0D OrElse amount > 999999999D OrElse amount <> Math.Round(amount, 2) Then
-                    ShowMessage("Enter a valid amount with no more than 2 decimal places for each refund or credit.", True)
+                    row.Cells("amount").ErrorText = "Enter an amount greater than zero with no more than two decimal places."
+                    _grid.CurrentCell = row.Cells("amount")
+                    ShowMessage("Enter a refund or credit amount greater than zero, with no more than two decimal places.", True)
                     Return
                 End If
                 If reference.Length = 0 OrElse reference.Length > 100 Then
-                    ShowMessage("Enter the cash payment or supplier credit reference for each settled amount.", True)
+                    row.Cells("reference").ErrorText = "Enter a reference of 1 to 100 characters."
+                    _grid.CurrentCell = row.Cells("reference")
+                    ShowMessage("Enter the cash payment or supplier credit reference (1 to 100 characters).", True)
                     Return
                 End If
             End If
