@@ -9,7 +9,7 @@ Imports System.Windows.Forms
 
 ''' <summary>
 ''' Transactions > Supplier Returns. Items taken out of stock as damaged or rusted, grouped by the supplier they go
-''' back to. Make the refund request letter (print / PDF), then settle when the supplier replaces or refunds them.
+''' back to. Send a supplier return request letter (print / PDF), then record what the supplier did for each line.
 ''' Layout (the system's design): page header, the suppliers as cards on the left, the chosen supplier in a card on the right.
 ''' </summary>
 <System.ComponentModel.DesignerCategory("Code")>
@@ -21,7 +21,7 @@ Public Class SupplierReturnsForm
     Private Shared ReadOnly NameFont As Font = Theme.Body14Semi
 
     ' ---- header
-    Private ReadOnly _header As New PageHeader("Supplier Returns", "Damaged or rusted items, grouped by supplier: send the refund request letter, then settle")
+    Private ReadOnly _header As New PageHeader("Supplier Returns", "Damaged or rusted items, grouped by supplier: send a return request, then record each result")
     Private ReadOnly _btnMark As New MaroonButton()
 
     ' ---- left: suppliers

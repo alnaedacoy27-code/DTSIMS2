@@ -31,7 +31,7 @@ End Class
 ''' Damaged or rusted items sent back to the supplier.
 '''   1. Mark: the quantity leaves the stock at once (and the delivery it came from), status 'pending'.
 '''   2. Return request letter: one number (RR-2026-0001) for the supplier's pending items, status 'requested'.
-'''   3. Settle: 'replaced' (good items came back: the stock returns), 'refunded' (money came back: the stock stays out)
+'''   3. Settle: 'replaced' (new goods were received), 'refunded' (cash or supplier credit: returned stock stays out)
 '''      or 'cancelled' (marked by mistake: the stock returns).
 ''' Every step is one transaction and writes its stock movement, like a sale or a delivery.
 ''' </summary>
@@ -179,7 +179,7 @@ Public Module SupplierReturnRepository
         Return Db.Table(sql)
     End Function
 
-    ''' <summary>Every line of one refund request letter.</summary>
+    ''' <summary>Every line of one supplier return request letter.</summary>
     Public Function GetRequest(requestNo As String) As DataTable
         Return Db.Table(ListSql & "WHERE r.request_no = @n ORDER BY r.id", Db.Params("@n", requestNo))
     End Function
@@ -285,7 +285,7 @@ Public Module SupplierReturnRepository
         End Using
     End Function
 
-    ' ------------------------------------------------------------------ 2. the refund request letter
+    ' ------------------------------------------------------------------ 2. the supplier return request letter
     ''' <summary>
     ''' Gives the chosen pending items one request number (RR-2026-0001) and marks them 'requested'.
     ''' They must all belong to one supplier.

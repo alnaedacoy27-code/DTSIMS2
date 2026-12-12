@@ -87,8 +87,7 @@ Public Class MarkDamagedDialog
         _hint.AutoSize = False
         _hint.Font = Theme.FontSmall
         _hint.ForeColor = Theme.TextMuted
-        _hint.Text = "It leaves the stock now and cannot be sold. It stays out until the supplier replaces it " &
-                     "(it comes back into stock) or refunds it. Make the refund request letter in Supplier Returns."
+        _hint.Text = "It leaves available stock now. Make a supplier return request in Supplier Returns, then record whether the supplier replaced it, issued a refund or credit, or took it back."
 
         _cancel.Text = "Cancel"
         _cancel.MakeSecondary()
@@ -200,7 +199,7 @@ Public Class MarkDamagedDialog
     End Sub
 End Class
 
-''' <summary>The supplier replaced or refunded the items (or they were marked by mistake).</summary>
+''' <summary>Records the result for each supplier return line.</summary>
 Public Class SettleReturnDialog
     Inherits ModalDialog
 
@@ -369,7 +368,7 @@ Public Class SettleReturnDialog
     End Sub
 End Class
 
-''' <summary>Shows a refund request letter, with Print and Save as PDF.</summary>
+''' <summary>Shows a supplier return request letter, with Print and Save as PDF.</summary>
 Public Class RefundLetterDialog
     Inherits ModalDialog
 
@@ -562,7 +561,7 @@ Public Class RefundLetterDialog
             Try
                 RefundLetter.SavePdf(_model, dlg.FileName)
                 ShowMessage("Saved: " & IO.Path.GetFileName(dlg.FileName), False)
-                AuditLog.Write("EXPORT", "Supplier Returns", "Saved refund request " & _model.RequestNo & " as PDF")
+                AuditLog.Write("EXPORT", "Supplier Returns", "Saved supplier return request " & _model.RequestNo & " as PDF")
             Catch ex As Exception
                 ShowMessage("Could not save the PDF: " & ex.Message, True)
             End Try
