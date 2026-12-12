@@ -69,10 +69,10 @@ Public Module FigureHelp
             "Sales this month minus what the sold items cost the shop (quantity x the cost price each item had when it " &
             "was sold). The % under it = gross profit divided by sales, times 100. Selling prices include VAT.",
             "Receipt totals, and the cost price saved on each item line (from Delivery Management).")
-        add(db, "Given away, month",
-            "Adds the discounts, approved special prices and loyalty points used to pay since the 1st of this month. " &
-            "The % under it = given away divided by (sales + given away), times 100: the part of the full price customers did not pay.",
-            "The DISCOUNT, SPECIAL PRICE and POINTS amounts on every receipt (see the Loss Report for the details).")
+        add(db, "Promotions, month",
+            "Adds the discounts and approved special prices taken off receipts since the 1st of this month. " &
+            "The % under it = promotions divided by (sales + promotions), times 100.",
+            "The DISCOUNT and SPECIAL PRICE amounts on every receipt (see the Promotions Report for the details).")
         add(db, "Low / out of stock",
             "Products at or below their minimum level that still have stock (low), plus products with no stock left (out). " &
             "The line under it splits the two. Red when something is out of stock.",
@@ -119,7 +119,7 @@ Public Module FigureHelp
             "Receipt totals, and the cost price saved on each item line when it was sold (filled in from Delivery Management).")
         add(sa, "Discounts given",
             "Adds the percentage discounts and the approved special prices taken off each receipt in " & Period & ". " &
-            "Points are not included here; the Loss Report shows them.",
+            "Points used to pay count as payment, not as a discount.",
             "The DISCOUNT and SPECIAL PRICE amounts on every receipt.")
         add(sa, "Largest sale",
             "The highest receipt total in " & Period & ".",
@@ -187,39 +187,26 @@ Public Module FigureHelp
             "Counts every delivery still in Draft, whatever its date. Their stock is not in the inventory until they are sent.",
             "Delivery Management: deliveries with the status Draft.")
 
+        ' ============================================================ Promotions Report
+        Dim promoHelp As String = "Promotions Report"
+        add(promoHelp, "Promotions given",
+            "Adds percentage discounts and approved special prices taken off sales in " & Period & ". Redeemed points are payment, not a promotion.",
+            "The DISCOUNT and SPECIAL PRICE amounts saved on receipts.")
+        add(promoHelp, "Sales with a promotion",
+            "Counts receipts with a discount or approved special price, out of all receipts in " & Period & ".",
+            "Every receipt saved by the POS.")
+
         ' ============================================================ Loss Report
         Dim lr As String = "Loss Report"
-        add(lr, "Total given up",
-            "Discounts + Special prices + Points redeemed, for every receipt in " & Period & ".",
-            "The three figures beside it (from the receipts saved by the POS).")
-        add(lr, "Discounts",
-            "Adds the percentage discounts (for example Senior Citizen 20%) taken off the receipts in " & Period & ".",
-            "The DISCOUNT amount on every receipt (the discount picked at the POS).")
-        add(lr, "Special prices",
-            "Adds how much was taken off by special prices that an admin approved at the POS in " & Period & ".",
-            "The SPECIAL PRICE amount on every receipt, with the approving admin's name.")
-        add(lr, "Points redeemed",
-            "Adds the peso value of the loyalty points customers used to pay in " & Period & ".",
-            "The POINTS USED value on every receipt (Customer Accounts).")
-        add(lr, "Sales with a concession",
-            "Receipts that had a discount, a special price or points, out of all the receipts in " & Period & ".",
-            "Every receipt saved by the POS.")
-        add(lr, "Sold below cost",
-            "Receipts where the money collected (the receipt total minus the points used) was less than what the items " &
-            "cost the shop. The amount is how far below cost they went in total; the number in brackets is how many receipts.",
-            "Receipt totals and points, and the cost price saved on each item line when it was sold.")
         add(lr, "Sales below cost",
-            "How many receipts in " & Period & " collected less money than the items cost the shop.",
-            "Receipt totals and points, and the cost price saved on each item line.")
+            "Counts receipts where the sale total was less than the FIFO cost of their items. The sale total includes redeemed points as payment.",
+            "The receipt total and FIFO cost saved on each item line when it was sold.")
         add(lr, "Total loss",
-            "For each of those receipts: cost of the items - money collected (total minus points). Added up.",
-            "The table below.")
-        add(lr, "Biggest single loss",
-            "The largest loss on one receipt in the table below.",
-            "The table below.")
-        add(lr, "Cost of those items",
-            "Adds what the items on those receipts cost the shop (quantity x cost price).",
-            "The cost price saved on each item line when it was sold.")
+            "For each below-cost receipt: cost of the items minus the sale total. Added up.",
+            "The sale total and item costs shown in the report.")
+        add(lr, "Biggest loss on one sale",
+            "The largest difference between item cost and sale total in the period.",
+            "The below-cost sales listed in the report.")
 
         ' ============================================================ Duty Records (User Monitoring)
         Dim du As String = "Duty Records"

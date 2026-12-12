@@ -49,7 +49,8 @@ Public Module ModuleCatalog
         l.Add(New ModuleInfo("inventory_report", "Reports", "Inventory Report", "Stock in and stock out records"))
         l.Add(New ModuleInfo("delivery_report", "Reports", "Delivery Report", "Deliveries received from suppliers"))
         l.Add(New ModuleInfo("sales_report", "Reports", "Sales Report", "Sales, top products and receipt copies"))
-        l.Add(New ModuleInfo("loss_report", "Reports", "Loss Report", "Discounts, special prices and points given"))
+        l.Add(New ModuleInfo("promotions_report", "Reports", "Promotions Report", "Discounts and approved special prices given to customers"))
+        l.Add(New ModuleInfo("loss_report", "Reports", "Loss Report", "Sales where the sale total was below the cost of the items"))
         l.Add(New ModuleInfo("user_monitoring", "Reports", "User Monitoring", "Who is logged in now, and duty records (DTR)", Keys.Alt Or Keys.M))
 
         l.Add(New ModuleInfo("pos", "Transactions", "POS", "Point of sale: ring up customers", Keys.F2))

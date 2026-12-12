@@ -372,6 +372,8 @@ Public Class MainMenuForm
                 Return New DeliveryReportForm()
             Case "loss_report"
                 Return New LossReportForm()
+            Case "promotions_report"
+                Return New PromotionsReportForm()
             Case "stock_threshold"
                 Return New StockThresholdForm()
             Case "pos"

@@ -200,6 +200,7 @@
     <Compile Include="Forms\SystemUtilities\AuditTrailForm.vb" />
     <Compile Include="Forms\Reports\ReportFormBase.vb" />
     <Compile Include="Forms\Reports\SalesReportForm.vb" />
+    <Compile Include="Forms\Reports\PromotionsReportForm.vb" />
     <Compile Include="Forms\Reports\InventoryReportForm.vb" />
     <Compile Include="Forms\Reports\DeliveryReportForm.vb" />
     <Compile Include="Forms\SystemUtilities\DutyRecordsForm.vb" />

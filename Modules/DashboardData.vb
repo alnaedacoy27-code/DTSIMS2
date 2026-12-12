@@ -16,7 +16,7 @@ Public Class DashboardModel
     Public ShowDeliveries As Boolean
     ''' <summary>Costs, profit and stock value (never for a Cashier).</summary>
     Public ShowCosts As Boolean
-    ''' <summary>Discounts, special prices and points given (Loss Report).</summary>
+    ''' <summary>Discounts and approved special prices (Promotions Report).</summary>
     Public ShowGiven As Boolean
     Public ShowCustomers As Boolean
 
@@ -50,7 +50,7 @@ Public Class DashboardModel
 
     Public ProfitMonth As Decimal
     Public GivenMonth As Decimal
-    ''' <summary>Recent discounts, special prices and points, newest first.</summary>
+    ''' <summary>Recent discounts and special prices, newest first.</summary>
     Public Losses As DataTable
 
     Public CustomerCount As Integer
@@ -91,7 +91,7 @@ Public Module DashboardData
         m.ShowPeople = Can(role, "user_monitoring", "users")
         m.ShowDeliveries = Can(role, "delivery", "delivery_report")
         m.ShowCosts = r <> "cashier" AndAlso Can(role, "inventory", "inventory_report", "delivery", "delivery_report", "loss_report")
-        m.ShowGiven = Can(role, "loss_report")
+        m.ShowGiven = Can(role, "promotions_report")
         m.ShowCustomers = Can(role, "customers")
 
         If m.ShowSales Then LoadSales(m, userId)
@@ -115,20 +115,19 @@ Public Module DashboardData
         Return New DateTime(DateTime.Today.Year, DateTime.Today.Month, 1)
     End Function
 
-    ' ------------------------------------------------------------------ given away: discounts, special prices, points
+    ' ------------------------------------------------------------------ promotions: discounts and special prices
     Private Sub LoadGiven(m As DashboardModel)
         Dim prm As Dictionary(Of String, Object) = Db.Params("@month", MonthStart())
         m.GivenMonth = Dec(Db.Scalar(
-            "SELECT COALESCE(SUM(s.discount_amount + s.special_discount_amount + s.points_value), 0) " &
+            "SELECT COALESCE(SUM(s.discount_amount + s.special_discount_amount), 0) " &
             "FROM sales s WHERE s.created_at >= @month", prm))
 
-        ' the latest receipts where something was given up
+        ' latest receipts with a discount or special price
         m.Losses = Db.Table(
             "SELECT s.created_at AS at, " &
-            "CASE WHEN s.special_discount_amount > 0 THEN 'Special price' " &
-            "WHEN s.discount_amount > 0 THEN COALESCE(s.discount_name, 'Discount') ELSE 'Points used' END AS kind, " &
-            "s.receipt_no AS detail, (s.discount_amount + s.special_discount_amount + s.points_value) AS amount " &
-            "FROM sales s WHERE (s.discount_amount + s.special_discount_amount + s.points_value) > 0 " &
+            "CASE WHEN s.special_discount_amount > 0 THEN 'Special price' ELSE COALESCE(s.discount_name, 'Discount') END AS kind, " &
+            "s.receipt_no AS detail, (s.discount_amount + s.special_discount_amount) AS amount " &
+            "FROM sales s WHERE (s.discount_amount + s.special_discount_amount) > 0 " &
             "ORDER BY s.created_at DESC LIMIT 6")
         m.Losses.Columns.Add("when_text", GetType(String))
         For Each row As DataRow In m.Losses.Rows

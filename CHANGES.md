@@ -1,5 +1,13 @@
 # Changes added to DTSIMS2
 
+## Loss and promotions reports (no database change)
+
+- The **Loss Report** now lists sales where the sale total was below the recorded cost of the items. Redeemed points
+  count as payment, and do not appear as a discount or loss.
+- Discounts and approved special prices now appear in a separate **Promotions Report**. The dashboard's promotions
+  figures follow the same rule.
+- No database upgrade is needed.
+
 ## Shortcut keys you choose yourself (no database change)
 
 No database upgrade: the program can be updated one laptop at a time. The phone server is not affected.

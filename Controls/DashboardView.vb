@@ -729,8 +729,8 @@ Public Class DashboardView
         End If
         If m.ShowGiven Then
             Dim share As Decimal = If(m.SalesMonth + m.GivenMonth = 0D, 0D, Math.Round(m.GivenMonth / (m.SalesMonth + m.GivenMonth) * 100D, 1))
-            AddCard("Given away, month", DashPaint.IconTag).SetValues(ReportFormat.Peso(m.GivenMonth),
-                If(m.GivenMonth = 0D, "No discounts given", share.ToString("0.0", Inv) & "% of full price"), Theme.TextMuted)
+            AddCard("Promotions, month", DashPaint.IconTag).SetValues(ReportFormat.Peso(m.GivenMonth),
+                If(m.GivenMonth = 0D, "No discounts or special prices", share.ToString("0.0", Inv) & "% of full price"), Theme.TextMuted)
         End If
         Dim firstRow As Integer = _cards.Count
 
@@ -824,9 +824,9 @@ Public Class DashboardView
                 m.Deliveries, "No deliveries yet."))
         End If
         If m.ShowGiven Then
-            _lists.Add(MakeList("Discounts given", "loss_report",
+            _lists.Add(MakeList("Promotions given", "promotions_report",
                 New String(,) {{"WHAT", "kind", "34", ""}, {"DETAIL", "detail", "34", ""}, {"AMOUNT", "amount", "32", "money"}},
-                m.Losses, "No discounts given yet."))
+                m.Losses, "No discounts or special prices yet."))
         End If
         For Each p As DashBox In _lists
             Controls.Add(p)
@@ -895,8 +895,8 @@ Public Class DashboardView
             "Gross profit = sales - cost of the items sold",
             ReportCalc.P(m.SalesMonth) & " - " & ReportCalc.P(cost) & " = " & ReportCalc.P(m.ProfitMonth),
             "Margin = " & ReportCalc.P(m.ProfitMonth) & " / " & ReportCalc.P(m.SalesMonth) & " x 100 = " & ReportCalc.Pct(m.ProfitMonth, m.SalesMonth)))
-        setCalc("Given away, month", ReportCalc.Lines(
-            "Share = given away / (sales + given away) x 100",
+        setCalc("Promotions, month", ReportCalc.Lines(
+            "Share = promotions / (sales + promotions) x 100",
             ReportCalc.P(m.GivenMonth) & " / (" & ReportCalc.P(m.SalesMonth) & " + " & ReportCalc.P(m.GivenMonth) & ") x 100 = " &
             ReportCalc.Pct(m.GivenMonth, m.SalesMonth + m.GivenMonth)))
         setCalc("Low / out of stock", ReportCalc.Lines(
