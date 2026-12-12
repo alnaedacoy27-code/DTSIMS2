@@ -557,11 +557,15 @@ Public Module DeliveryRepository
                         End If
                         ' Older checking drafts may still contain the formerly editable Over amount.
                         ' Recalculate it from the outstanding order quantity before any stock or return rows are created.
-                        Run(conn, tx,
-                            "UPDATE delivery_items di LEFT JOIN purchase_order_items i ON i.id = di.po_item_id " &
-                            "SET di.qty_over = IF(i.id IS NULL, 0, GREATEST(0, di.qty - GREATEST(0, i.qty - " &
-                            PurchaseOrderRepository.ReceivedSql & " - " & PurchaseOrderRepository.WrittenOffSql & "))) " &
+                        Dim overRows As DataTable = Rows(conn, tx,
+                            "SELECT di.id, IF(i.id IS NULL, 0, GREATEST(0, di.qty - GREATEST(0, i.qty - " &
+                            PurchaseOrderRepository.ReceivedSql & " - " & PurchaseOrderRepository.WrittenOffSql & "))) AS over_qty " &
+                            "FROM delivery_items di LEFT JOIN purchase_order_items i ON i.id = di.po_item_id " &
                             "WHERE di.delivery_id = @b", "@b", batchId)
+                        For Each overRow As DataRow In overRows.Rows
+                            Run(conn, tx, "UPDATE delivery_items SET qty_over = @o WHERE id = @i",
+                                "@o", Convert.ToDecimal(overRow("over_qty")), "@i", Convert.ToInt32(overRow("id")))
+                        Next
                     End If
 
                     Dim items As DataTable = Rows(conn, tx,
