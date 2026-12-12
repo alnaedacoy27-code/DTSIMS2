@@ -240,10 +240,25 @@ Public Class SettleReturnDialog
         _grid.SelectionMode = DataGridViewSelectionMode.CellSelect
         _grid.EditMode = DataGridViewEditMode.EditOnEnter
         _grid.Font = Theme.FontSmall
-        _hint.Text = "Record what the supplier did for each line. Free over-deliveries have no refund value. Link replacements already received in a delivery batch to avoid counting the stock twice."
+        _grid.EnableHeadersVisualStyles = False
+        _grid.ColumnHeadersDefaultCellStyle.BackColor = Theme.Maroon
+        _grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.White
+        _grid.ColumnHeadersDefaultCellStyle.Font = Theme.FontCaption
+        _grid.ColumnHeadersDefaultCellStyle.Padding = New Padding(Theme.S(6), Theme.S(5), Theme.S(6), Theme.S(5))
+        _grid.DefaultCellStyle.BackColor = Color.White
+        _grid.DefaultCellStyle.ForeColor = Theme.TextDark
+        _grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(250, 235, 235)
+        _grid.DefaultCellStyle.SelectionForeColor = Theme.TextDark
+        _grid.DefaultCellStyle.Padding = New Padding(Theme.S(5), Theme.S(3), Theme.S(5), Theme.S(3))
+        _grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(250, 246, 246)
+        _grid.GridColor = Color.FromArgb(226, 216, 216)
+        _grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal
+        _hint.Text = "Choose the supplier's result for each line. Refund or credit records money returned; replacement records goods received; taken back means the goods left stock with no refund. Marked by mistake puts them back. Excess not billed has no refund value."
         _hint.Font = Theme.FontSmall
         _hint.ForeColor = Theme.TextMuted
         _hint.AutoSize = False
+        _hint.BackColor = Color.FromArgb(250, 244, 244)
+        _hint.Padding = New Padding(Theme.S(10), Theme.S(5), Theme.S(10), Theme.S(5))
         _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "item", .HeaderText = "ITEM", .ReadOnly = True, .MinimumWidth = Theme.S(130), .FillWeight = 19})
         _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "reason", .HeaderText = "REASON", .ReadOnly = True, .MinimumWidth = Theme.S(80), .FillWeight = 10})
         _grid.Columns.Add(New DataGridViewTextBoxColumn() With {.Name = "qty", .HeaderText = "QTY", .ReadOnly = True, .MinimumWidth = Theme.S(58), .FillWeight = 7})
