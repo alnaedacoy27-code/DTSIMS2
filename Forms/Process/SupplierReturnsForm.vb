@@ -197,6 +197,7 @@ Public Class SupplierReturnsForm
         AddHandler _grid.CellPainting, AddressOf OnItemPainting
         AddHandler _grid.CellFormatting, AddressOf OnItemFormatting
         AddHandler _grid.SelectionChanged, Sub(s, e) UpdateButtons()
+        AddHandler _grid.CellDoubleClick, AddressOf OnReturnDoubleClick
 
         _lblSummary.AutoSize = False
         _lblSummary.AutoEllipsis = True
@@ -646,5 +647,17 @@ Public Class SupplierReturnsForm
             AuditLog.Write("UPDATE", "Supplier Returns", lines(0)("company_name").ToString() & ": " & dlg.Summary)
         End Using
         LoadData()
+    End Sub
+
+    Private Sub OnReturnDoubleClick(sender As Object, e As DataGridViewCellEventArgs)
+        If e.RowIndex < 0 OrElse e.RowIndex >= _grid.Rows.Count Then Return
+        Dim line As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
+        If line Is Nothing OrElse Not SupplierReturnRepository.IsOpen(line("status")) Then Return
+
+        _grid.ClearSelection()
+        _grid.Rows(e.RowIndex).Selected = True
+        _grid.CurrentCell = _grid.Rows(e.RowIndex).Cells(0)
+        UpdateButtons()
+        OnSettle(sender, EventArgs.Empty)
     End Sub
 End Class
