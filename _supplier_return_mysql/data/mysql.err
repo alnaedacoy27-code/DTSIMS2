@@ -1,0 +1,216 @@
+2026-12-12T09:57:54.916861Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T09:57:55.055229Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 13128
+2026-12-12T09:57:55.083749Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T09:57:55.874399Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T09:57:56.117346Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T09:57:56.125147Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T09:57:56.275317Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T09:57:56.276560Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T09:57:56.321460Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T09:59:45.979517Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T09:59:46.187246Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 15572
+2026-12-12T09:59:46.239476Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T09:59:47.956082Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T09:59:48.326739Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T09:59:48.341808Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T09:59:48.550927Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T09:59:48.551727Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T09:59:48.618849Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T10:00:13.816802Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T10:00:14.086013Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 5332
+2026-12-12T10:00:14.147210Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T10:00:15.220653Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T10:00:15.645253Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T10:00:15.652781Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T10:00:15.852465Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T10:00:15.853445Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T10:00:15.917121Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T10:01:02.351937Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T10:01:02.551698Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 13024
+2026-12-12T10:01:02.612737Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T10:01:03.748514Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T10:01:04.326822Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T10:01:04.336565Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T10:01:04.545009Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T10:01:04.545877Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T10:01:04.621362Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T10:06:02.663641Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T10:06:02.880086Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 11472
+2026-12-12T10:06:02.989587Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T10:06:03.998915Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T10:06:04.421911Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T10:06:04.435076Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T10:06:04.669499Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T10:06:04.670256Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T10:06:04.752238Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T10:08:27.138818Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T10:08:27.397490Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 25428
+2026-12-12T10:08:27.443658Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T10:08:29.185263Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T10:08:29.488838Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T10:08:29.493359Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T10:08:29.655802Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T10:08:29.656554Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T10:08:29.711718Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T10:19:53.158335Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T10:19:53.573213Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 24240
+2026-12-12T10:19:53.711396Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T10:19:55.471492Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T10:19:55.769232Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T10:19:55.779716Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T10:19:55.959177Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T10:19:55.959962Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T10:19:56.057302Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T10:20:36.620042Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T10:20:36.913185Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 16864
+2026-12-12T10:20:36.969955Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T10:20:38.981146Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T10:20:39.447628Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T10:20:39.468510Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T10:20:39.671124Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T10:20:39.671729Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T10:20:39.752195Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T10:22:04.127479Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T10:22:04.458744Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 11320
+2026-12-12T10:22:04.532252Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T10:22:06.337871Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T10:22:06.666408Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T10:22:06.677563Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T10:22:06.861030Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T10:22:06.862287Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T10:22:06.931308Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T10:24:13.729495Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T10:24:13.933242Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 7072
+2026-12-12T10:24:13.996297Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T10:24:16.312544Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T10:24:17.062045Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T10:24:17.082738Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T10:24:17.456624Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T10:24:17.460215Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T10:24:17.666542Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T10:40:45.739420Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T10:40:45.919836Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 1396
+2026-12-12T10:40:45.954526Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T10:40:47.455815Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T10:40:47.712146Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T10:40:47.720362Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T10:40:47.944873Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T10:40:47.946124Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T10:40:48.021817Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T10:45:16.822017Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T10:45:17.075883Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 12120
+2026-12-12T10:45:17.133841Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T10:45:18.532602Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T10:45:18.810881Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T10:45:18.820917Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T10:45:18.968258Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T10:45:18.969358Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T10:45:19.028838Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T11:42:05.075601Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T11:42:05.314344Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 22656
+2026-12-12T11:42:05.375236Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T11:42:07.089480Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T11:42:07.316920Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T11:42:07.326291Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T11:42:07.505303Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T11:42:07.505852Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T11:42:07.561815Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T11:42:38.949490Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T11:42:39.164587Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 19276
+2026-12-12T11:42:39.209339Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T11:42:40.962359Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T11:42:41.202470Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T11:42:41.214939Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T11:42:41.407812Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T11:42:41.408799Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T11:42:41.456482Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T11:43:09.499418Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T11:43:09.671571Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 16484
+2026-12-12T11:43:09.718541Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T11:43:11.156625Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T11:43:11.383270Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T11:43:11.390016Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T11:43:11.545026Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T11:43:11.545576Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T11:43:11.589053Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T11:43:41.684080Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T11:43:41.878933Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 25020
+2026-12-12T11:43:41.928899Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T11:43:43.528594Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T11:43:43.754723Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T11:43:43.760933Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T11:43:43.965734Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T11:43:43.966905Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T11:43:44.055600Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T11:44:18.614271Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T11:44:18.806574Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 19816
+2026-12-12T11:44:18.850535Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T11:44:20.429264Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T11:44:20.639344Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T11:44:20.652400Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T11:44:20.876006Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T11:44:20.877477Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T11:44:20.973332Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T11:46:04.973095Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T11:46:05.272713Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 11320
+2026-12-12T11:46:05.324146Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T11:46:06.998423Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T11:46:07.200172Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T11:46:07.208878Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T11:46:07.396358Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T11:46:07.396951Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T11:46:07.445338Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T11:46:47.833435Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T11:46:48.048658Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 9560
+2026-12-12T11:46:48.093284Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T11:46:49.892318Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T11:46:50.089245Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T11:46:50.093826Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T11:46:50.207150Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T11:46:50.208219Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T11:46:50.266768Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T11:51:24.854503Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T11:51:25.065443Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 17428
+2026-12-12T11:51:25.116781Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T11:51:26.782516Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T11:51:26.992409Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T11:51:26.999345Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T11:51:27.194775Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T11:51:27.195504Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T11:51:27.244033Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T11:54:25.976006Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T11:54:26.250798Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 19408
+2026-12-12T11:54:26.320152Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T11:54:27.989661Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T11:54:28.197881Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T11:54:28.208108Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T11:54:28.386341Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T11:54:28.386823Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T11:54:28.441034Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T11:57:42.481159Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T11:57:42.713898Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 9640
+2026-12-12T11:57:42.797642Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T11:57:44.818056Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T11:57:45.138421Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T11:57:45.151606Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T11:57:45.346549Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T11:57:45.347683Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T11:57:45.411220Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T11:59:41.176980Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T11:59:41.433332Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 22284
+2026-12-12T11:59:41.528862Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T11:59:43.691062Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T11:59:44.180162Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T11:59:44.196338Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T11:59:44.434163Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T11:59:44.435426Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T11:59:44.528815Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
+2026-12-12T12:05:45.750487Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-12T12:05:45.959730Z 0 [System] [MY-010116] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe (mysqld 8.4.11) starting as process 22924
+2026-12-12T12:05:46.015577Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-12T12:05:47.823505Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-12T12:05:48.101940Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-12-12T12:05:48.110643Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-12-12T12:05:48.307515Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-12T12:05:48.308260Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-12T12:05:48.371602Z 0 [System] [MY-010931] [Server] C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe: ready for connections. Version: '8.4.11'  socket: ''  port: 3307  MySQL Community Server - GPL.
