@@ -656,11 +656,18 @@ Public Module DeliveryRepository
                         Run(conn, tx, "UPDATE delivery_items SET qty_remaining = qty - @back WHERE id = @i", "@back", back, "@i", itemId)
                     Next
 
+                    ' A later good delivery on the same order can replace an earlier damaged / wrong line.
+                    ' Link and settle those claims after checking, without posting the same stock a second time.
+                    Dim anyReplacementSettled As Boolean = False
+                    If poId > 0 Then
+                        anyReplacementSettled = SettleCoveredReturns(conn, tx, batchId, supplierId, batchNo, items, userId)
+                    End If
+
                     RecalcTotals(conn, tx, batchId)
                     Run(conn, tx,
                         "UPDATE deliveries SET status = 'sent', sent_by = @u, sent_at = NOW() WHERE id = @b",
                         "@u", If(userId > 0, CObj(userId), Nothing), "@b", batchId)
-                    If anyReturn Then Run(conn, tx, "INSERT INTO change_log (module) VALUES ('supplier_returns')")
+                    If anyReturn OrElse anyReplacementSettled Then Run(conn, tx, "INSERT INTO change_log (module) VALUES ('supplier_returns')")
                     If poId > 0 Then PurchaseOrderRepository.Signal(conn, tx)
 
                     tx.Commit()
@@ -671,6 +678,50 @@ Public Module DeliveryRepository
                 End Try
             End Using
         End Using
+    End Function
+
+    ''' <summary>
+    ''' Settles complete earlier return lines covered by good items in this sent batch. It only links records:
+    ''' SendToInventory has already posted the accepted quantity to stock and the purchase order.
+    ''' </summary>
+    Private Function SettleCoveredReturns(conn As MySqlConnection, tx As MySqlTransaction, batchId As Integer,
+                                          supplierId As Integer, batchNo As String, items As DataTable, userId As Integer) As Boolean
+        Dim goodByOrderLine As New Dictionary(Of Integer, Decimal)()
+        For Each item As DataRow In items.Rows
+            If item("po_item_id") Is DBNull.Value Then Continue For
+            Dim good As Decimal = PurchaseOrderMath.Good(Convert.ToDecimal(item("qty")), Convert.ToDecimal(item("qty_over")),
+                                                         Convert.ToDecimal(item("qty_damaged")), Convert.ToDecimal(item("qty_wrong")))
+            If good <= 0D Then Continue For
+            Dim poItemId As Integer = Convert.ToInt32(item("po_item_id"))
+            If Not goodByOrderLine.ContainsKey(poItemId) Then goodByOrderLine(poItemId) = 0D
+            goodByOrderLine(poItemId) += good
+        Next
+
+        Dim changed As Boolean = False
+        For Each match As KeyValuePair(Of Integer, Decimal) In goodByOrderLine
+            Dim returns As DataTable = Rows(conn, tx,
+                "SELECT id, qty FROM supplier_returns WHERE supplier_id = @s AND po_item_id = @po AND delivery_id <> @d " &
+                "AND po_treatment = 'checking' AND reason IN ('damaged','rusted','wrong_item') " &
+                "AND status IN ('pending','requested') AND replacement_delivery_id IS NULL " &
+                "ORDER BY COALESCE(requested_at, created_at), id FOR UPDATE",
+                "@s", supplierId, "@po", match.Key, "@d", batchId)
+            Dim available As Decimal = match.Value
+            For Each returned As DataRow In returns.Rows
+                Dim qty As Decimal = Convert.ToDecimal(returned("qty"))
+                If qty <= 0D OrElse qty > available Then Continue For
+                Dim id As Integer = Convert.ToInt32(returned("id"))
+                Dim note As String = "Replacement received in " & batchNo
+                If Run(conn, tx,
+                    "UPDATE supplier_returns SET status = 'replaced', replacement_delivery_id = @d, refund_amount = NULL, " &
+                    "settlement_method = NULL, settlement_reference = NULL, settled_note = @n, settled_at = NOW(), settled_by = @u " &
+                    "WHERE id = @i AND status IN ('pending','requested') AND replacement_delivery_id IS NULL",
+                    "@d", batchId, "@n", note, "@u", If(userId > 0, CObj(userId), Nothing), "@i", id) = 1 Then
+                    available -= qty
+                    changed = True
+                End If
+            Next
+        Next
+        Return changed
     End Function
 
 End Module

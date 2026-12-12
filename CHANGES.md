@@ -1,5 +1,12 @@
 # Changes added to DTSIMS2
 
+## Automatic supplier-return matching (no database change)
+
+- When a checked purchase-order delivery is sent to inventory, its good quantities settle earlier damaged, rusted, or wrong-item returns for the same supplier and order line, oldest first. Each return line is matched only when its full quantity is covered.
+- The received batch posts stock once; matching only links the return to that batch and marks it replaced. Any excess good quantity still counts as ordinary order fulfillment.
+- Cash refunds, supplier credits, and returns the supplier takes back without replacement remain available for manual settlement.
+- The delivery confirmation reports how many earlier return lines were matched. The mobile API applies the same rule.
+
 ## Supplier return settlement (database version 14)
 
 - Choose the supplier's actual result separately for every return line: same-item replacement, cash refund, supplier credit, taken back with no credit, or marked by mistake.

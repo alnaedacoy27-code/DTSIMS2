@@ -255,7 +255,7 @@ Public Class SettleReturnDialog
         _grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(250, 246, 246)
         _grid.GridColor = Color.FromArgb(226, 216, 216)
         _grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal
-        _hint.Text = "Choose the supplier's result for each line. Refund or credit records money returned; replacement records goods received; taken back means the goods left stock with no refund. Marked by mistake puts them back. Excess not billed has no refund value."
+        _hint.Text = "Refund or credit records money returned. A good later delivery for the same order can settle an arrival return automatically when sent to inventory. Damage found later in stock stays manual: link a received batch here, or record the refund, credit or return. Marked by mistake puts it back in stock."
         _hint.Font = Theme.FontSmall
         _hint.ForeColor = Theme.TextMuted
         _hint.AutoSize = False

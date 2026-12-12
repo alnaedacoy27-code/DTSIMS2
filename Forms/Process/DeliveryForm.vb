@@ -1961,6 +1961,7 @@ Public Class DeliveryForm
     ' ------------------------------------------------------------------ send to inventory
     Private Sub OnSend(sender As Object, e As EventArgs)
         If _batchId = 0 OrElse Not _isDraft Then Return
+        Dim sendingBatchId As Integer = _batchId
         If _items Is Nothing OrElse _items.Rows.Count = 0 Then
             Notify(Me, "Delivery", "Add at least one item to the batch first.", MessageBoxIcon.Information)
             Return
@@ -1983,8 +1984,12 @@ Public Class DeliveryForm
                     ClearEntry()
                     ShowBatch()
                     LoadBatches()
+                    Dim replacedCount As Integer = SupplierReturnRepository.ReplacedByDeliveryCount(sendingBatchId)
                     Notify(Me, "Delivery", no & " is now in inventory." &
-                           If(back.Length > 0, Environment.NewLine & back & " went to Supplier Returns.", ""), MessageBoxIcon.Information)
+                           If(back.Length > 0, Environment.NewLine & back & " went to Supplier Returns.", "") &
+                           If(replacedCount > 0, Environment.NewLine & replacedCount.ToString() &
+                              If(replacedCount = 1, " earlier supplier return was", " earlier supplier returns were") &
+                              " matched to this batch and marked replaced. Stock was added only once.", ""), MessageBoxIcon.Information)
                 Case BatchResult.OrderClosed
                     Notify(Me, "Delivery", "Order " & _poNo & " was closed, cancelled or made a draft again, so this delivery cannot be sent." & Environment.NewLine &
                            "Nothing was changed. Open the order in Purchase Orders, or delete this batch.", MessageBoxIcon.Warning)

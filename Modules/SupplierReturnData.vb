@@ -169,7 +169,8 @@ Public Module SupplierReturnRepository
         "AND rd.supplier_id = r.supplier_id AND rdi.product_id = r.product_id " &
         "AND (r.po_item_id IS NULL OR rdi.po_item_id = r.po_item_id) " &
         "AND rdi.qty - rdi.qty_over - rdi.qty_damaged - rdi.qty_wrong >= r.qty " &
-        "AND NOT EXISTS (SELECT 1 FROM supplier_returns used WHERE used.replacement_delivery_id = rd.id AND used.status = 'replaced')), '') AS replacement_batches, " &
+        "AND rdi.qty - rdi.qty_over - rdi.qty_damaged - rdi.qty_wrong - COALESCE((SELECT SUM(used.qty) FROM supplier_returns used " &
+        "WHERE used.replacement_delivery_id = rd.id AND used.product_id = r.product_id AND used.po_item_id <=> r.po_item_id AND used.status = 'replaced'), 0) >= r.qty), '') AS replacement_batches, " &
         "COALESCE((SELECT chk.batch_no FROM purchase_order_items oi INNER JOIN deliveries chk ON chk.purchase_order_id = oi.po_id " &
         "AND chk.status = 'checking' WHERE oi.id = r.po_item_id ORDER BY chk.id DESC LIMIT 1), '') AS checking_batch, " &
         "r.reason, COALESCE(r.note, '') AS note, r.status, COALESCE(r.request_no, '') AS request_no, r.requested_at, " &
@@ -192,6 +193,13 @@ Public Module SupplierReturnRepository
         If filter = "settled" Then sql &= "AND r.status IN ('replaced', 'refunded', 'taken_back', 'cancelled') "
         sql &= "ORDER BY s.company_name, s.company_address, (r.status = 'pending') DESC, r.created_at DESC, r.id DESC LIMIT 2000"
         Return Db.Table(sql)
+    End Function
+
+    ''' <summary>How many return lines are linked to goods already received in this delivery.</summary>
+    Public Function ReplacedByDeliveryCount(deliveryId As Integer) As Integer
+        Return Convert.ToInt32(Db.Scalar(
+            "SELECT COUNT(*) FROM supplier_returns WHERE replacement_delivery_id = @d AND status = 'replaced'",
+            Db.Params("@d", deliveryId)))
     End Function
 
     ''' <summary>Every line of one supplier return request letter.</summary>
@@ -404,7 +412,7 @@ Public Module SupplierReturnRepository
                     Dim lines As New List(Of DataRow)()
                     For Each id As Integer In ids
                         Dim r As DataTable = Rows(conn, tx,
-                            "SELECT id, product_id, supplier_id, delivery_item_id, po_item_id, qty, unit_cost, reason, status " &
+                            "SELECT id, product_id, supplier_id, delivery_item_id, po_item_id, po_treatment, qty, unit_cost, reason, status " &
                             "FROM supplier_returns WHERE id = @i FOR UPDATE", "@i", id)
                         If r.Rows.Count = 0 Then
                             tx.Rollback()
@@ -454,11 +462,17 @@ Public Module SupplierReturnRepository
                             Dim linked As DataTable = Rows(conn, tx,
                                 "SELECT d.id FROM deliveries d INNER JOIN delivery_items di ON di.delivery_id = d.id " &
                                 "WHERE d.id = @d AND d.supplier_id = @s AND d.status = 'sent' AND di.product_id = @p " &
+                                "AND d.id > COALESCE((SELECT source.delivery_id FROM supplier_returns source WHERE source.id = @r), 0) " &
+                                "AND d.sent_at >= COALESCE((SELECT source.requested_at FROM supplier_returns source WHERE source.id = @r), " &
+                                "(SELECT source.created_at FROM supplier_returns source WHERE source.id = @r)) " &
                                 "AND di.qty - di.qty_over - di.qty_damaged - di.qty_wrong >= @q " &
-                                "AND ((@po IS NULL AND di.po_item_id IS NULL) OR di.po_item_id = @po) " &
-                                "AND NOT EXISTS (SELECT 1 FROM supplier_returns used WHERE used.replacement_delivery_id = d.id AND used.status = 'replaced') FOR UPDATE",
+                                "AND (@anyPo = 1 OR ((@po IS NULL AND di.po_item_id IS NULL) OR di.po_item_id = @po)) " &
+                                "AND di.qty - di.qty_over - di.qty_damaged - di.qty_wrong - COALESCE((SELECT SUM(used.qty) FROM supplier_returns used " &
+                                "WHERE used.replacement_delivery_id = d.id AND used.product_id = @p AND used.po_item_id <=> di.po_item_id " &
+                                "AND used.status = 'replaced' AND used.id <> @r), 0) >= @q FOR UPDATE",
                                 "@d", decision.ReplacementDeliveryId, "@s", Convert.ToInt32(l("supplier_id")), "@p", productId, "@q", qty,
-                                "@po", If(l("po_item_id") Is DBNull.Value, DBNull.Value, l("po_item_id")))
+                                "@po", If(l("po_item_id") Is DBNull.Value, DBNull.Value, l("po_item_id")),
+                                "@anyPo", If(l("po_treatment").ToString() = "stock", 1, 0), "@r", id)
                             If linked.Rows.Count = 0 Then
                                 tx.Rollback()
                                 Return ReturnResult.Invalid
