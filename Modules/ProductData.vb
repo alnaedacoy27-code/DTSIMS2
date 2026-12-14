@@ -302,15 +302,14 @@ Public Module ProductRepository
         Return Convert.ToDecimal(v)
     End Function
 
-    ''' <summary>True when the unit would change but the item already has stock, deliveries, sales or returns.</summary>
+    ''' <summary>True when the unit would change but the item already has stock, deliveries or sales.</summary>
     Public Function UnitLocked(id As Integer, newUnit As String) As Boolean
         Dim cur As Object = Db.Scalar("SELECT unit FROM products WHERE id = @id", Db.Params("@id", id))
         If cur Is Nothing OrElse cur Is DBNull.Value OrElse Units.Normalize(cur) = Units.Normalize(newUnit) Then Return False
         Dim used As Object = Db.Scalar(
             "SELECT (SELECT qty_on_hand FROM products WHERE id = @id) <> 0 " &
             "OR EXISTS (SELECT 1 FROM delivery_items WHERE product_id = @id) " &
-            "OR EXISTS (SELECT 1 FROM sale_items WHERE product_id = @id) " &
-            "OR EXISTS (SELECT 1 FROM supplier_returns WHERE product_id = @id)", Db.Params("@id", id))
+            "OR EXISTS (SELECT 1 FROM sale_items WHERE product_id = @id)", Db.Params("@id", id))
         Return Convert.ToInt32(used) <> 0
     End Function
 

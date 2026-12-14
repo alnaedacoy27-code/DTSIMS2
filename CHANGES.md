@@ -1,5 +1,17 @@
 # Changes added to DTSIMS2
 
+## Purchase orders and supplier returns removed (database version 16)
+
+- Their screens were already gone from the PC and the phone. Now their three tables (purchase_orders,
+  purchase_order_items, supplier_returns) and the two columns that linked a delivery to an order are removed too.
+  **This cannot be undone: back up the database before the first laptop starts the new version.**
+- The desktop app upgrades the database by itself the first time it starts (script `Database/17_remove_orders_and_returns.sql`
+  does the same in MySQL Workbench). Every laptop and the mobile server must be updated together.
+- Delivery Management: New batch goes straight to picking the supplier. An older batch still being checked from an
+  order can still be checked and sent; its items are checked against the supplier's last price, and nothing counts as "over".
+- Inventory movements report: a movement from an old supplier return shows as "Return #12".
+- Backup > Clear data no longer clears those tables.
+
 ## Selling by the box at the POS (needs database version 15)
 
 - **F4 on the POS is now the Box key** (or the **Box** button next to the search box). It no longer opens the

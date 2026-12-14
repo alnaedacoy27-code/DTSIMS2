@@ -52,8 +52,29 @@ Public Module SchemaUpgrade
             UpgradeTo15(conn)
             v = 15
         End If
+        If v = 15 Then
+            UpgradeTo16(conn)
+            v = 16
+        End If
         Return v
     End Function
+
+    ' 16: purchase orders and supplier returns are gone from the PC and the phone: their tables, and the two columns that
+    ' linked a delivery to an order, are removed. Old stock movements keep their numbers ("Return #12").
+    Private Sub UpgradeTo16(conn As MySqlConnection)
+        If ForeignKeyExists(conn, "deliveries", "fk_deliveries_po") Then Exec(conn, "ALTER TABLE `deliveries` DROP FOREIGN KEY `fk_deliveries_po`")
+        If IndexExists(conn, "deliveries", "fk_deliveries_po") Then Exec(conn, "ALTER TABLE `deliveries` DROP KEY `fk_deliveries_po`")
+        If ColumnExists(conn, "deliveries", "purchase_order_id") Then Exec(conn, "ALTER TABLE `deliveries` DROP COLUMN `purchase_order_id`")
+        If ForeignKeyExists(conn, "delivery_items", "fk_ditems_poitem") Then Exec(conn, "ALTER TABLE `delivery_items` DROP FOREIGN KEY `fk_ditems_poitem`")
+        If IndexExists(conn, "delivery_items", "fk_ditems_poitem") Then Exec(conn, "ALTER TABLE `delivery_items` DROP KEY `fk_ditems_poitem`")
+        If ColumnExists(conn, "delivery_items", "po_item_id") Then Exec(conn, "ALTER TABLE `delivery_items` DROP COLUMN `po_item_id`")
+        ' children before parents: supplier_returns points to purchase_order_items, which points to purchase_orders
+        Exec(conn, "DROP TABLE IF EXISTS `supplier_returns`")
+        Exec(conn, "DROP TABLE IF EXISTS `purchase_order_items`")
+        Exec(conn, "DROP TABLE IF EXISTS `purchase_orders`")
+        Exec(conn, "INSERT IGNORE INTO schema_version (version, description) VALUES " &
+                   "(16, 'Purchase orders and supplier returns removed')")
+    End Sub
 
     ' 15: selling by the box and buying by the kilo. A piece item can have a box size and box price; a delivery line
     ' can be costed by the kilo from the receipt; a sale line remembers whether it was sold by the piece or by the box.
@@ -383,6 +404,25 @@ Public Module SchemaUpgrade
                                       "WHERE table_schema = DATABASE() AND table_name = @t AND index_name = @i", conn)
             cmd.Parameters.AddWithValue("@t", table)
             cmd.Parameters.AddWithValue("@i", index)
+            Return Convert.ToInt32(cmd.ExecuteScalar()) > 0
+        End Using
+    End Function
+
+    Private Function ColumnExists(conn As MySqlConnection, table As String, column As String) As Boolean
+        Using cmd As New MySqlCommand("SELECT COUNT(*) FROM information_schema.columns " &
+                                      "WHERE table_schema = DATABASE() AND table_name = @t AND column_name = @c", conn)
+            cmd.Parameters.AddWithValue("@t", table)
+            cmd.Parameters.AddWithValue("@c", column)
+            Return Convert.ToInt32(cmd.ExecuteScalar()) > 0
+        End Using
+    End Function
+
+    Private Function ForeignKeyExists(conn As MySqlConnection, table As String, name As String) As Boolean
+        Using cmd As New MySqlCommand("SELECT COUNT(*) FROM information_schema.table_constraints " &
+                                      "WHERE table_schema = DATABASE() AND table_name = @t AND constraint_name = @n " &
+                                      "AND constraint_type = 'FOREIGN KEY'", conn)
+            cmd.Parameters.AddWithValue("@t", table)
+            cmd.Parameters.AddWithValue("@n", name)
             Return Convert.ToInt32(cmd.ExecuteScalar()) > 0
         End Using
     End Function

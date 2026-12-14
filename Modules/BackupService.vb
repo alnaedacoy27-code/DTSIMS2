@@ -959,11 +959,6 @@ Public Module SystemReset
                 Dim changeFloor As Long = BackupService.ChangeLogTop(conn)
                 Using tx As MySqlTransaction = conn.BeginTransaction()
                     ' children before parents, so every foreign key stays satisfied
-                    If keys.Contains("stock") OrElse keys.Contains("suppliers") Then
-                        Say(progress, "Clearing supplier returns...")
-                        Run(conn, tx, "DELETE FROM supplier_returns")
-                        emptied.Add("supplier_returns")
-                    End If
                     If keys.Contains("sales") Then
                         Say(progress, "Clearing sales and receipts...")
                         Run(conn, tx, "UPDATE points_ledger SET sale_id = NULL WHERE sale_id IS NOT NULL")
@@ -975,9 +970,7 @@ Public Module SystemReset
                         Say(progress, "Clearing deliveries...")
                         Run(conn, tx, "DELETE FROM delivery_items")
                         Run(conn, tx, "DELETE FROM deliveries")
-                        Run(conn, tx, "DELETE FROM purchase_order_items")
-                        Run(conn, tx, "DELETE FROM purchase_orders")
-                        emptied.AddRange({"delivery_items", "deliveries", "purchase_order_items", "purchase_orders"})
+                        emptied.AddRange({"delivery_items", "deliveries"})
                     End If
                     If keys.Contains("stock") Then
                         Say(progress, "Clearing stock levels...")

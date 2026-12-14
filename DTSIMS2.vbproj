@@ -168,13 +168,12 @@
     <Compile Include="Forms\FileMaintenance\ProductsForm.vb" />
     <Compile Include="Forms\FileMaintenance\ProductDialogs.vb" />
     <Compile Include="Modules\InventoryData.vb" />
-    <Compile Include="Modules\PurchaseOrderData.vb" />
     <Compile Include="Modules\PurchaseOrderMath.vb" />
     <Compile Include="Modules\SellingPriceRules.vb" />
     <Compile Include="Modules\BoxAndWeightRules.vb" />
     <Compile Include="Modules\PosCart.vb" />
     <Compile Include="Modules\DeliveryData.vb" />
-    <Compile Include="Forms\Process\PurchaseOrderDialogs.vb" />
+    <Compile Include="Forms\Process\CheckLineDialog.vb" />
     <Compile Include="Forms\Process\DeliveryDialogs.vb">
       <SubType>Component</SubType>
     </Compile>

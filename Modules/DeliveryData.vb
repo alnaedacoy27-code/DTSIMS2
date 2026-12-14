@@ -19,14 +19,8 @@ Public Enum BatchResult
     Invalid
     ' this supplier's cost price for the item is locked (see GetLastSupplierPrice)
     PriceLocked
-    ' the line came from the purchase order: check it (CheckLine) instead of adding it again
-    OnOrder
-    ' the purchase order was closed or cancelled, or is not sent yet
-    OrderClosed
     ' a line has no selling price yet
     NoPrice
-    ' a delivery from this order is already being checked (DEL number in the message)
-    AlreadyChecking
 End Enum
 
 ''' <summary>Small lookups used when receiving a delivery.</summary>
@@ -97,7 +91,8 @@ Public Module DeliveryRepository
             "WHERE id = @b", "@b", batchId)
     End Sub
 
-    ' A batch can still be changed while it is a 'draft', or 'checking' (made from a purchase order, not sent yet).
+    ' A batch can still be changed while it is a 'draft', or 'checking' (an older batch made from a purchase order,
+    ' from before ordering was removed, not sent yet).
     Private Function IsDraft(conn As MySqlConnection, tx As MySqlTransaction, batchId As Integer) As Boolean
         Dim o As Object = Scalar(conn, tx, "SELECT status FROM deliveries WHERE id = @b FOR UPDATE", "@b", batchId)
         Return o IsNot Nothing AndAlso o IsNot DBNull.Value AndAlso IsOpenStatus(o)
@@ -118,10 +113,9 @@ Public Module DeliveryRepository
     Public Function GetBatches(filter As String) As DataTable
         Dim sql As String =
             "SELECT d.id, d.batch_no, d.status, d.delivery_date, d.total_cost, d.expected_profit, " &
-            "s.company_name, s.company_address, s.name AS contact, COALESCE(po.po_no, '') AS po_no, " &
+            "s.company_name, s.company_address, s.name AS contact, " &
             "(SELECT COUNT(*) FROM delivery_items i WHERE i.delivery_id = d.id) AS item_count " &
-            "FROM deliveries d INNER JOIN suppliers s ON s.id = d.supplier_id " &
-            "LEFT JOIN purchase_orders po ON po.id = d.purchase_order_id WHERE 1 = 1 "
+            "FROM deliveries d INNER JOIN suppliers s ON s.id = d.supplier_id WHERE 1 = 1 "
         If filter = "draft" Then sql &= "AND d.status IN ('draft', 'checking') "
         If filter = "sent" Then sql &= "AND d.status = 'sent' "
         sql &= "ORDER BY (d.status <> 'sent') DESC, d.id DESC LIMIT 300"
@@ -131,8 +125,7 @@ Public Module DeliveryRepository
     Public Function GetBatch(batchId As Integer) As DataRow
         Dim dt As DataTable = Db.Table(
             "SELECT d.id, d.batch_no, d.status, d.delivery_date, d.supplier_id, d.total_cost, d.expected_profit, d.sent_at, " &
-            "s.company_name, s.company_address, s.name AS contact, COALESCE(d.purchase_order_id, 0) AS purchase_order_id, " &
-            "COALESCE((SELECT po.po_no FROM purchase_orders po WHERE po.id = d.purchase_order_id), '') AS po_no, " &
+            "s.company_name, s.company_address, s.name AS contact, " &
             "(SELECT u.full_name FROM users u WHERE u.id = d.created_by) AS created_by_name, " &
             "(SELECT u.full_name FROM users u WHERE u.id = d.sent_by) AS sent_by_name " &
             "FROM deliveries d INNER JOIN suppliers s ON s.id = d.supplier_id WHERE d.id = @id", Db.Params("@id", batchId))
@@ -141,26 +134,25 @@ Public Module DeliveryRepository
     End Function
 
     ''' <summary>
-    ''' The lines. For a batch made from a purchase order also: on_order (1/0), ordered (qty), ordered_cost (per piece / kilo),
-    ''' ordered_entered (per pack or piece, as ordered), owed_before (still owed on the order line from the other deliveries;
-    ''' for a sent batch: still owed now) and good (arrived minus over, damaged and wrong).
+    ''' The lines, with good (arrived minus over, damaged and wrong). Purchase orders are gone, so on_order, ordered,
+    ''' ordered_cost, ordered_entered and owed_before are always 0: an older batch still being checked is checked
+    ''' against this supplier's last price, like any other line.
     ''' </summary>
     Public Function GetItems(batchId As Integer) As DataTable
         Dim dt As DataTable = Db.Table(
             "SELECT di.id, di.product_id, p.name, p.measurement, p.unit, p.barcode, c.name AS category, di.qty, di.qty_remaining, " &
             "di.cost_price, di.cost_mode, di.pack_size, di.entered_cost, di.weight_kg, di.selling_price, di.line_cost, di.expected_profit, " &
-            "di.qty_over, di.qty_damaged, di.qty_wrong, (di.po_item_id IS NOT NULL) AS on_order, " &
-            "COALESCE(i.qty, 0) AS ordered, COALESCE(i.cost_price, 0) AS ordered_cost, COALESCE(i.entered_cost, 0) AS ordered_entered, " &
-            "IF(i.id IS NULL, 0, i.qty - " & PurchaseOrderRepository.ReceivedSql & " - " & PurchaseOrderRepository.WrittenOffSql & ") AS owed_raw " &
+            "di.qty_over, di.qty_damaged, di.qty_wrong, 0 AS on_order, " &
+            "0 AS ordered, 0 AS ordered_cost, 0 AS ordered_entered " &
             "FROM delivery_items di INNER JOIN products p ON p.id = di.product_id " &
-            "INNER JOIN categories c ON c.id = p.category_id LEFT JOIN purchase_order_items i ON i.id = di.po_item_id " &
+            "INNER JOIN categories c ON c.id = p.category_id " &
             "WHERE di.delivery_id = @b ORDER BY di.id", Db.Params("@b", batchId))
         dt.Columns.Add("owed_before", GetType(Decimal))
         dt.Columns.Add("good", GetType(Decimal))
         For Each r As DataRow In dt.Rows
             r("good") = PurchaseOrderMath.Good(Convert.ToDecimal(r("qty")), Convert.ToDecimal(r("qty_over")),
                                                Convert.ToDecimal(r("qty_damaged")), Convert.ToDecimal(r("qty_wrong")))
-            r("owed_before") = Math.Max(0D, Convert.ToDecimal(r("owed_raw")))
+            r("owed_before") = 0D
         Next
         Return dt
     End Function
@@ -317,19 +309,8 @@ Public Module DeliveryRepository
                         End If
                     End If
 
-                    Dim found As DataTable = Rows(conn, tx,
-                        "SELECT id, po_item_id FROM delivery_items WHERE delivery_id = @b AND product_id = @p LIMIT 1", "@b", batchId, "@p", productId)
-                    Dim existing As Object = If(found.Rows.Count = 0, Nothing, found.Rows(0)("id"))
-                    If found.Rows.Count > 0 AndAlso found.Rows(0)("po_item_id") IsNot DBNull.Value Then
-                        ' a line of the purchase order is checked, not typed again (its over / damaged counts would not fit)
-                        tx.Rollback()
-                        Return BatchResult.OnOrder
-                    End If
-                    ' an item of the order added by hand (its line was removed earlier) still counts for the order
-                    Dim poItem As Object = Scalar(conn, tx,
-                        "SELECT i.id FROM deliveries d INNER JOIN purchase_order_items i ON i.po_id = d.purchase_order_id " &
-                        "WHERE d.id = @b AND i.product_id = @p", "@b", batchId, "@p", productId)
-                    If poItem Is DBNull.Value Then poItem = Nothing
+                    Dim existing As Object = Scalar(conn, tx,
+                        "SELECT id FROM delivery_items WHERE delivery_id = @b AND product_id = @p LIMIT 1", "@b", batchId, "@p", productId)
                     If existing IsNot Nothing AndAlso existing IsNot DBNull.Value Then
                         Run(conn, tx,
                             "UPDATE delivery_items SET qty = @q, cost_price = @c, cost_mode = @m, pack_size = @k, entered_cost = @e, " &
@@ -338,9 +319,9 @@ Public Module DeliveryRepository
                             "@lc", lineCost, "@ep", profit, "@w", weightValue, "@id", Convert.ToInt32(existing))
                     Else
                         Run(conn, tx,
-                            "INSERT INTO delivery_items (delivery_id, product_id, po_item_id, qty, qty_remaining, cost_price, cost_mode, pack_size, entered_cost, " &
-                            "selling_price, line_cost, expected_profit, weight_kg) VALUES (@b, @p, @poi, @q, 0, @c, @m, @k, @e, @s, @lc, @ep, @w)",
-                            "@b", batchId, "@p", productId, "@poi", poItem, "@q", pieces, "@c", unitCost, "@m", modeText, "@k", packSize,
+                            "INSERT INTO delivery_items (delivery_id, product_id, qty, qty_remaining, cost_price, cost_mode, pack_size, entered_cost, " &
+                            "selling_price, line_cost, expected_profit, weight_kg) VALUES (@b, @p, @q, 0, @c, @m, @k, @e, @s, @lc, @ep, @w)",
+                            "@b", batchId, "@p", productId, "@q", pieces, "@c", unitCost, "@m", modeText, "@k", packSize,
                             "@e", enteredCost, "@s", price, "@lc", lineCost, "@ep", profit, "@w", weightValue)
                     End If
 
@@ -375,113 +356,11 @@ Public Module DeliveryRepository
         End Using
     End Function
 
-    ' ------------------------------------------------------------------ batches made from a purchase order
     ''' <summary>
-    ''' Starts a batch from a sent purchase order: one line per item still owed, with the quantity owed and the ordered
-    ''' cost already filled in, so only what is different needs typing. The batch is 'checking' until it is sent.
-    ''' Only one batch per order can be checked at a time (busyBatchNo says which one, for AlreadyChecking).
-    ''' </summary>
-    Public Function CreateBatchFromOrder(poId As Integer, deliveryDate As Date, userId As Integer, ByRef newId As Integer,
-                                         ByRef busyBatchNo As String) As BatchResult
-        newId = 0
-        busyBatchNo = ""
-        If deliveryDate.Date > Date.Today Then Return BatchResult.BadDate
-        Using conn As MySqlConnection = Db.OpenConnection()
-            Using tx As MySqlTransaction = conn.BeginTransaction()
-                Try
-                    Dim po As DataTable = Rows(conn, tx, "SELECT supplier_id, status FROM purchase_orders WHERE id = @p FOR UPDATE", "@p", poId)
-                    If po.Rows.Count = 0 Then
-                        tx.Rollback()
-                        Return BatchResult.NotFound
-                    End If
-                    If po.Rows(0)("status").ToString() <> PurchaseOrderMath.Sent Then
-                        tx.Rollback()
-                        Return BatchResult.OrderClosed
-                    End If
-                    Dim busy As Object = Scalar(conn, tx, "SELECT batch_no FROM deliveries WHERE purchase_order_id = @p AND status = 'checking' LIMIT 1", "@p", poId)
-                    If busy IsNot Nothing AndAlso busy IsNot DBNull.Value Then
-                        busyBatchNo = busy.ToString()
-                        tx.Rollback()
-                        Return BatchResult.AlreadyChecking
-                    End If
-
-                    Dim lines As DataTable = Rows(conn, tx,
-                        "SELECT i.id, i.product_id, i.qty, i.cost_mode, i.pack_size, i.entered_cost, i.cost_price, p.selling_price, p.unit, " &
-                        PurchaseOrderRepository.ReceivedSql & " AS rec, " & PurchaseOrderRepository.WrittenOffSql & " AS off " &
-                        "FROM purchase_order_items i INNER JOIN products p ON p.id = i.product_id WHERE i.po_id = @p ORDER BY i.id", "@p", poId)
-                    Dim owedLines As New List(Of DataRow)()
-                    For Each r As DataRow In lines.Rows
-                        If PurchaseOrderMath.Owed(Convert.ToDecimal(r("qty")), Convert.ToDecimal(r("rec")), Convert.ToDecimal(r("off"))) > 0D Then owedLines.Add(r)
-                    Next
-                    If owedLines.Count = 0 Then
-                        tx.Rollback()
-                        Return BatchResult.Empty
-                    End If
-
-                    ' the next DEL number (a clash with another laptop tries the next one)
-                    Dim prefix As String = "DEL-" & deliveryDate.Year.ToString() & "-"
-                    Dim made As Boolean = False
-                    For attempt As Integer = 1 To 5
-                        Dim last As Object = Scalar(conn, tx,
-                            "SELECT COALESCE(MAX(CAST(SUBSTRING(batch_no, 10) AS UNSIGNED)), 0) FROM deliveries WHERE batch_no LIKE @p", "@p", prefix & "%")
-                        Dim batchNo As String = prefix & (Convert.ToInt32(last) + attempt).ToString("0000")
-                        Try
-                            Using cmd As New MySqlCommand(
-                                "INSERT INTO deliveries (batch_no, supplier_id, purchase_order_id, status, delivery_date, created_by) " &
-                                "VALUES (@n, @s, @po, 'checking', @d, @u)", conn, tx)
-                                cmd.Parameters.AddWithValue("@n", batchNo)
-                                cmd.Parameters.AddWithValue("@s", Convert.ToInt32(po.Rows(0)("supplier_id")))
-                                cmd.Parameters.AddWithValue("@po", poId)
-                                cmd.Parameters.AddWithValue("@d", deliveryDate.Date)
-                                cmd.Parameters.AddWithValue("@u", If(userId > 0, CObj(userId), DBNull.Value))
-                                cmd.ExecuteNonQuery()
-                                newId = Convert.ToInt32(cmd.LastInsertedId)
-                            End Using
-                            made = True
-                            Exit For
-                        Catch ex As MySqlException When ex.Number = 1062
-                            ' someone took this number a moment ago: try the next one
-                        End Try
-                    Next
-                    If Not made Then
-                        tx.Rollback()
-                        newId = 0
-                        Return BatchResult.Failed
-                    End If
-
-                    For Each r As DataRow In owedLines
-                        Dim unit As String = Units.Normalize(r("unit"))
-                        Dim owed As Decimal = Units.Round(PurchaseOrderMath.Owed(Convert.ToDecimal(r("qty")), Convert.ToDecimal(r("rec")), Convert.ToDecimal(r("off"))), unit)
-                        Dim byPack As Boolean = (r("cost_mode").ToString() = "pack")
-                        Dim pack As Decimal = Convert.ToDecimal(r("pack_size"))
-                        Dim entered As Decimal = Convert.ToDecimal(r("entered_cost"))
-                        Dim price As Decimal = Convert.ToDecimal(r("selling_price"))
-                        Dim lineCost As Decimal = PurchaseOrderMath.LineCost(owed, byPack, entered, pack)
-                        Run(conn, tx,
-                            "INSERT INTO delivery_items (delivery_id, product_id, po_item_id, qty, qty_remaining, cost_price, cost_mode, pack_size, " &
-                            "entered_cost, selling_price, line_cost, expected_profit) VALUES (@b, @p, @poi, @q, 0, @c, @m, @k, @e, @s, @lc, @ep)",
-                            "@b", newId, "@p", Convert.ToInt32(r("product_id")), "@poi", Convert.ToInt32(r("id")), "@q", owed,
-                            "@c", Convert.ToDecimal(r("cost_price")), "@m", If(byPack, "pack", "piece"), "@k", pack, "@e", entered,
-                            "@s", price, "@lc", lineCost, "@ep", Units.LineTotal(owed, price) - lineCost)
-                    Next
-                    RecalcTotals(conn, tx, newId)
-                    PurchaseOrderRepository.Signal(conn, tx)
-                    tx.Commit()
-                    Return BatchResult.Ok
-                Catch ex As MySqlException
-                    tx.Rollback()
-                    newId = 0
-                    Return BatchResult.Failed
-                End Try
-            End Using
-        End Using
-    End Function
-
-    ''' <summary>
-    ''' Saves what was found when checking one line of a batch made from a purchase order. arrived, over, damaged and wrong
-    ''' are pieces / kilos. enteredCost is the invoice cost per pack (a pack line) or per piece / kilo, price the selling
-    ''' price per piece / kilo. A cost different from the order (or, for an item not on the order, from this supplier's
-    ''' last price) needs costChangeConfirmed.
+    ''' Saves what was found when checking one line of an older batch made from a purchase order. arrived, over, damaged
+    ''' and wrong are pieces / kilos (over is always 0 now: there is no order to be over). enteredCost is the invoice cost
+    ''' per pack (a pack line) or per piece / kilo, price the selling price per piece / kilo. A cost different from this
+    ''' supplier's last price needs costChangeConfirmed.
     ''' </summary>
     Public Function CheckLine(batchId As Integer, itemId As Integer, arrived As Decimal, over As Decimal, damaged As Decimal,
                               wrong As Decimal, enteredCost As Decimal, price As Decimal, costChangeConfirmed As Boolean) As BatchResult
@@ -500,10 +379,8 @@ Public Module DeliveryRepository
                         Return BatchResult.NotDraft
                     End If
                     Dim line As DataTable = Rows(conn, tx,
-                        "SELECT di.product_id, di.po_item_id, di.cost_mode, di.pack_size, p.unit, COALESCE(i.cost_price, -1) AS ordered_cost, " &
-                        "IF(i.id IS NULL, 0, GREATEST(0, i.qty - " & PurchaseOrderRepository.ReceivedSql & " - " & PurchaseOrderRepository.WrittenOffSql & ")) AS owed " &
+                        "SELECT di.product_id, di.cost_mode, di.pack_size, p.unit " &
                         "FROM delivery_items di INNER JOIN products p ON p.id = di.product_id " &
-                        "LEFT JOIN purchase_order_items i ON i.id = di.po_item_id " &
                         "WHERE di.id = @i AND di.delivery_id = @b FOR UPDATE", "@i", itemId, "@b", batchId)
                     If line.Rows.Count = 0 Then
                         tx.Rollback()
@@ -516,7 +393,8 @@ Public Module DeliveryRepository
                         Return BatchResult.Invalid
                     End If
                     Dim unit As String = Units.Normalize(r("unit"))
-                    over =PurchaseOrderMath.Over(arrived, Convert.ToDecimal(r("owed")), r("po_item_id") IsNot DBNull.Value)
+                    ' nothing is owed on an order any more, so nothing counts as over
+                    over = 0D
                     If PurchaseOrderMath.CheckProblem(arrived, over, damaged, wrong, unit).Length > 0 Then
                         tx.Rollback()
                         Return BatchResult.Invalid
@@ -530,12 +408,8 @@ Public Module DeliveryRepository
                     End If
                     If Not costChangeConfirmed Then
                         Dim refCost As Decimal = -1D
-                        If r("po_item_id") IsNot DBNull.Value Then
-                            refCost = Convert.ToDecimal(r("ordered_cost"))
-                        Else
-                            Dim last As DataTable = Rows(conn, tx, LastPriceSql, "@p", Convert.ToInt32(r("product_id")), "@b", batchId, "@k", "each")
-                            If last.Rows.Count > 0 Then refCost = Convert.ToDecimal(last.Rows(0)("cost_price"))
-                        End If
+                        Dim last As DataTable = Rows(conn, tx, LastPriceSql, "@p", Convert.ToInt32(r("product_id")), "@b", batchId, "@k", "each")
+                        If last.Rows.Count > 0 Then refCost = Convert.ToDecimal(last.Rows(0)("cost_price"))
                         If refCost >= 0D AndAlso Math.Abs(unitCost - refCost) > 0.00005D Then
                             tx.Rollback()
                             Return BatchResult.PriceLocked
@@ -564,8 +438,8 @@ Public Module DeliveryRepository
     ''' <summary>
     ''' Puts the batch into inventory: stock goes up, the latest cost and selling price are saved on each product,
     ''' every item gets a stock-in movement, and the batch is locked. All or nothing.
-    ''' A batch made from a purchase order also sends what was found over, damaged or wrong straight back out to
-    ''' Supplier Returns (waiting for a letter), so the stock and its history always add up. The order must still be sent.
+    ''' What an older checked batch found damaged or wrong goes straight back out of stock (a 'damaged_out' movement),
+    ''' so the stock and its history always add up.
     ''' </summary>
     Public Function SendToInventory(batchId As Integer, userId As Integer) As BatchResult
         Using conn As MySqlConnection = Db.OpenConnection()
@@ -576,34 +450,11 @@ Public Module DeliveryRepository
                         Return If(GetBatch(batchId) Is Nothing, BatchResult.NotFound, BatchResult.NotDraft)
                     End If
 
-                    Dim head As DataTable = Rows(conn, tx,
-                        "SELECT d.batch_no, d.supplier_id, COALESCE(d.purchase_order_id, 0) AS po_id, COALESCE(po.po_no, '') AS po_no " &
-                        "FROM deliveries d LEFT JOIN purchase_orders po ON po.id = d.purchase_order_id WHERE d.id = @b", "@b", batchId)
-                    Dim batchNo As String = head.Rows(0)("batch_no").ToString()
-                    Dim supplierId As Integer = Convert.ToInt32(head.Rows(0)("supplier_id"))
-                    Dim poId As Integer = Convert.ToInt32(head.Rows(0)("po_id"))
-                    Dim poNo As String = head.Rows(0)("po_no").ToString()
-                    If poId > 0 Then
-                        Dim poStatus As Object = Scalar(conn, tx, "SELECT status FROM purchase_orders WHERE id = @p FOR UPDATE", "@p", poId)
-                        If poStatus Is Nothing OrElse poStatus Is DBNull.Value OrElse poStatus.ToString() <> PurchaseOrderMath.Sent Then
-                            tx.Rollback()
-                            Return BatchResult.OrderClosed
-                        End If
-                        ' Older checking drafts may still contain the formerly editable Over amount.
-                        ' Recalculate it from the outstanding order quantity before any stock or return rows are created.
-                        Dim overRows As DataTable = Rows(conn, tx,
-                            "SELECT di.id, IF(i.id IS NULL, 0, GREATEST(0, di.qty - GREATEST(0, i.qty - " &
-                            PurchaseOrderRepository.ReceivedSql & " - " & PurchaseOrderRepository.WrittenOffSql & "))) AS over_qty " &
-                            "FROM delivery_items di LEFT JOIN purchase_order_items i ON i.id = di.po_item_id " &
-                            "WHERE di.delivery_id = @b", "@b", batchId)
-                        For Each overRow As DataRow In overRows.Rows
-                            Run(conn, tx, "UPDATE delivery_items SET qty_over = @o WHERE id = @i",
-                                "@o", Convert.ToDecimal(overRow("over_qty")), "@i", Convert.ToInt32(overRow("id")))
-                        Next
-                    End If
+                    ' "over" meant more than the purchase order asked for; with no orders nothing is over any more
+                    Run(conn, tx, "UPDATE delivery_items SET qty_over = 0 WHERE delivery_id = @b AND qty_over <> 0", "@b", batchId)
 
                     Dim items As DataTable = Rows(conn, tx,
-                        "SELECT id, product_id, po_item_id, qty, cost_price, cost_mode, pack_size, entered_cost, weight_kg, selling_price, qty_over, qty_damaged, qty_wrong FROM delivery_items " &
+                        "SELECT id, product_id, qty, cost_price, cost_mode, pack_size, entered_cost, weight_kg, selling_price, qty_over, qty_damaged, qty_wrong FROM delivery_items " &
                         "WHERE delivery_id = @b ORDER BY id", "@b", batchId)
                     If items.Rows.Count = 0 Then
                         tx.Rollback()
@@ -679,8 +530,6 @@ Public Module DeliveryRepository
                     Run(conn, tx,
                         "UPDATE deliveries SET status = 'sent', sent_by = @u, sent_at = NOW() WHERE id = @b",
                         "@u", If(userId > 0, CObj(userId), Nothing), "@b", batchId)
-                    If poId > 0 Then PurchaseOrderRepository.Signal(conn, tx)
-                    If poId > 0 Then PurchaseOrderRepository.Signal(conn, tx)
 
                     tx.Commit()
                     Return BatchResult.Ok

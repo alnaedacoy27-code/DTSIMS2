@@ -530,12 +530,11 @@ Public Module ReportData
         Dim dt As DataTable = Db.Table("SELECT m.id, m.created_at, p.name AS product, p.measurement AS size, IF(p.unit = 'kilo', 'kg', 'pcs') AS unit_txt, " &
                                        "m.movement_type AS mtype, m.qty_change, m.balance_after, " &
                                        "CASE WHEN m.reference_type = 'sale' THEN s.receipt_no WHEN m.reference_type = 'delivery' THEN d.batch_no " &
-                                       "WHEN m.reference_type = 'supplier_return' THEN COALESCE(sr.request_no, CONCAT('Return #', m.reference_id)) ELSE '' END AS ref, " &
+                                       "WHEN m.reference_type = 'supplier_return' THEN CONCAT('Return #', m.reference_id) ELSE '' END AS ref, " &
                                        "COALESCE(u.full_name, '') AS by_user " &
                                        "FROM inventory_movements m JOIN products p ON p.id = m.product_id " &
                                        "LEFT JOIN sales s ON m.reference_type = 'sale' AND s.id = m.reference_id " &
                                        "LEFT JOIN deliveries d ON m.reference_type = 'delivery' AND d.id = m.reference_id " &
-                                       "LEFT JOIN supplier_returns sr ON m.reference_type = 'supplier_return' AND sr.id = m.reference_id " &
                                        "LEFT JOIN users u ON u.id = m.user_id " &
                                        "WHERE " & MoveWhere & " ORDER BY m.created_at DESC, m.id DESC LIMIT " & (MaxRows + 1), MoveParams(r))
         If dt.Rows.Count > MaxRows Then

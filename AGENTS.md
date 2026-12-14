@@ -32,7 +32,7 @@ Rules that are not obvious from the code. Keep this file short; update it when a
 - Screens implement `ILiveForm` (`Modules/LiveSync.vb`): `WatchedTables` lists table names, and
   `RefreshData()` reloads. The main window calls it on the screen that is open.
 - `change_log` is filled by database triggers. A table without a trigger signals by hand:
-  `INSERT INTO change_log (module) VALUES ('<table>')` (see `SupplierReturnData.vb`, `PaymentData.vb`,
+  `INSERT INTO change_log (module) VALUES ('<table>')` (see `PaymentData.vb`,
   `Permissions.vb`, `SessionTracker.vb`). `audit_trail` and `user_sessions` have no trigger: use
   `ChangeSignal.Send` (`AuditLog.Write` already does), or User Monitoring waits for its 30-second backup refresh.
 - Slow reads in `RefreshData` go to a worker thread (see `DashboardView.RefreshData`, `PosForm.OnLiveTimer`),
@@ -47,7 +47,6 @@ Change both sides together:
 | `Modules/DeliveryData.vb` (incl. deliveries bought by the kilo) | `AuthService.cs` (delivery methods) |
 | `Modules/BoxAndWeightRules.vb` (`WeightCost`, `PriceLockRules`, `BoxRules`) | `BoxAndWeightRules.cs`; phone: `lib/services/units.dart` (weight cost), `lib/services/box_rules.dart` |
 | Box size on `ProductData` and `ProductData.ChangeBoxPrice` (box price change needs an Admin's approval) | `ProductService.UpdateProduct` / `ChangeBoxPrice` |
-| `Modules/SupplierReturnData.vb` | `SupplierReturnService.cs` |
 | `Modules/PasswordHasher.vb` | `PasswordHasher.cs` |
 | `Modules/Permissions.vb` defaults | `MobileAccess.cs` |
 | `AuthService.RecordWrongPassword`, `UnlockRules.WaitSecondsAfter` (wait after wrong passwords) | `AuthService.cs` login |

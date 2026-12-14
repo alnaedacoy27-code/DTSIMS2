@@ -16,7 +16,7 @@ End Enum
 Public Module Db
 
     ''' <summary>The schema_version this build of the app expects.</summary>
-    Public Const RequiredSchemaVersion As Integer = 15
+    Public Const RequiredSchemaVersion As Integer = 16
 
     Private _settings As New ConnectionSettings()
 
@@ -117,12 +117,12 @@ Public Module Db
                 Using cmd As New MySqlCommand("SELECT COALESCE(MAX(version), 0) FROM schema_version", conn)
                     Dim v As Integer = Convert.ToInt32(cmd.ExecuteScalar())
                     If v >= 5 AndAlso v < RequiredSchemaVersion Then
-                        ' close enough: upgrade in place (new tables only, nothing is removed)
+                        ' close enough: upgrade in place (version 16 removes the purchase order and supplier return tables)
                         Try
                             v = SchemaUpgrade.Apply(conn, v)
                         Catch ex As Exception
                             message = "The database needs an update the app could not make: " & ex.Message &
-                                      " Run the scripts 06 to 16 in the Database folder in MySQL Workbench."
+                                      " Run the scripts 06 to 17 in the Database folder in MySQL Workbench."
                             Return DbStatus.SchemaOutdated
                         End Try
                     End If
