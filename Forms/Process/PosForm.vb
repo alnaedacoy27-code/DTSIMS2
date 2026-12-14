@@ -1117,8 +1117,8 @@ Public Class PosForm
             If _tiles.Controls.Count = 1 Then
                 id = DirectCast(_tiles.Controls(0), ProductTile).ProductId
             Else
-                ' nothing was scanned into the cart, so box mode ends here too
-                SetBoxMode(False)
+                ' no item at all: box mode ends here; several matches: it stays on so the tapped tile goes in as a box
+                If _tiles.Controls.Count = 0 Then SetBoxMode(False)
                 Toast(If(_tiles.Controls.Count = 0, "No item matches.", "Pick the item from the list."))
                 Return
             End If

@@ -109,7 +109,7 @@ Public Class BoxAndWeightRulesTests
     Public Sub BoxRules_SaleCheck_NoLongerSoldByTheBoxIsInvalid()
         Dim msg As String = ""
         Assert.AreEqual(SaleResult.Invalid, BoxRules.SaleCheck(BoxLine(2D, 50D, 850D), "piece", Nothing, Nothing, "Rod 3.2mm", msg))
-        Assert.AreEqual("Rod 3.2mm is no longer sold by the box. Remove the box line and add it again.", msg)
+        Assert.AreEqual("Rod 3.2mm is no longer sold by the box. Remove the box line.", msg)
         Assert.AreEqual(SaleResult.Invalid, BoxRules.SaleCheck(BoxLine(2D, 50D, 850D), "piece", 50D, Nothing, "Rod 3.2mm", msg))
         Assert.AreEqual(SaleResult.Invalid, BoxRules.SaleCheck(BoxLine(2D, 50D, 850D), "kilo", 50D, 850D, "Rod 3.2mm", msg))
     End Sub

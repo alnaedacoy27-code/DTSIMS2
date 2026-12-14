@@ -110,7 +110,7 @@ Public Module BoxRules
         message = ""
         If Units.IsKilo(unit) OrElse Not boxSize.HasValue OrElse Not boxPrice.HasValue OrElse
            boxSize.Value < 2D OrElse boxPrice.Value <= 0D Then
-            message = label & " is no longer sold by the box. Remove the box line and add it again."
+            message = label & " is no longer sold by the box. Remove the box line."
             Return SaleResult.Invalid
         End If
         If line.Boxes <= 0D OrElse line.Boxes <> Math.Truncate(line.Boxes) Then
