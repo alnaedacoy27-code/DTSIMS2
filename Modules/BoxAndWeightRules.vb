@@ -153,6 +153,19 @@ Public Module BoxRules
         Return n
     End Function
 
+    ''' <summary>The "Items sold" card on the Sales Report: "60 (2 boxes)", "12 + 3.5 kg (2 boxes)", or just "60" without boxes.</summary>
+    Public Function ItemsSoldText(pieces As Decimal, kilos As Decimal, boxes As Decimal) As String
+        Dim text As String = ReportFormat.PiecesAndKilos(pieces, kilos)
+        If boxes <= 0D Then Return text
+        Return text & " (" & boxes.ToString("#,##0.###", CultureInfo.InvariantCulture) & If(boxes = 1D, " box)", " boxes)")
+    End Function
+
+    ''' <summary>The BOXES SOLD cell of the Sales Report table: the number of boxes, or "-" when none were sold.</summary>
+    Public Function BoxesCell(boxes As Decimal) As String
+        If boxes <= 0D Then Return "-"
+        Return boxes.ToString("#,##0.###", CultureInfo.InvariantCulture)
+    End Function
+
 End Module
 
 ''' <summary>How many pieces a sale takes out of stock. No database here.</summary>

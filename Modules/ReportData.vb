@@ -114,10 +114,13 @@ Public Module ReportData
     ''' shared over its lines by their price, to the centavo, so the nets of a receipt always add up to its total
     ''' (each line gets the rounded running total minus the one before it).
     ''' </summary>
+    ''' <summary>How many boxes a sale line is: its pieces divided by the box size, on lines sold by the box (0 otherwise).</summary>
+    Private Const BoxesSql As String = "IF(si.sold_as = 'box' AND si.box_size > 0, si.qty / si.box_size, 0)"
+
     Friend Function SoldItemsSql(where As String) As String
-        Return "(SELECT r.product_id, r.unit, r.qty, r.cost_price, " &
+        Return "(SELECT r.product_id, r.unit, r.qty, r.cost_price, r.boxes, " &
                "COALESCE(ROUND(r.total * r.run / NULLIF(r.subtotal, 0), 2) - ROUND(r.total * (r.run - r.line_total) / NULLIF(r.subtotal, 0), 2), 0) AS net " &
-               "FROM (SELECT si.product_id, si.unit, si.qty, si.cost_price, si.line_total, s.total, s.subtotal, " &
+               "FROM (SELECT si.product_id, si.unit, si.qty, si.cost_price, si.line_total, s.total, s.subtotal, " & BoxesSql & " AS boxes, " &
                "SUM(si.line_total) OVER (PARTITION BY si.sale_id ORDER BY si.id ROWS UNBOUNDED PRECEDING) AS run " &
                "FROM sale_items si JOIN sales s ON s.id = si.sale_id WHERE " & where & ") r)"
     End Function
@@ -138,7 +141,8 @@ Public Module ReportData
                                       "MIN(s.receipt_no) AS first_no, MAX(s.receipt_no) AS last_no " &
                                       "FROM sales s WHERE " & SalesWhere, prm)
         Dim it As DataTable = Db.Table("SELECT COALESCE(SUM(IF(si.unit = 'kilo', 0, si.qty)), 0) AS units, " &
-                                       "COALESCE(SUM(IF(si.unit = 'kilo', si.qty, 0)), 0) AS kilos, COALESCE(SUM(si.qty * si.cost_price), 0) AS cost " &
+                                       "COALESCE(SUM(IF(si.unit = 'kilo', si.qty, 0)), 0) AS kilos, COALESCE(SUM(si.qty * si.cost_price), 0) AS cost, " &
+                                       "COALESCE(SUM(" & BoxesSql & "), 0) AS boxes " &
                                        "FROM sale_items si JOIN sales s ON s.id = si.sale_id WHERE " & SalesWhere, prm)
         Dim n As Decimal = Dec(t.Rows(0)("n"))
         Dim sales As Decimal = Dec(t.Rows(0)("sales"))
@@ -146,6 +150,7 @@ Public Module ReportData
         Dim units As Decimal = Dec(it.Rows(0)("units"))
         Dim kilos As Decimal = Dec(it.Rows(0)("kilos"))
         Dim cost As Decimal = Dec(it.Rows(0)("cost"))
+        Dim boxes As Decimal = Dec(it.Rows(0)("boxes"))
 
         ' ---- live calculations under the "?"
         Dim regular As Decimal = Dec(t.Rows(0)("regular"))
@@ -197,9 +202,10 @@ Public Module ReportData
             salesMath, "From " & receipts & ".")))
         doc.Kpis.Add(New ReportKpi("Transactions", ReportFormat.Whole(n)).WithCalc(ReportCalc.Lines(
             "Transactions = number of receipts", If(n = 1D, "1 receipt: " & receipts.Substring("receipt ".Length), receipts & "."))))
-        doc.Kpis.Add(New ReportKpi("Items sold", ReportFormat.PiecesAndKilos(units, kilos)).WithCalc(ReportCalc.Lines(
+        doc.Kpis.Add(New ReportKpi("Items sold", BoxRules.ItemsSoldText(units, kilos, boxes)).WithCalc(ReportCalc.Lines(
             "Items sold = quantities on every receipt, added up (kilos are kept apart from pieces)", ReportCalc.Bullets(unitLines),
-            "Total = " & ReportCalc.N(units) & " pieces" & If(kilos > 0D, " and " & ReportCalc.N(kilos) & " kg", ""))))
+            "Total = " & ReportCalc.N(units) & " pieces" & If(kilos > 0D, " and " & ReportCalc.N(kilos) & " kg", "") &
+            If(boxes > 0D, " (" & ReportCalc.N(boxes) & If(boxes = 1D, " box", " boxes") & " among them)", ""))))
         doc.Kpis.Add(New ReportKpi("Average sale", ReportFormat.Peso(If(n > 0D, Math.Round(sales / n, 2), 0D))).WithCalc(ReportCalc.Lines(
             "Average sale = Total sales / Transactions",
             ReportCalc.P(sales) & " / " & ReportCalc.N(n) & " = " & ReportCalc.P(If(n > 0D, Math.Round(sales / n, 2), 0D)))))
@@ -241,14 +247,16 @@ Public Module ReportData
         ' top 10 products
         Dim top As DataTable = Db.Table("SELECT x.product_id, p.name AS product, p.measurement AS size, " &
                                         "IF(p.unit = 'kilo', 'kg', 'pcs') AS unit_txt, " &
-                                        "SUM(x.qty) AS qty, SUM(x.net) AS sales, SUM(x.net - x.qty * x.cost_price) AS profit " &
+                                        "SUM(x.qty) AS qty, SUM(x.boxes) AS boxes, SUM(x.net) AS sales, SUM(x.net - x.qty * x.cost_price) AS profit " &
                                         "FROM " & SoldItemsSql(SalesWhere) & " x JOIN products p ON p.id = x.product_id" &
                                         " GROUP BY x.product_id, p.name, p.measurement, p.unit ORDER BY sales DESC, qty DESC LIMIT 10", prm)
         top.Columns.Add("rank", GetType(Integer))
         top.Columns.Add("share", GetType(Decimal))
+        top.Columns.Add("boxes_txt", GetType(String))
         For i As Integer = 0 To top.Rows.Count - 1
             top.Rows(i)("rank") = i + 1
             top.Rows(i)("share") = Pct(Dec(top.Rows(i)("sales")), sales)
+            top.Rows(i)("boxes_txt") = BoxRules.BoxesCell(Dec(top.Rows(i)("boxes")))
         Next
         doc.Charts.Add(TopChart("Top 10 products by sales", top, "product", "size", "sales", True))
 
@@ -258,6 +266,7 @@ Public Module ReportData
         doc.Columns.Add(New ReportColumn("SIZE", "size", ColKind.Text, 12, 90))
         doc.Columns.Add(New ReportColumn("UNITS SOLD", "qty", ColKind.Number, 9, 90))
         doc.Columns.Add(New ReportColumn("UNIT", "unit_txt", ColKind.Text, 5, 50))
+        doc.Columns.Add(New ReportColumn("BOXES SOLD", "boxes_txt", ColKind.Text, 8, 90))
         doc.Columns.Add(New ReportColumn("SALES", "sales", ColKind.Money, 12, 120))
         doc.Columns.Add(New ReportColumn("PROFIT", "profit", ColKind.Money, 12, 110))
         doc.Columns.Add(New ReportColumn("SHARE", "share", ColKind.Percent, 8, 80))

@@ -166,6 +166,19 @@ Public Class BoxAndWeightRulesTests
     End Sub
 
     <TestMethod>
+    Public Sub BoxRules_ReportBoxes()
+        ' the "Items sold" card: pieces (and kilos), with the boxes among them in brackets
+        Assert.AreEqual("60 (2 boxes)", BoxRules.ItemsSoldText(60D, 0D, 2D))
+        Assert.AreEqual("80 (1 box)", BoxRules.ItemsSoldText(80D, 0D, 1D))
+        Assert.AreEqual("12 + 3.5 kg (2 boxes)", BoxRules.ItemsSoldText(12D, 3.5D, 2D))
+        Assert.AreEqual("60", BoxRules.ItemsSoldText(60D, 0D, 0D))
+        ' the BOXES SOLD column: a dash when no boxes were sold
+        Assert.AreEqual("2", BoxRules.BoxesCell(2D))
+        Assert.AreEqual("1,250", BoxRules.BoxesCell(1250D))
+        Assert.AreEqual("-", BoxRules.BoxesCell(0D))
+    End Sub
+
+    <TestMethod>
     Public Sub BoxRules_AuditText()
         Dim peso As String = ChrW(&H20B1)
         Assert.AreEqual("Box price of rod 3.2mm (box of 50): not set -> " & peso & "850.00, approved by Ana", BoxRules.AuditText("rod 3.2mm", 50D, Nothing, 850D, "Ana"))
