@@ -171,6 +171,7 @@ Public Class InventoryForm
         AddColumn("cost", "COST", "cost_price", 9, True)
         AddColumn("price", "PRICE (VAT incl.)", "selling_price", 10, True)
         AddColumn("box", "BOX PRICE", "box_price", 11, True)
+        AddColumn("boxsize", "PCS IN BOX", "box_size", 8, True)
         AddColumn("vat", "VAT", "selling_price", 9, True)
         AddColumn("exvat", "PRICE w/o VAT", "selling_price", 10, True)
         AddColumn("profit", "PROFIT / UNIT", "selling_price", 9, True)
@@ -179,7 +180,7 @@ Public Class InventoryForm
         AddColumn("status", "STATUS", "low_stock_threshold", 11, False)
 
         ' keep every column readable: when the window is narrow the list scrolls sideways
-        Dim mins As Integer() = {230, 100, 130, 80, 80, 150, 100, 130, 130, 100, 130, 110, 120, 120, 120}
+        Dim mins As Integer() = {230, 100, 130, 80, 80, 150, 100, 130, 130, 100, 100, 130, 110, 120, 120, 120}
         For i As Integer = 0 To _grid.Columns.Count - 1
             GridStyle.SetMinWidth(_grid.Columns(i), Math.Max(_grid.Columns(i).MinimumWidth, Theme.S(mins(i))))
         Next
@@ -492,6 +493,15 @@ Public Class InventoryForm
                         e.Value = Currency.Format(row("box_price")) & " (too high)"
                         e.CellStyle.ForeColor = Theme.AlertRed
                     End If
+                End If
+                e.FormattingApplied = True
+            Case "boxsize"
+                ' how many pieces are in one box (set in File Maintenance > Products); "-" when the item has no box
+                If row("box_size") Is DBNull.Value OrElse Units.IsKilo(row("unit")) Then
+                    e.Value = "-"
+                    e.CellStyle.ForeColor = Theme.TextMuted
+                Else
+                    e.Value = Units.Format(row("box_size"), row("unit"))
                 End If
                 e.FormattingApplied = True
             Case "vat"
