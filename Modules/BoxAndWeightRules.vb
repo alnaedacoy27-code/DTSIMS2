@@ -1,0 +1,114 @@
+Option Strict On
+Option Explicit On
+
+Imports System.Collections.Generic
+Imports System.Globalization
+
+''' <summary>
+''' Cost of an item bought by the kilo (the supplier charges per kilo, the shop sells by the piece).
+''' No database here.
+''' </summary>
+Public Module WeightCost
+
+    ''' <summary>What the supplier charges for the whole weight, to the centavo.</summary>
+    Public Function LineCost(weightKg As Decimal, pricePerKg As Decimal) As Decimal
+        Return Math.Round(weightKg * pricePerKg, 2, MidpointRounding.AwayFromZero)
+    End Function
+
+    ''' <summary>Cost of one piece: the line cost shared over all the pieces, to 4 decimals.</summary>
+    Public Function UnitCost(pieces As Decimal, weightKg As Decimal, pricePerKg As Decimal) As Decimal
+        If pieces <= 0D Then Return 0D
+        Return Math.Round(LineCost(weightKg, pricePerKg) / pieces, 4, MidpointRounding.AwayFromZero)
+    End Function
+
+    ''' <summary>"" when the numbers can be used; otherwise what is wrong, in plain words.</summary>
+    Public Function Problem(pieces As Decimal, weightKg As Decimal, pricePerKg As Decimal) As String
+        If pieces <= 0D OrElse pieces <> Math.Truncate(pieces) Then Return "Type the number of pieces received as a whole number."
+        If weightKg <= 0D Then Return "The weight must be more than 0 kg."
+        If weightKg <> Math.Round(weightKg, 3) Then Return "Weigh to the gram at most: 3 decimals (0.125 kg)."
+        If pricePerKg <= 0D Then Return "Type the price per kilo above zero."
+        Return ""
+    End Function
+
+End Module
+
+''' <summary>
+''' The price lock must compare like with like: a by-weight line is compared by its price per kilo,
+''' every other line by its cost per piece.
+''' </summary>
+Public Module PriceLockRules
+
+    ''' <summary>"kilo" for a line bought by weight, otherwise "each" (piece and pack).</summary>
+    Public Function Kind(costMode As String) As String
+        Return If(String.Equals(If(costMode, "").Trim(), "kilo", StringComparison.OrdinalIgnoreCase), "kilo", "each")
+    End Function
+
+    ''' <summary>The price per kilo for a kilo line, otherwise the cost per piece.</summary>
+    Public Function ComparedValue(costMode As String, unitCost As Decimal, enteredCost As Decimal) As Decimal
+        Return If(Kind(costMode) = "kilo", enteredCost, unitCost)
+    End Function
+
+End Module
+
+''' <summary>Selling a piece item by the whole box at a box price. No database here.</summary>
+Public Module BoxRules
+
+    ''' <summary>"" when the box size can be saved (or there is none); otherwise what is wrong.</summary>
+    Public Function SizeProblem(boxSize As Decimal?, unit As String) As String
+        If Not boxSize.HasValue Then Return ""
+        If Units.IsKilo(unit) Then Return "Only items sold per piece can be sold by the box."
+        Dim s As Decimal = boxSize.Value
+        If s < 2D OrElse s <> Math.Truncate(s) Then Return "Type how many pieces are in a box as a whole number, at least 2."
+        If s > Units.MaxQty Then Return "That box size is too large."
+        Return ""
+    End Function
+
+    ''' <summary>"" when the box price can be saved; otherwise what is wrong.</summary>
+    Public Function PriceProblem(boxPrice As Decimal, boxSize As Decimal, piecePrice As Decimal) As String
+        If boxPrice <= 0D Then Return "Type a box price above zero."
+        If boxPrice <> Math.Round(boxPrice, 2) Then Return "Use at most 2 decimals (centavos)."
+        If boxPrice > Math.Round(boxSize * piecePrice, 2, MidpointRounding.AwayFromZero) Then
+            Return "The box price cannot be more than buying the same pieces one by one."
+        End If
+        Return ""
+    End Function
+
+    ''' <summary>True when the box price would not make a profit on the cost of the pieces in the box (ask first).</summary>
+    Public Function AtOrBelowCost(boxPrice As Decimal, boxSize As Decimal, costPerPiece As Decimal) As Boolean
+        Return costPerPiece > 0D AndAlso boxPrice <= boxSize * costPerPiece
+    End Function
+
+    ''' <summary>True when the box costs more than the same pieces one by one (warning on Inventory).</summary>
+    Public Function DearerThanPieces(boxPrice As Decimal?, boxSize As Decimal?, piecePrice As Decimal) As Boolean
+        If Not boxPrice.HasValue OrElse Not boxSize.HasValue Then Return False
+        Return boxPrice.Value > boxSize.Value * piecePrice
+    End Function
+
+    ''' <summary>The quantity wording on a receipt line, e.g. "2 box x 850.00 (50 pcs each)".</summary>
+    Public Function ReceiptQtyText(boxes As Decimal, boxPrice As Decimal, boxSize As Decimal) As String
+        Dim ci As CultureInfo = CultureInfo.InvariantCulture
+        Return boxes.ToString("0.##", ci) & " box x " & boxPrice.ToString("0.00", ci) &
+               " (" & boxSize.ToString("0.##", ci) & " pcs each)"
+    End Function
+
+End Module
+
+''' <summary>How many pieces a sale takes out of stock. No database here.</summary>
+Public Module SaleStock
+
+    ''' <summary>
+    ''' Pieces per product: a box line counts Boxes x BoxSize, any other line counts Qty.
+    ''' A box line and a piece line of the same item are added together.
+    ''' </summary>
+    Public Function PiecesByProduct(lines As IEnumerable(Of SaleLine)) As Dictionary(Of Integer, Decimal)
+        Dim d As New Dictionary(Of Integer, Decimal)()
+        For Each l As SaleLine In lines
+            Dim pieces As Decimal = If(l.SoldAs = "box", l.Boxes * l.BoxSize, l.Qty)
+            Dim have As Decimal = 0D
+            d.TryGetValue(l.ProductId, have)
+            d(l.ProductId) = have + pieces
+        Next
+        Return d
+    End Function
+
+End Module

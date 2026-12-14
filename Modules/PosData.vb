@@ -66,6 +66,12 @@ Public Class SaleLine
     ''' <summary>Pieces, or kilos (up to 3 decimals) for an item sold per kilo.</summary>
     Public Property Qty As Decimal
     Public Property ExpectedPrice As Decimal
+    ''' <summary>"piece" (default) or "box". For a box line, Qty is still in pieces (Boxes x BoxSize).</summary>
+    Public Property SoldAs As String = "piece"
+    ''' <summary>Number of boxes on a box line.</summary>
+    Public Property Boxes As Decimal
+    ''' <summary>Pieces in one box, as the cashier saw it when the box went into the cart.</summary>
+    Public Property BoxSize As Decimal
 End Class
 
 Public Class SaleRequest

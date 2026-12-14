@@ -171,6 +171,7 @@
     <Compile Include="Modules\PurchaseOrderData.vb" />
     <Compile Include="Modules\PurchaseOrderMath.vb" />
     <Compile Include="Modules\SellingPriceRules.vb" />
+    <Compile Include="Modules\BoxAndWeightRules.vb" />
     <Compile Include="Modules\DeliveryData.vb" />
     <Compile Include="Forms\Process\PurchaseOrderDialogs.vb" />
     <Compile Include="Forms\Process\DeliveryDialogs.vb">
