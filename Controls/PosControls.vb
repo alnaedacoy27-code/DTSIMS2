@@ -18,6 +18,28 @@ Public Class CartItem
     Public Property Stock As Decimal
     Public Property Unit As String = Units.Piece
 
+    ''' <summary>"piece" or "box". On a box line Qty is the number of boxes and UnitPrice is the box price.</summary>
+    Public Property SoldAs As String = "piece"
+    ''' <summary>Pieces in one box (0 = the item has no box size).</summary>
+    Public Property BoxSize As Decimal
+    ''' <summary>Price of one box (0 = no box price).</summary>
+    Public Property BoxPrice As Decimal
+    ''' <summary>Price of one piece, kept so a box line can go back to pieces.</summary>
+    Public Property PiecePrice As Decimal
+
+    Public ReadOnly Property IsBox As Boolean
+        Get
+            Return SoldAs = "box"
+        End Get
+    End Property
+
+    ''' <summary>Pieces this line takes out of stock: boxes x box size on a box line, otherwise Qty.</summary>
+    Public ReadOnly Property Pieces As Decimal
+        Get
+            Return If(IsBox, Qty * BoxSize, Qty)
+        End Get
+    End Property
+
     Public ReadOnly Property IsKilo As Boolean
         Get
             Return Units.IsKilo(Unit)

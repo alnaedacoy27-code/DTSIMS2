@@ -1105,7 +1105,7 @@ Public Class PosForm
 
     Private Function FindItem(productId As Integer) As CartItem
         For Each it As CartItem In _items
-            If it.ProductId = productId Then Return it
+            If it.ProductId = productId AndAlso Not it.IsBox Then Return it
         Next
         Return Nothing
     End Function
