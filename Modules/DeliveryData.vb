@@ -103,6 +103,10 @@ Public Module DeliveryRepository
         Return o IsNot Nothing AndAlso o IsNot DBNull.Value AndAlso IsOpenStatus(o)
     End Function
 
+    ''' <summary>Why a by-weight line is refused in a delivery that is being checked against an order.</summary>
+    Public Const WeightNotWhileCheckingText As String =
+        "Items bought by weight can only be added to a new delivery, not to one being checked."
+
     ''' <summary>'draft' or 'checking': not sent to inventory yet.</summary>
     Public Function IsOpenStatus(status As Object) As Boolean
         Dim st As String = Convert.ToString(status)
@@ -290,6 +294,12 @@ Public Module DeliveryRepository
                     If Not IsDraft(conn, tx, batchId) Then
                         tx.Rollback()
                         Return If(GetBatch(batchId) Is Nothing, BatchResult.NotFound, BatchResult.NotDraft)
+                    End If
+
+                    ' a batch being checked re-costs its lines per piece, which would be wrong for a by-weight line
+                    If byKilo AndAlso Convert.ToString(Scalar(conn, tx, "SELECT status FROM deliveries WHERE id = @b", "@b", batchId)) = "checking" Then
+                        tx.Rollback()
+                        Return BatchResult.Invalid
                     End If
 
                     ' the cost is locked to what this supplier charged last time (per piece), unless the change was confirmed
@@ -500,8 +510,13 @@ Public Module DeliveryRepository
                         Return BatchResult.NotFound
                     End If
                     Dim r As DataRow = line.Rows(0)
+                    ' a by-weight line is costed from its total kilos, never per piece: do not re-cost it here
+                    If r("cost_mode").ToString() = "kilo" Then
+                        tx.Rollback()
+                        Return BatchResult.Invalid
+                    End If
                     Dim unit As String = Units.Normalize(r("unit"))
-                    over = PurchaseOrderMath.Over(arrived, Convert.ToDecimal(r("owed")), r("po_item_id") IsNot DBNull.Value)
+                    over =PurchaseOrderMath.Over(arrived, Convert.ToDecimal(r("owed")), r("po_item_id") IsNot DBNull.Value)
                     If PurchaseOrderMath.CheckProblem(arrived, over, damaged, wrong, unit).Length > 0 Then
                         tx.Rollback()
                         Return BatchResult.Invalid

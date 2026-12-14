@@ -610,7 +610,8 @@ Public Class DeliveryForm
                 _costMode.SetChoices(New String() {ModeKilo, ModeSack})
                 _costMode.Value = If(pack, ModeSack, ModeKilo)
             Else
-                _costMode.SetChoices(New String() {ModePiece, ModePack, ModeWeight})
+                ' by weight is for a new delivery only: a delivery being checked against an order costs its lines per piece
+                _costMode.SetChoices(If(_isChecking, New String() {ModePiece, ModePack}, New String() {ModePiece, ModePack, ModeWeight}))
                 _costMode.Value = If(mode = "kilo", ModeWeight, If(pack, ModePack, ModePiece))
             End If
         Finally
@@ -2006,6 +2007,10 @@ Public Class DeliveryForm
                            "If the supplier really changed its price, click 'Supplier's price changed' first.", MessageBoxIcon.Warning)
                 Case BatchResult.Invalid
                     If byWeight Then
+                        If _isChecking Then
+                            Notify(Me, "Delivery", DeliveryRepository.WeightNotWhileCheckingText, MessageBoxIcon.Warning)
+                            Return
+                        End If
                         Notify(Me, "Delivery", "Check the pieces, the total kilos (at most 3 decimals) and the price per kilo: they must be more than zero.", MessageBoxIcon.Warning)
                         Return
                     End If
