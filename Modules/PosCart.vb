@@ -73,6 +73,15 @@ Public Module PosCart
         Return total
     End Function
 
+    ''' <summary>What the cart cost the shop: pieces (or kilos) x cost of one. 2 boxes of 50 at P17 = P1,700.</summary>
+    Public Function CostTotal(items As IList(Of CartItem)) As Decimal
+        Dim total As Decimal = 0D
+        For Each it As CartItem In items
+            total += it.Pieces * it.CostPrice
+        Next
+        Return total
+    End Function
+
     ''' <summary>"" when the item can be sold by the box; otherwise the message for the cashier.</summary>
     Public Function BoxRefusal(unit As String, boxSize As Decimal?, boxPrice As Decimal?, itemName As String) As String
         If Units.IsKilo(unit) OrElse Not boxSize.HasValue OrElse boxSize.Value < 2D Then

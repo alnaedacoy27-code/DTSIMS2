@@ -687,12 +687,20 @@ Public Class DeliveryForm
     ''' and puts it into the boxes. With no earlier line of that kind there is no reference: the cost is typed freely.
     ''' </summary>
     Private Function LoadReference(kind As String) As DataRow
-        Dim last As DataRow = Nothing
+        Return UseReference(kind, FetchReference(kind))
+    End Function
+
+    ' what this supplier charged the last time for a line of this kind, or Nothing
+    Private Function FetchReference(kind As String) As DataRow
         Try
-            last = DeliveryRepository.GetLastSupplierPrice(_batchId, _productId, If(kind = "kilo", "kilo", "piece"))
+            Return DeliveryRepository.GetLastSupplierPrice(_batchId, _productId, If(kind = "kilo", "kilo", "piece"))
         Catch
-            last = Nothing
+            Return Nothing
         End Try
+    End Function
+
+    ' puts an earlier delivery line (already read) into the boxes as the reference
+    Private Function UseReference(kind As String, last As DataRow) As DataRow
         _refKind = kind
         _hasRef = last IsNot Nothing
         _refInfo = ""
@@ -1772,7 +1780,20 @@ Public Class DeliveryForm
         If startKind = "kilo" Then ApplyUnitChoices(unit, "kilo")
 
         ' what did this supplier charge the last time for this item (for a line of the same kind)?
-        Dim last As DataRow = LoadReference(startKind)
+        Dim last As DataRow
+        If line Is Nothing AndAlso Not IsKiloItem() AndAlso Not _isChecking Then
+            ' a new line starts "By weight" when this supplier only ever sent the item by weight (tubular, for example)
+            Dim lastEach As DataRow = FetchReference("each")
+            Dim lastKilo As DataRow = If(lastEach Is Nothing, FetchReference("kilo"), Nothing)
+            If PriceLockRules.StartKind(True, lastEach IsNot Nothing, lastKilo IsNot Nothing) = "kilo" Then
+                ApplyUnitChoices(unit, "kilo")
+                last = UseReference("kilo", lastKilo)
+            Else
+                last = UseReference("each", lastEach)
+            End If
+        Else
+            last = LoadReference(startKind)
+        End If
 
         If last IsNot Nothing Then
             _price.Value = Convert.ToDecimal(last("selling_price")).ToString("0.##", CultureInfo.InvariantCulture)
@@ -2149,6 +2170,9 @@ Public Class DeliveryForm
                 Case BatchResult.NotDraft
                     Notify(Me, "Delivery", "This batch was already sent.", MessageBoxIcon.Information)
                     LoadBatches()
+                Case BatchResult.Invalid
+                    Notify(Me, "Delivery", "A line does not add up: a line bought by weight has no weight, or more items are marked over, damaged or wrong than were received." & Environment.NewLine &
+                           "Double-click the line, check it and save it again. Nothing was changed.", MessageBoxIcon.Warning)
                 Case Else
                     Notify(Me, "Delivery", "Could not send the batch. Nothing was changed. Try again.", MessageBoxIcon.Warning)
             End Select

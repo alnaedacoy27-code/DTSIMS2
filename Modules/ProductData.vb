@@ -225,9 +225,11 @@ Public Module ProductRepository
     ''' <summary>
     ''' unit = Nothing keeps the current one. The unit can only change while the item has no stock, deliveries or sales
     ''' (10 pieces must never become 10 kg): then UnitLocked.
+    ''' boxSize must always be given: the box size to keep (the same number), a new one, or Nothing to stop selling by
+    ''' the box (that also clears the box price). It is not optional, so leaving it out can never remove a box size.
     ''' </summary>
     Public Function UpdateProduct(id As Integer, categoryId As Integer, name As String, measurement As String, barcode As String,
-                                  Optional unit As String = Nothing, Optional boxSize As Decimal? = Nothing,
+                                  unit As String, boxSize As Decimal?,
                                   Optional ByRef clearedBoxPrice As Decimal? = Nothing) As SaveResult
         clearedBoxPrice = Nothing
         If String.IsNullOrWhiteSpace(name) OrElse MeasurementRules.Normalize(measurement).Length = 0 Then Return SaveResult.Invalid

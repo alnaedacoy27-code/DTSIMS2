@@ -35,6 +35,21 @@ Public Class BoxAndWeightRulesTests
     End Sub
 
     <TestMethod>
+    Public Sub WeightCost_PricePerKiloHasAtMost2Decimals()
+        Assert.AreEqual("Use at most 2 decimals (centavos) for the price per kilo.", WeightCost.Problem(10D, 72D, 60.005D))
+        Assert.AreEqual("", WeightCost.Problem(10D, 72D, 60.99D))
+        Assert.AreEqual("", WeightCost.Problem(10D, 72D, 60.5D))
+    End Sub
+
+    <TestMethod>
+    Public Sub PriceLock_NewLineStartsByWeightOnlyWhenAlwaysBoughtByWeight()
+        Assert.AreEqual("kilo", PriceLockRules.StartKind(True, False, True))
+        Assert.AreEqual("each", PriceLockRules.StartKind(True, True, True))
+        Assert.AreEqual("each", PriceLockRules.StartKind(True, False, False))
+        Assert.AreEqual("each", PriceLockRules.StartKind(False, False, True))
+    End Sub
+
+    <TestMethod>
     Public Sub BoxRules_Size()
         Assert.AreEqual("", BoxRules.SizeProblem(50D, "piece"))
         Assert.AreNotEqual("", BoxRules.SizeProblem(1D, "piece"))
@@ -139,6 +154,15 @@ Public Class BoxAndWeightRulesTests
         ' an old row with "box" but no size prints as pieces, never divides by zero
         Dim odd As New ReceiptLine With {.Qty = 3D, .UnitPrice = 38D, .SoldAs = "box", .BoxSize = 0D}
         Assert.AreEqual("3 x 38.00", ReceiptRenderer.QtyText(odd))
+    End Sub
+
+    <TestMethod>
+    Public Sub BoxRules_ReportQty()
+        Assert.AreEqual("100 pcs (2 boxes)", BoxRules.ReportQty(100D, "box", 50D))
+        Assert.AreEqual("50 pcs (1 box)", BoxRules.ReportQty(50D, "box", 50D))
+        Assert.AreEqual("1,000", BoxRules.ReportQty(1000D, "piece", Nothing))
+        Assert.AreEqual("2.5", BoxRules.ReportQty(2.5D, "piece", Nothing))
+        Assert.AreEqual("100", BoxRules.ReportQty(100D, "box", Nothing))
     End Sub
 
     <TestMethod>

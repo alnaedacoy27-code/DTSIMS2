@@ -44,6 +44,20 @@ Public Class PosCartTests
     End Sub
 
     <TestMethod>
+    Public Sub CostTotal_CountsPiecesOnBoxLines()
+        Dim items As New List(Of CartItem)()
+        Dim box As CartItem = Rod(2D)
+        box.CostPrice = 17D
+        Dim pieces As CartItem = Rod(3D)
+        pieces.CostPrice = 17D
+        Assert.AreEqual("", PosCart.Add(items, box, True, 500D))
+        Assert.AreEqual(1700D, PosCart.CostTotal(items))
+        Assert.AreEqual("", PosCart.Add(items, pieces, False, 500D))
+        Assert.AreEqual(1751D, PosCart.CostTotal(items))
+        Assert.AreEqual(0D, PosCart.CostTotal(New List(Of CartItem)()))
+    End Sub
+
+    <TestMethod>
     Public Sub Add_RefusesWhenBoxDoesNotFit()
         Dim items As New List(Of CartItem)()
         Assert.AreEqual("Only 30 pcs in stock (1 box = 50).", PosCart.Add(items, Rod(1D), True, 30D))

@@ -177,9 +177,10 @@ Public Module ReportData
             Dim nm As String = BoxRules.ReportLabel(ReportCalc.Item(line("name"), line("size")), soldAs, boxSize)
             Dim kg As String = If(Global.DTSIMS2.Units.IsKilo(line("unit")), " kg", "")
             Dim perBox As String = If(soldAs = "box" AndAlso boxSize.HasValue, " a box", "")
-            costLines.Add(nm & ": " & ReportCalc.N(Dec(line("qty"))) & kg & " x " & ReportCalc.P(Dec(line("cost"))) & " = " & ReportCalc.P(Dec(line("line_cost"))) &
+            ' a box row counts pieces: "100 pcs x P17.00", and "100 pcs (2 boxes)" under Items sold
+            costLines.Add(nm & ": " & ReportCalc.N(Dec(line("qty"))) & If(perBox.Length > 0, " pcs", kg) & " x " & ReportCalc.P(Dec(line("cost"))) & " = " & ReportCalc.P(Dec(line("line_cost"))) &
                           "  (sold at " & ReportCalc.P(Dec(line("price"))) & perBox & ")")
-            unitLines.Add(nm & ": " & ReportCalc.N(Dec(line("qty"))) & kg)
+            unitLines.Add(nm & ": " & BoxRules.ReportQty(Dec(line("qty")), soldAs, boxSize) & kg)
             If i >= ReportCalc.MaxLines Then costRest += Dec(line("line_cost"))
         Next
         Dim profit As Decimal = sales - cost

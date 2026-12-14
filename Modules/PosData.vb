@@ -100,6 +100,8 @@ End Class
 Public Class SaleOutcome
     Public Property Result As SaleResult
     Public Property Message As String = ""
+    ''' <summary>True when a box line was refused because the item is no longer sold by the box: the cart drops it.</summary>
+    Public Property BoxLineGone As Boolean
     Public Property SaleId As Integer
     Public Property ReceiptNo As String = ""
     Public Property Total As Decimal
@@ -421,7 +423,11 @@ Public Module PosRepository
                             Dim boxPrice As Decimal? = If(row("box_price") Is DBNull.Value, CType(Nothing, Decimal?), Convert.ToDecimal(row("box_price")))
                             Dim boxMsg As String = ""
                             Dim check As SaleResult = BoxRules.SaleCheck(line, unit, boxSize, boxPrice, label, boxMsg)
-                            If check <> SaleResult.Ok Then Return Reject(tx, check, boxMsg)
+                            If check <> SaleResult.Ok Then
+                                Dim refused As SaleOutcome = Reject(tx, check, boxMsg)
+                                refused.BoxLineGone = (PosCart.BoxRefusal(unit, boxSize, boxPrice, label).Length > 0)
+                                Return refused
+                            End If
                             pl.SoldAs = "box"
                             pl.BoxSize = boxSize.Value
                             pl.Qty = line.Boxes * boxSize.Value

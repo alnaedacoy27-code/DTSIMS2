@@ -27,6 +27,7 @@ Public Module WeightCost
         If weightKg <= 0D Then Return "The weight must be more than 0 kg."
         If weightKg <> Math.Round(weightKg, 3) Then Return "Weigh to the gram at most: 3 decimals (0.125 kg)."
         If pricePerKg <= 0D Then Return "Type the price per kilo above zero."
+        If pricePerKg <> Math.Round(pricePerKg, 2) Then Return "Use at most 2 decimals (centavos) for the price per kilo."
         Return ""
     End Function
 
@@ -46,6 +47,14 @@ Public Module PriceLockRules
     ''' <summary>The price per kilo for a kilo line, otherwise the cost per piece.</summary>
     Public Function ComparedValue(costMode As String, unitCost As Decimal, enteredCost As Decimal) As Decimal
         Return If(Kind(costMode) = "kilo", enteredCost, unitCost)
+    End Function
+
+    ''' <summary>
+    ''' How a new delivery line starts: "kilo" (by weight, locked to the last price per kilo) when by weight can be
+    ''' chosen and this supplier only ever sent the item by weight; otherwise "each" (per piece).
+    ''' </summary>
+    Public Function StartKind(weightOffered As Boolean, hasEachPrice As Boolean, hasKiloPrice As Boolean) As String
+        Return If(weightOffered AndAlso Not hasEachPrice AndAlso hasKiloPrice, "kilo", "each")
     End Function
 
 End Module
@@ -130,6 +139,16 @@ Public Module BoxRules
             Return name & ", box of " & boxSize.Value.ToString("0.##", CultureInfo.InvariantCulture)
         End If
         Return name
+    End Function
+
+    ''' <summary>The quantity in a report: "100 pcs (2 boxes)" for box sales (kept in pieces), otherwise just the number.</summary>
+    Public Function ReportQty(pieces As Decimal, soldAs As String, boxSize As Decimal?) As String
+        Dim n As String = pieces.ToString("#,##0.###", CultureInfo.InvariantCulture)
+        If soldAs = "box" AndAlso boxSize.HasValue AndAlso boxSize.Value > 0D Then
+            Dim boxes As Decimal = pieces / boxSize.Value
+            Return n & " pcs (" & boxes.ToString("#,##0.###", CultureInfo.InvariantCulture) & If(boxes = 1D, " box)", " boxes)")
+        End If
+        Return n
     End Function
 
 End Module

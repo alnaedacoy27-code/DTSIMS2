@@ -618,6 +618,11 @@ Public Module DeliveryRepository
                             tx.Rollback()
                             Return BatchResult.Invalid
                         End If
+                        ' a line bought by weight needs its weight: without it the cost cannot be worked out
+                        If r("cost_mode").ToString() = "kilo" AndAlso (r("weight_kg") Is DBNull.Value OrElse Convert.ToDecimal(r("weight_kg")) <= 0D) Then
+                            tx.Rollback()
+                            Return BatchResult.Invalid
+                        End If
                     Next
 
                     For Each r As DataRow In items.Rows

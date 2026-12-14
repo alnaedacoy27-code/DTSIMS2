@@ -122,7 +122,7 @@ Public Module Db
                             v = SchemaUpgrade.Apply(conn, v)
                         Catch ex As Exception
                             message = "The database needs an update the app could not make: " & ex.Message &
-                                      " Run the scripts 06 to 14 in the Database folder in MySQL Workbench."
+                                      " Run the scripts 06 to 16 in the Database folder in MySQL Workbench."
                             Return DbStatus.SchemaOutdated
                         End Try
                     End If

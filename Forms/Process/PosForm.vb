@@ -1356,11 +1356,7 @@ Public Class PosForm
     End Function
 
     Private Function CostOf() As Decimal
-        Dim s As Decimal = 0D
-        For Each it As CartItem In _items
-            s += it.Qty * it.CostPrice
-        Next
-        Return s
+        Return PosCart.CostTotal(_items)
     End Function
 
     Private Sub UpdateTotals()
@@ -1686,6 +1682,15 @@ Public Class PosForm
         Finally
             Cursor = Cursors.Default
         End Try
+
+        If outcome.Result = SaleResult.Invalid AndAlso outcome.BoxLineGone Then
+            ' the item is no longer sold by the box: the refreshed cart drops that box line
+            ClosePay()
+            RefreshCartFromDb()
+            Toast(outcome.Message)
+            Notify(Me, "POS", outcome.Message & Environment.NewLine & "The box line was taken out of the cart. Check it and try again.", MessageBoxIcon.Warning)
+            Return
+        End If
 
         Select Case outcome.Result
             Case SaleResult.Ok
