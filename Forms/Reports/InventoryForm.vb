@@ -418,7 +418,10 @@ Public Class InventoryForm
             e.ToolTipText = "Locked. Double-click to change the selling price (an Admin or the Superadmin approves)."
         ElseIf colName = "box" Then
             Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
-            If row Is Nothing OrElse row("box_size") Is DBNull.Value Then Return
+            If row Is Nothing OrElse row("box_size") Is DBNull.Value Then
+                If row IsNot Nothing AndAlso Not Units.IsKilo(row("unit")) Then e.ToolTipText = "No box size. Set 'Pieces in 1 box' in File Maintenance > Products first."
+                Return
+            End If
             If row("box_price") Is DBNull.Value Then
                 e.ToolTipText = "Box price not set. Double-click to set it (an Admin or the Superadmin approves)."
             ElseIf BoxCostsMore(row) Then
@@ -443,7 +446,16 @@ Public Class InventoryForm
         Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
         If row Is Nothing Then Return
         If colName = "box" Then
-            If row("box_size") Is DBNull.Value Then Return      ' only items with a box size
+            If row("box_size") Is DBNull.Value Then
+                ' no box size yet: say where it is set, so the cashier can sell this item by the box
+                Notify(Me, "Box price",
+                       If(Units.IsKilo(row("unit")),
+                          "Items sold per kilo are not sold by the box.",
+                          "Set the box size first: File Maintenance > Products, edit this item and fill in " &
+                          "'Pieces in 1 box'. Then double-click here to set the box price."),
+                       MessageBoxIcon.Information)
+                Return
+            End If
             Using dlg As New BoxPriceDialog(row)
                 If dlg.ShowDialog(OwnerOf(Me)) = DialogResult.OK Then LoadInventory()
             End Using
