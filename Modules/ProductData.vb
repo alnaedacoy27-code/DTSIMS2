@@ -393,6 +393,63 @@ Public Module ProductRepository
         End Using
     End Function
 
+    ''' <summary>
+    ''' Sets the box price of one item (already approved by an Admin). expectedOld: the box price the user saw (NULL-safe);
+    ''' if it, or the box size, moved meanwhile, nothing is saved (Changed). The table's own trigger tells the other laptops.
+    ''' </summary>
+    Public Function ChangeBoxPrice(productId As Integer, expectedOld As Decimal?, newPrice As Decimal) As SellingPriceResult
+        Using conn As MySqlConnection = Db.OpenConnection()
+            Using tx As MySqlTransaction = conn.BeginTransaction()
+                Try
+                    Dim sz As Object = Nothing
+                    Dim pr As Object = Nothing
+                    Dim piece As Decimal
+                    Dim found As Boolean = False
+                    Using cmd As New MySqlCommand("SELECT box_size, box_price, selling_price FROM products WHERE id = @p FOR UPDATE", conn, tx)
+                        cmd.Parameters.AddWithValue("@p", productId)
+                        Using rd As MySqlDataReader = cmd.ExecuteReader()
+                            If rd.Read() Then
+                                found = True
+                                sz = rd("box_size")
+                                pr = rd("box_price")
+                                piece = Convert.ToDecimal(rd("selling_price"))
+                            End If
+                        End Using
+                    End Using
+                    If Not found Then
+                        tx.Rollback()
+                        Return SellingPriceResult.NotFound
+                    End If
+                    If sz Is Nothing OrElse sz Is DBNull.Value Then
+                        tx.Rollback()
+                        Return SellingPriceResult.Changed
+                    End If
+                    Dim nowPrice As Decimal? = Nothing
+                    If pr IsNot Nothing AndAlso pr IsNot DBNull.Value Then nowPrice = Convert.ToDecimal(pr)
+                    If nowPrice.HasValue <> expectedOld.HasValue OrElse (nowPrice.HasValue AndAlso nowPrice.Value <> expectedOld.Value) Then
+                        tx.Rollback()
+                        Return SellingPriceResult.Changed
+                    End If
+                    ' the piece price or box size may have moved too: the price must still be allowed
+                    If BoxRules.PriceProblem(newPrice, Convert.ToDecimal(sz), piece).Length > 0 Then
+                        tx.Rollback()
+                        Return SellingPriceResult.Changed
+                    End If
+                    Using cmd As New MySqlCommand("UPDATE products SET box_price = @b WHERE id = @p", conn, tx)
+                        cmd.Parameters.AddWithValue("@b", newPrice)
+                        cmd.Parameters.AddWithValue("@p", productId)
+                        cmd.ExecuteNonQuery()
+                    End Using
+                    tx.Commit()
+                    Return SellingPriceResult.Ok
+                Catch ex As MySqlException
+                    tx.Rollback()
+                    Return SellingPriceResult.Failed
+                End Try
+            End Using
+        End Using
+    End Function
+
 End Module
 
 Public Enum SellingPriceResult

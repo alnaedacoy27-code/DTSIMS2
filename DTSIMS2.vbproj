@@ -179,6 +179,7 @@
     </Compile>
     <Compile Include="Forms\Process\DeliveryForm.vb" />
     <Compile Include="Forms\Reports\InventoryForm.vb" />
+    <Compile Include="Forms\Reports\BoxPriceDialog.vb" />
     <Compile Include="Forms\Reports\SellingPriceDialog.vb" />
     <Compile Include="Forms\Settings\StockThresholdForm.vb" />
     <Compile Include="Modules\SettingsData.vb" />

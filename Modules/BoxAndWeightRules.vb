@@ -84,6 +84,15 @@ Public Module BoxRules
         Return boxPrice.Value > boxSize.Value * piecePrice
     End Function
 
+    ''' <summary>The audit trail sentence for a box price change, e.g. "Box price of rod 3.2mm (box of 50): not set -> P850.00, approved by Ana".</summary>
+    Public Function AuditText(itemName As String, boxSize As Decimal, oldPrice As Decimal?, newPrice As Decimal, approver As String) As String
+        Dim ci As CultureInfo = CultureInfo.InvariantCulture
+        Dim peso As String = ChrW(&H20B1)
+        Dim was As String = If(oldPrice.HasValue, peso & oldPrice.Value.ToString("#,##0.00", ci), "not set")
+        Return "Box price of " & itemName & " (box of " & boxSize.ToString("0.##", ci) & "): " & was & " -> " &
+               peso & newPrice.ToString("#,##0.00", ci) & ", approved by " & approver
+    End Function
+
     ''' <summary>The quantity wording on a receipt line, e.g. "2 box x 850.00 (50 pcs each)".</summary>
     Public Function ReceiptQtyText(boxes As Decimal, boxPrice As Decimal, boxSize As Decimal) As String
         Dim ci As CultureInfo = CultureInfo.InvariantCulture

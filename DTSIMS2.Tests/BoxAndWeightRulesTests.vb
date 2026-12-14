@@ -85,4 +85,11 @@ Public Class BoxAndWeightRulesTests
         Assert.AreEqual(1D, d(8))
     End Sub
 
+    <TestMethod>
+    Public Sub BoxRules_AuditText()
+        Dim peso As String = ChrW(&H20B1)
+        Assert.AreEqual("Box price of rod 3.2mm (box of 50): not set -> " & peso & "850.00, approved by Ana", BoxRules.AuditText("rod 3.2mm", 50D, Nothing, 850D, "Ana"))
+        Assert.AreEqual("Box price of rod (box of 50): " & peso & "850.00 -> " & peso & "1,200.50, approved by Ana", BoxRules.AuditText("rod", 50D, 850D, 1200.5D, "Ana"))
+    End Sub
+
 End Class

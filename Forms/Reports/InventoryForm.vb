@@ -170,6 +170,7 @@ Public Class InventoryForm
         AddColumn("scope", "FROM THIS SELECTION", "remaining", 12, True)
         AddColumn("cost", "COST", "cost_price", 9, True)
         AddColumn("price", "PRICE (VAT incl.)", "selling_price", 10, True)
+        AddColumn("box", "BOX PRICE", "box_price", 11, True)
         AddColumn("vat", "VAT", "selling_price", 9, True)
         AddColumn("exvat", "PRICE w/o VAT", "selling_price", 10, True)
         AddColumn("profit", "PROFIT / UNIT", "selling_price", 9, True)
@@ -178,7 +179,7 @@ Public Class InventoryForm
         AddColumn("status", "STATUS", "low_stock_threshold", 11, False)
 
         ' keep every column readable: when the window is narrow the list scrolls sideways
-        Dim mins As Integer() = {230, 100, 130, 80, 80, 150, 100, 130, 100, 130, 110, 120, 120, 120}
+        Dim mins As Integer() = {230, 100, 130, 80, 80, 150, 100, 130, 130, 100, 130, 110, 120, 120, 120}
         For i As Integer = 0 To _grid.Columns.Count - 1
             GridStyle.SetMinWidth(_grid.Columns(i), Math.Max(_grid.Columns(i).MinimumWidth, Theme.S(mins(i))))
         Next
@@ -411,16 +412,43 @@ Public Class InventoryForm
     End Sub
 
     Private Sub OnCellToolTip(sender As Object, e As DataGridViewCellToolTipTextNeededEventArgs)
-        If e.RowIndex >= 0 AndAlso e.ColumnIndex >= 0 AndAlso _grid.Columns(e.ColumnIndex).Name = "price" Then
+        If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
+        Dim colName As String = _grid.Columns(e.ColumnIndex).Name
+        If colName = "price" Then
             e.ToolTipText = "Locked. Double-click to change the selling price (an Admin or the Superadmin approves)."
+        ElseIf colName = "box" Then
+            Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
+            If row Is Nothing OrElse row("box_size") Is DBNull.Value Then Return
+            If row("box_price") Is DBNull.Value Then
+                e.ToolTipText = "Box price not set. Double-click to set it (an Admin or the Superadmin approves)."
+            ElseIf BoxCostsMore(row) Then
+                e.ToolTipText = "Box costs more than its pieces. Double-click to change the box price (an Admin or the Superadmin approves)."
+            Else
+                e.ToolTipText = "Double-click to change the box price (an Admin or the Superadmin approves)."
+            End If
         End If
     End Sub
 
-    ''' <summary>Double-click a selling price: change it, with an Admin's approval.</summary>
+    ''' <summary>True when the box price is higher than the same pieces one by one (for example after the piece price went down).</summary>
+    Private Shared Function BoxCostsMore(row As DataRowView) As Boolean
+        If row("box_size") Is DBNull.Value OrElse row("box_price") Is DBNull.Value Then Return False
+        Return BoxRules.DearerThanPieces(Convert.ToDecimal(row("box_price")), Convert.ToDecimal(row("box_size")), Convert.ToDecimal(row("selling_price")))
+    End Function
+
+    ''' <summary>Double-click a selling price or a box price: change it, with an Admin's approval.</summary>
     Private Sub OnCellDoubleClick(sender As Object, e As DataGridViewCellEventArgs)
-        If e.RowIndex < 0 OrElse e.ColumnIndex < 0 OrElse _grid.Columns(e.ColumnIndex).Name <> "price" Then Return
+        If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
+        Dim colName As String = _grid.Columns(e.ColumnIndex).Name
+        If colName <> "price" AndAlso colName <> "box" Then Return
         Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
         If row Is Nothing Then Return
+        If colName = "box" Then
+            If row("box_size") Is DBNull.Value Then Return      ' only items with a box size
+            Using dlg As New BoxPriceDialog(row)
+                If dlg.ShowDialog(OwnerOf(Me)) = DialogResult.OK Then LoadInventory()
+            End Using
+            Return
+        End If
         Using dlg As New SellingPriceDialog(row)
             If dlg.ShowDialog(OwnerOf(Me)) = DialogResult.OK Then LoadInventory()
         End Using
@@ -438,6 +466,21 @@ Public Class InventoryForm
                 e.FormattingApplied = True
             Case "price"
                 e.Value = Currency.Format(e.Value) & perKg
+                e.FormattingApplied = True
+            Case "box"
+                If row("box_size") Is DBNull.Value Then
+                    e.Value = "-"
+                    e.CellStyle.ForeColor = Theme.TextMuted
+                ElseIf row("box_price") Is DBNull.Value Then
+                    e.Value = "Box price not set"
+                    e.CellStyle.ForeColor = Theme.AlertRed
+                Else
+                    e.Value = Currency.Format(e.Value)
+                    If BoxCostsMore(row) Then
+                        e.Value = Currency.Format(row("box_price")) & " (too high)"
+                        e.CellStyle.ForeColor = Theme.AlertRed
+                    End If
+                End If
                 e.FormattingApplied = True
             Case "vat"
                 ' selling prices already include VAT: the VAT inside a price = price x rate / (100 + rate)

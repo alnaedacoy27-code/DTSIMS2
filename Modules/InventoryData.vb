@@ -210,7 +210,7 @@ Public Module InventoryRepository
 
         If scoped Then
             sql = "SELECT p.id, p.name, p.measurement, p.unit, p.barcode, c.name AS category, p.qty_on_hand, p.cost_price, " &
-                  "p.selling_price, p.low_stock_threshold, SUM(di.qty) AS received, SUM(di.qty_remaining) AS remaining, " &
+                  "p.selling_price, p.box_size, p.box_price, p.low_stock_threshold, SUM(di.qty) AS received, SUM(di.qty_remaining) AS remaining, " &
                   "(SELECT MAX(d2.delivery_date) FROM delivery_items i2 INNER JOIN deliveries d2 ON d2.id = i2.delivery_id AND d2.status = 'sent' WHERE i2.product_id = p.id) AS last_delivery " &
                   "FROM products p INNER JOIN categories c ON c.id = p.category_id " &
                   "INNER JOIN delivery_items di ON di.product_id = p.id " &
@@ -224,7 +224,7 @@ Public Module InventoryRepository
             End If
         Else
             sql = "SELECT p.id, p.name, p.measurement, p.unit, p.barcode, c.name AS category, p.qty_on_hand, p.cost_price, " &
-                  "p.selling_price, p.low_stock_threshold, NULL AS received, NULL AS remaining, " &
+                  "p.selling_price, p.box_size, p.box_price, p.low_stock_threshold, NULL AS received, NULL AS remaining, " &
                   "(SELECT MAX(d2.delivery_date) FROM delivery_items i2 INNER JOIN deliveries d2 ON d2.id = i2.delivery_id AND d2.status = 'sent' WHERE i2.product_id = p.id) AS last_delivery " &
                   "FROM products p INNER JOIN categories c ON c.id = p.category_id WHERE 1 = 1 "
         End If
@@ -239,7 +239,7 @@ Public Module InventoryRepository
         End If
 
         If scoped Then
-            sql &= "GROUP BY p.id, p.name, p.measurement, p.unit, p.barcode, c.name, p.qty_on_hand, p.cost_price, p.selling_price, p.low_stock_threshold "
+            sql &= "GROUP BY p.id, p.name, p.measurement, p.unit, p.barcode, c.name, p.qty_on_hand, p.cost_price, p.selling_price, p.box_size, p.box_price, p.low_stock_threshold "
         End If
         sql &= "ORDER BY c.name, p.name, p.measurement"
         Return Db.Table(sql, prm)
