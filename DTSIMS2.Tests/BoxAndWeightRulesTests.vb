@@ -70,6 +70,7 @@ Public Class BoxAndWeightRulesTests
     Public Sub BoxRules_ReceiptText()
         Assert.AreEqual("2 box x 850.00 (50 pcs each)", BoxRules.ReceiptQtyText(2D, 850D, 50D))
         Assert.AreEqual("1 box x 850.00 (50 pcs each)", BoxRules.ReceiptQtyText(1D, 850D, 50D))
+        Assert.AreEqual("1 box x 1,850.00 (50 pcs each)", BoxRules.ReceiptQtyText(1D, 1850D, 50D))
     End Sub
 
     <TestMethod>

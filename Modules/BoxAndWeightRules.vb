@@ -87,7 +87,7 @@ Public Module BoxRules
     ''' <summary>The quantity wording on a receipt line, e.g. "2 box x 850.00 (50 pcs each)".</summary>
     Public Function ReceiptQtyText(boxes As Decimal, boxPrice As Decimal, boxSize As Decimal) As String
         Dim ci As CultureInfo = CultureInfo.InvariantCulture
-        Return boxes.ToString("0.##", ci) & " box x " & boxPrice.ToString("0.00", ci) &
+        Return boxes.ToString("0.##", ci) & " box x " & boxPrice.ToString("N2", ci) &
                " (" & boxSize.ToString("0.##", ci) & " pcs each)"
     End Function
 
