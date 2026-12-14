@@ -1,5 +1,11 @@
 # Changes added to DTSIMS2
 
+## Selling by the box, buying by the kilo (database change: version 15)
+
+- The database gets new places to keep a box size and box price for each piece item, the kilos on a supplier's receipt, and whether a sale line was sold by the piece or by the box.
+- Nothing changes on screen yet; older deliveries and sales show exactly as before.
+- Every laptop and the phone server must be updated together. The desktop app upgrades the database by itself the first time it starts; update the phone server after that.
+
 ## Automatic supplier-return matching (no database change)
 
 - When a checked purchase-order delivery is sent to inventory, its good quantities settle earlier damaged, rusted, or wrong-item returns for the same supplier and order line, oldest first. Each return line is matched only when its full quantity is covered.

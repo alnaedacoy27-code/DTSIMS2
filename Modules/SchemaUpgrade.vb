@@ -48,8 +48,25 @@ Public Module SchemaUpgrade
             UpgradeTo14(conn)
             v = 14
         End If
+        If v = 14 Then
+            UpgradeTo15(conn)
+            v = 15
+        End If
         Return v
     End Function
+
+    ' 15: selling by the box and buying by the kilo. A piece item can have a box size and box price; a delivery line
+    ' can be costed by the kilo from the receipt; a sale line remembers whether it was sold by the piece or by the box.
+    Private Sub UpgradeTo15(conn As MySqlConnection)
+        AddColumnIfMissing(conn, "products", "box_size", "decimal(12,3) NULL AFTER `selling_price`")
+        AddColumnIfMissing(conn, "products", "box_price", "decimal(12,2) NULL AFTER `box_size`")
+        AddColumnIfMissing(conn, "delivery_items", "weight_kg", "decimal(12,3) NULL AFTER `pack_size`")
+        Exec(conn, "ALTER TABLE `delivery_items` MODIFY `cost_mode` enum('piece','pack','kilo') NOT NULL DEFAULT 'piece'")
+        AddColumnIfMissing(conn, "sale_items", "sold_as", "enum('piece','box') NOT NULL DEFAULT 'piece' AFTER `unit`")
+        AddColumnIfMissing(conn, "sale_items", "box_size", "decimal(12,3) NULL AFTER `sold_as`")
+        Exec(conn, "INSERT IGNORE INTO schema_version (version, description) VALUES " &
+                   "(15, 'Selling by the box and buying by the kilo')")
+    End Sub
 
     ' 14: supplier return outcomes keep their references and replacement receipts as new delivery lots.
     Private Sub UpgradeTo14(conn As MySqlConnection)
