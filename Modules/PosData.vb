@@ -218,7 +218,7 @@ Public Module PosRepository
         m.PointsBalance = If(m.HasPointsBalance, Convert.ToDecimal(r("points_balance")), 0D)
 
         Dim items As DataTable = Db.Table(
-            "SELECT product_name, measurement, unit, qty, unit_price, line_total FROM sale_items WHERE sale_id = @id ORDER BY id",
+            "SELECT product_name, measurement, unit, qty, unit_price, line_total, sold_as, box_size FROM sale_items WHERE sale_id = @id ORDER BY id",
             Db.Params("@id", saleId))
         For Each i As DataRow In items.Rows
             Dim l As New ReceiptLine()
@@ -228,6 +228,9 @@ Public Module PosRepository
             l.Unit = Units.Normalize(i("unit"))
             l.UnitPrice = Convert.ToDecimal(i("unit_price"))
             l.LineTotal = Convert.ToDecimal(i("line_total"))
+            ' older sales have sold_as 'piece' (the column's default) and no box size: they print as before
+            l.SoldAs = If(i("sold_as") Is DBNull.Value, "piece", i("sold_as").ToString())
+            l.BoxSize = If(i("box_size") Is DBNull.Value, 0D, Convert.ToDecimal(i("box_size")))
             m.Lines.Add(l)
         Next
         m.VatableSales = m.Total - m.VatAmount
@@ -312,9 +315,16 @@ Public Module PosRepository
         Public Name As String = ""
         Public Size As String = ""
         Public Unit As String = Units.Piece
+        ''' <summary>Pieces (or kilos): what leaves the stock, also on a box line.</summary>
         Public Qty As Decimal
+        ''' <summary>The box price on a box line, otherwise the price of one piece or kilo.</summary>
         Public Price As Decimal
         Public Cost As Decimal
+        Public SoldAs As String = "piece"
+        ''' <summary>Pieces in one box on a box line; Nothing on other lines (saved as NULL).</summary>
+        Public BoxSize As Decimal?
+        ''' <summary>What the customer pays for the line: boxes x box price, or qty x price.</summary>
+        Public LineTotal As Decimal
     End Class
 
     ' ------------------------------------------------------------------ the sale
@@ -361,48 +371,79 @@ Public Module PosRepository
                         discountPct = Convert.ToDecimal(d.Rows(0)("percentage"))
                     End If
 
-                    ' ---- lock the items (always in id order) and price the sale from the database
+                    ' ---- lock the items (once each, always in id order) and price the sale from the database
                     Dim ordered As New List(Of SaleLine)(req.Lines)
                     ordered.Sort(Function(a As SaleLine, b As SaleLine) a.ProductId.CompareTo(b.ProductId))
+                    For Each line As SaleLine In ordered
+                        Dim isBoxLine As Boolean = (line.SoldAs = "box")
+                        If isBoxLine AndAlso (line.Boxes <= 0D OrElse line.BoxSize <= 0D) Then
+                            Return Reject(tx, SaleResult.Invalid, "A box quantity in the cart is not valid.")
+                        End If
+                        If Not isBoxLine AndAlso line.Qty <= 0D Then Return Reject(tx, SaleResult.Invalid, "A quantity in the cart is not valid.")
+                    Next
+                    ' pieces each item takes out of stock: its box lines (boxes x box size) and piece lines together
+                    Dim needed As Dictionary(Of Integer, Decimal) = SaleStock.PiecesByProduct(ordered)
 
+                    Dim locked As New Dictionary(Of Integer, DataRow)()
                     Dim priced As New List(Of Priced)()
                     Dim subtotal As Decimal = 0D
                     Dim costTotal As Decimal = 0D
                     For Each line As SaleLine In ordered
-                        If line.Qty <= 0D Then Return Reject(tx, SaleResult.Invalid, "A quantity in the cart is not valid.")
+                        Dim row As DataRow = Nothing
+                        If Not locked.TryGetValue(line.ProductId, row) Then
+                            Dim p As DataTable = Rows(conn, tx,
+                                "SELECT id, name, measurement, unit, selling_price, cost_price, qty_on_hand, box_size, box_price " &
+                                "FROM products WHERE id = @i FOR UPDATE", "@i", line.ProductId)
+                            If p.Rows.Count = 0 Then Return Reject(tx, SaleResult.Invalid, "An item in the cart no longer exists.")
+                            row = p.Rows(0)
+                            locked(line.ProductId) = row
 
-                        Dim p As DataTable = Rows(conn, tx,
-                            "SELECT id, name, measurement, unit, selling_price, cost_price, qty_on_hand FROM products WHERE id = @i FOR UPDATE", "@i", line.ProductId)
-                        If p.Rows.Count = 0 Then Return Reject(tx, SaleResult.Invalid, "An item in the cart no longer exists.")
+                            Dim stockLabel As String = (row("name").ToString() & " " & row("measurement").ToString()).Trim()
+                            Dim stockUnit As String = Units.Normalize(row("unit"))
+                            Dim stock As Decimal = Convert.ToDecimal(row("qty_on_hand"))
+                            If stock < needed(line.ProductId) Then
+                                Return Reject(tx, SaleResult.OutOfStock, stockLabel & ": only " & Units.Format(stock, stockUnit) & " left in stock.")
+                            End If
+                        End If
 
-                        Dim row As DataRow = p.Rows(0)
-                        Dim label As String = row("name").ToString() & " " & row("measurement").ToString()
+                        Dim label As String = (row("name").ToString() & " " & row("measurement").ToString()).Trim()
                         Dim unit As String = Units.Normalize(row("unit"))
-                        ' pieces are whole; kilos are weighed to the gram (3 decimals)
-                        Dim qtyProblem As String = Units.Problem(line.Qty, unit)
-                        If qtyProblem.Length > 0 Then Return Reject(tx, SaleResult.Invalid, label.Trim() & ": " & qtyProblem)
-                        Dim stock As Decimal = Convert.ToDecimal(row("qty_on_hand"))
-                        If stock < line.Qty Then
-                            Return Reject(tx, SaleResult.OutOfStock, label.Trim() & ": only " & Units.Format(stock, unit) & " left in stock.")
-                        End If
-
-                        Dim price As Decimal = Convert.ToDecimal(row("selling_price"))
-                        If price <= 0D Then Return Reject(tx, SaleResult.Invalid, label.Trim() & " has no selling price.")
-                        If price <> line.ExpectedPrice Then
-                            Return Reject(tx, SaleResult.PriceChanged, "The price of " & label.Trim() & " just changed to " & Currency.Format(price) & ".")
-                        End If
-
                         Dim pl As New Priced()
                         pl.ProductId = line.ProductId
                         pl.Name = row("name").ToString()
                         pl.Size = row("measurement").ToString()
                         pl.Unit = unit
-                        pl.Qty = line.Qty
-                        pl.Price = price
                         pl.Cost = Convert.ToDecimal(row("cost_price"))
+
+                        If line.SoldAs = "box" Then
+                            ' the box size and box price as they are right now; sold only if the cashier saw the same
+                            Dim boxSize As Decimal? = If(row("box_size") Is DBNull.Value, CType(Nothing, Decimal?), Convert.ToDecimal(row("box_size")))
+                            Dim boxPrice As Decimal? = If(row("box_price") Is DBNull.Value, CType(Nothing, Decimal?), Convert.ToDecimal(row("box_price")))
+                            Dim boxMsg As String = ""
+                            Dim check As SaleResult = BoxRules.SaleCheck(line, unit, boxSize, boxPrice, label, boxMsg)
+                            If check <> SaleResult.Ok Then Return Reject(tx, check, boxMsg)
+                            pl.SoldAs = "box"
+                            pl.BoxSize = boxSize.Value
+                            pl.Qty = line.Boxes * boxSize.Value
+                            pl.Price = boxPrice.Value
+                            pl.LineTotal = Units.LineTotal(line.Boxes, boxPrice.Value)
+                        Else
+                            ' pieces are whole; kilos are weighed to the gram (3 decimals)
+                            Dim qtyProblem As String = Units.Problem(line.Qty, unit)
+                            If qtyProblem.Length > 0 Then Return Reject(tx, SaleResult.Invalid, label & ": " & qtyProblem)
+                            Dim price As Decimal = Convert.ToDecimal(row("selling_price"))
+                            If price <= 0D Then Return Reject(tx, SaleResult.Invalid, label & " has no selling price.")
+                            If price <> line.ExpectedPrice Then
+                                Return Reject(tx, SaleResult.PriceChanged, "The price of " & label & " just changed to " & Currency.Format(price) & ".")
+                            End If
+                            pl.Qty = line.Qty
+                            pl.Price = price
+                            ' each line is rounded to the centavo (0.5 kg x 120.00 = 60.00)
+                            pl.LineTotal = Units.LineTotal(pl.Qty, pl.Price)
+                        End If
                         priced.Add(pl)
-                        ' each line is rounded to the centavo (0.5 kg x 120.00 = 60.00); the subtotal adds the lines
-                        subtotal += Units.LineTotal(pl.Qty, pl.Price)
+                        ' the subtotal adds the line totals; the cost is always pieces x cost of one piece
+                        subtotal += pl.LineTotal
                         costTotal += pl.Qty * pl.Cost
                     Next
 
@@ -593,10 +634,11 @@ Public Module PosRepository
                         pl.Cost = FifoCost.UnitCost(takes, Math.Max(0D, remaining), pl.Cost)
 
                         Run(conn, tx,
-                            "INSERT INTO sale_items (sale_id, product_id, product_name, measurement, unit, qty, unit_price, cost_price, line_total) " &
-                            "VALUES (@s, @p, @n, @m, @un, @q, @u, @c, @l)",
-                            "@s", saleId, "@p", pl.ProductId, "@n", pl.Name, "@m", pl.Size, "@un", pl.Unit, "@q", pl.Qty, "@u", pl.Price, "@c", pl.Cost,
-                            "@l", Units.LineTotal(pl.Qty, pl.Price))
+                            "INSERT INTO sale_items (sale_id, product_id, product_name, measurement, unit, sold_as, box_size, qty, unit_price, cost_price, line_total) " &
+                            "VALUES (@s, @p, @n, @m, @un, @sa, @bs, @q, @u, @c, @l)",
+                            "@s", saleId, "@p", pl.ProductId, "@n", pl.Name, "@m", pl.Size, "@un", pl.Unit,
+                            "@sa", pl.SoldAs, "@bs", If(pl.BoxSize.HasValue, CObj(pl.BoxSize.Value), Nothing),
+                            "@q", pl.Qty, "@u", pl.Price, "@c", pl.Cost, "@l", pl.LineTotal)
 
                         Dim took As Integer = Run(conn, tx,
                             "UPDATE products SET qty_on_hand = qty_on_hand - @q WHERE id = @p AND qty_on_hand >= @q", "@q", pl.Qty, "@p", pl.ProductId)

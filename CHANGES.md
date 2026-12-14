@@ -1,5 +1,20 @@
 # Changes added to DTSIMS2
 
+## Selling by the box at the POS (needs database version 15)
+
+- **F4 on the POS is now the Box key** (or the **Box** button next to the search box). It no longer opens the
+  category list; click the list to open it. Press F4, then scan or tap the item: one box goes in the cart at the
+  box price, and box mode turns off. Box mode also turns off when the scan finds no item. The key can be changed on
+  Settings > Shortcut Keys ("POS: sell the next item by the box").
+- A box line and a piece line of the same item can be in one sale; the stock check counts both in pieces
+  (boxes x box size + pieces).
+- When the sale is saved the box price and box size are read again. If either changed since the box went in the
+  cart, the sale is refused ("The box price of ... just changed.") and the cart is updated; nothing is sold at an
+  old box price.
+- The receipt shows a box line as "2 box x 850.00 (50 pcs each)". Copies of older receipts print as before.
+- Sales Report and dashboard: money comes from each line's total (a box line counts boxes x box price); items sold
+  are counted in pieces. In the Sales Report's profit details, box sales are their own line ("Rod 3.2mm, box of 50").
+
 ## Selling by the box, buying by the kilo (database change: version 15)
 
 - The database gets new places to keep a box size and box price for each piece item, the kilos on a supplier's receipt, and whether a sale line was sold by the piece or by the box.

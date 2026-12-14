@@ -209,4 +209,24 @@ Public Module PosCart
         Return StockMessage(after, stock, line.IsBox, line.BoxSize, line.Unit)
     End Function
 
+    ''' <summary>
+    ''' The line as it is sent to be saved: a box line goes as boxes at the box price, with Qty in pieces
+    ''' (boxes x box size); any other line as its quantity at its price.
+    ''' </summary>
+    Public Function ToSaleLine(line As CartItem) As SaleLine
+        Dim l As New SaleLine()
+        l.ProductId = line.ProductId
+        l.ExpectedPrice = line.UnitPrice
+        If line.IsBox Then
+            l.SoldAs = "box"
+            l.Boxes = line.Qty
+            l.BoxSize = line.BoxSize
+            l.Qty = line.Pieces
+        Else
+            l.SoldAs = "piece"
+            l.Qty = line.Qty
+        End If
+        Return l
+    End Function
+
 End Module

@@ -1117,6 +1117,8 @@ Public Class PosForm
             If _tiles.Controls.Count = 1 Then
                 id = DirectCast(_tiles.Controls(0), ProductTile).ProductId
             Else
+                ' nothing was scanned into the cart, so box mode ends here too
+                SetBoxMode(False)
                 Toast(If(_tiles.Controls.Count = 0, "No item matches.", "Pick the item from the list."))
                 Return
             End If
@@ -1643,11 +1645,8 @@ Public Class PosForm
 
         Dim req As New SaleRequest()
         For Each it As CartItem In _items
-            Dim l As New SaleLine()
-            l.ProductId = it.ProductId
-            l.Qty = it.Qty
-            l.ExpectedPrice = it.UnitPrice
-            req.Lines.Add(l)
+            ' a box line goes as boxes at the box price (its pieces are boxes x box size)
+            req.Lines.Add(PosCart.ToSaleLine(it))
         Next
         req.DiscountId = CurrentDiscountId()
         req.SpecialAmount = _totals.SpecialAmount

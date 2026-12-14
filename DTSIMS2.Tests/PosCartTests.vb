@@ -183,4 +183,28 @@ Public Class PosCartTests
         Assert.AreEqual(1700D, items(0).LineTotal)
     End Sub
 
+    <TestMethod>
+    Public Sub ToSaleLine_BoxLineSendsPiecesBoxesAndBoxPrice()
+        Dim items As New List(Of CartItem)()
+        PosCart.Add(items, Rod(2D), True, 500D)
+        Dim l As SaleLine = PosCart.ToSaleLine(items(0))
+        Assert.AreEqual(7, l.ProductId)
+        Assert.AreEqual("box", l.SoldAs)
+        Assert.AreEqual(2D, l.Boxes)
+        Assert.AreEqual(50D, l.BoxSize)
+        Assert.AreEqual(100D, l.Qty)
+        Assert.AreEqual(850D, l.ExpectedPrice)
+    End Sub
+
+    <TestMethod>
+    Public Sub ToSaleLine_PieceLineAsBefore()
+        Dim items As New List(Of CartItem)()
+        PosCart.Add(items, Rod(3D), False, 500D)
+        Dim l As SaleLine = PosCart.ToSaleLine(items(0))
+        Assert.AreEqual("piece", l.SoldAs)
+        Assert.AreEqual(3D, l.Qty)
+        Assert.AreEqual(20D, l.ExpectedPrice)
+        Assert.AreEqual(0D, l.Boxes)
+    End Sub
+
 End Class

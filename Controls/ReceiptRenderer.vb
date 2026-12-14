@@ -14,8 +14,13 @@ Public Class ReceiptLine
     ''' <summary>Pieces, or kilos (3 decimals) when Unit is Units.Kilo.</summary>
     Public Property Qty As Decimal
     Public Property Unit As String = Units.Piece
+    ''' <summary>The box price on a box line, otherwise the price of one piece or one kilo.</summary>
     Public Property UnitPrice As Decimal
     Public Property LineTotal As Decimal
+    ''' <summary>"piece" or "box" (older sales are always "piece"). Qty stays in pieces on a box line.</summary>
+    Public Property SoldAs As String = "piece"
+    ''' <summary>Pieces in one box on a box line (0 otherwise).</summary>
+    Public Property BoxSize As Decimal
 End Class
 
 Public Class ReceiptModel
@@ -63,6 +68,15 @@ Public Module ReceiptRenderer
 
     Public Function Num(amount As Decimal) As String
         Return amount.ToString("N2", CultureInfo.InvariantCulture)
+    End Function
+
+    ''' <summary>The quantity under the item: "3 x 50.00", "0.5 kg x 120.00/kg" or "2 box x 850.00 (50 pcs each)".</summary>
+    Public Function QtyText(l As ReceiptLine) As String
+        If l.SoldAs = "box" AndAlso l.BoxSize > 0D Then
+            Return BoxRules.ReceiptQtyText(l.Qty / l.BoxSize, l.UnitPrice, l.BoxSize)
+        End If
+        If Units.IsKilo(l.Unit) Then Return Units.Format(l.Qty, l.Unit) & " x " & Num(l.UnitPrice) & "/kg"
+        Return Units.Number(l.Qty) & " x " & Num(l.UnitPrice)
     End Function
 
     Private Class Painter
@@ -154,11 +168,7 @@ Public Module ReceiptRenderer
 
             For Each l As ReceiptLine In m.Lines
                 p.Wrapped(l.Name & If(l.Size.Length > 0, " " & l.Size, ""), p.Normal)
-                ' pieces: "3 x 50.00"; kilos: "0.5 kg x 120.00/kg"
-                Dim qtyText As String = If(Units.IsKilo(l.Unit),
-                    Units.Format(l.Qty, l.Unit) & " x " & Num(l.UnitPrice) & "/kg",
-                    Units.Number(l.Qty) & " x " & Num(l.UnitPrice))
-                p.Row("   " & qtyText, Num(l.LineTotal), p.Normal)
+                p.Row("   " & QtyText(l), Num(l.LineTotal), p.Normal)
             Next
             p.Rule()
 

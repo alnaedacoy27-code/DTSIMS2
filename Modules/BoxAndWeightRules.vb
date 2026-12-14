@@ -100,6 +100,38 @@ Public Module BoxRules
                " (" & boxSize.ToString("0.##", ci) & " pcs each)"
     End Function
 
+    ''' <summary>
+    ''' Checks a box line of a sale against the box size and box price just read from the database.
+    ''' Ok; PriceChanged when the box price or box size moved since the box went into the cart; Invalid when the
+    ''' item is no longer sold by the box (no box size or box price, or sold by the kilo) or the boxes are not whole.
+    ''' </summary>
+    Public Function SaleCheck(line As SaleLine, unit As String, boxSize As Decimal?, boxPrice As Decimal?,
+                              label As String, ByRef message As String) As SaleResult
+        message = ""
+        If Units.IsKilo(unit) OrElse Not boxSize.HasValue OrElse Not boxPrice.HasValue OrElse
+           boxSize.Value < 2D OrElse boxPrice.Value <= 0D Then
+            message = label & " is no longer sold by the box. Remove the box line and add it again."
+            Return SaleResult.Invalid
+        End If
+        If line.Boxes <= 0D OrElse line.Boxes <> Math.Truncate(line.Boxes) Then
+            message = label & ": boxes are sold whole. Type a whole number of boxes."
+            Return SaleResult.Invalid
+        End If
+        If boxPrice.Value <> line.ExpectedPrice OrElse boxSize.Value <> line.BoxSize Then
+            message = "The box price of " & label & " just changed."
+            Return SaleResult.PriceChanged
+        End If
+        Return SaleResult.Ok
+    End Function
+
+    ''' <summary>The item's name in a report: "Rod 3.2mm, box of 50" for box sales, otherwise just the name.</summary>
+    Public Function ReportLabel(name As String, soldAs As String, boxSize As Decimal?) As String
+        If soldAs = "box" AndAlso boxSize.HasValue AndAlso boxSize.Value > 0D Then
+            Return name & ", box of " & boxSize.Value.ToString("0.##", CultureInfo.InvariantCulture)
+        End If
+        Return name
+    End Function
+
 End Module
 
 ''' <summary>How many pieces a sale takes out of stock. No database here.</summary>

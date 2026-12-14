@@ -163,16 +163,22 @@ Public Module ReportData
         Dim costLines As New List(Of String)()
         Dim unitLines As New List(Of String)()
         Dim costRest As Decimal = 0D
-        Dim byItem As DataTable = Db.Table("SELECT si.product_name AS name, si.measurement AS size, si.unit, si.cost_price AS cost, si.unit_price AS price, " &
+        ' box sales are their own row ("Rod 3.2mm, box of 50"); quantities stay in pieces, unit_price is the box price there
+        Dim byItem As DataTable = Db.Table("SELECT si.product_name AS name, si.measurement AS size, si.unit, si.sold_as, si.box_size, " &
+                                           "si.cost_price AS cost, si.unit_price AS price, " &
                                            "SUM(si.qty) AS qty, SUM(si.qty * si.cost_price) AS line_cost " &
                                            "FROM sale_items si JOIN sales s ON s.id = si.sale_id WHERE " & SalesWhere &
-                                           " GROUP BY si.product_name, si.measurement, si.unit, si.cost_price, si.unit_price ORDER BY line_cost DESC, qty DESC", prm)
+                                           " GROUP BY si.product_name, si.measurement, si.unit, si.sold_as, si.box_size, si.cost_price, si.unit_price " &
+                                           "ORDER BY line_cost DESC, qty DESC", prm)
         For i As Integer = 0 To byItem.Rows.Count - 1
             Dim line As DataRow = byItem.Rows(i)
-            Dim nm As String = ReportCalc.Item(line("name"), line("size"))
+            Dim soldAs As String = If(line("sold_as") Is DBNull.Value, "piece", line("sold_as").ToString())
+            Dim boxSize As Decimal? = If(line("box_size") Is DBNull.Value, CType(Nothing, Decimal?), Dec(line("box_size")))
+            Dim nm As String = BoxRules.ReportLabel(ReportCalc.Item(line("name"), line("size")), soldAs, boxSize)
             Dim kg As String = If(Global.DTSIMS2.Units.IsKilo(line("unit")), " kg", "")
+            Dim perBox As String = If(soldAs = "box" AndAlso boxSize.HasValue, " a box", "")
             costLines.Add(nm & ": " & ReportCalc.N(Dec(line("qty"))) & kg & " x " & ReportCalc.P(Dec(line("cost"))) & " = " & ReportCalc.P(Dec(line("line_cost"))) &
-                          "  (sold at " & ReportCalc.P(Dec(line("price"))) & ")")
+                          "  (sold at " & ReportCalc.P(Dec(line("price"))) & perBox & ")")
             unitLines.Add(nm & ": " & ReportCalc.N(Dec(line("qty"))) & kg)
             If i >= ReportCalc.MaxLines Then costRest += Dec(line("line_cost"))
         Next

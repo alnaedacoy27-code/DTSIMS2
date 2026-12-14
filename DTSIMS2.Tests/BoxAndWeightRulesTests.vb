@@ -85,6 +85,62 @@ Public Class BoxAndWeightRulesTests
         Assert.AreEqual(1D, d(8))
     End Sub
 
+    Private Shared Function BoxLine(boxes As Decimal, boxSize As Decimal, price As Decimal) As SaleLine
+        Return New SaleLine With {.ProductId = 7, .SoldAs = "box", .Boxes = boxes, .BoxSize = boxSize, .Qty = boxes * boxSize, .ExpectedPrice = price}
+    End Function
+
+    <TestMethod>
+    Public Sub BoxRules_SaleCheck_SameSizeAndPriceIsOk()
+        Dim msg As String = "x"
+        Assert.AreEqual(SaleResult.Ok, BoxRules.SaleCheck(BoxLine(2D, 50D, 850D), "piece", 50D, 850D, "Rod 3.2mm", msg))
+        Assert.AreEqual("", msg)
+    End Sub
+
+    <TestMethod>
+    Public Sub BoxRules_SaleCheck_PriceOrSizeMovedIsPriceChanged()
+        Dim msg As String = ""
+        Assert.AreEqual(SaleResult.PriceChanged, BoxRules.SaleCheck(BoxLine(2D, 50D, 850D), "piece", 50D, 900D, "Rod 3.2mm", msg))
+        Assert.AreEqual("The box price of Rod 3.2mm just changed.", msg)
+        Assert.AreEqual(SaleResult.PriceChanged, BoxRules.SaleCheck(BoxLine(2D, 50D, 850D), "piece", 40D, 850D, "Rod 3.2mm", msg))
+        Assert.AreEqual("The box price of Rod 3.2mm just changed.", msg)
+    End Sub
+
+    <TestMethod>
+    Public Sub BoxRules_SaleCheck_NoLongerSoldByTheBoxIsInvalid()
+        Dim msg As String = ""
+        Assert.AreEqual(SaleResult.Invalid, BoxRules.SaleCheck(BoxLine(2D, 50D, 850D), "piece", Nothing, Nothing, "Rod 3.2mm", msg))
+        Assert.AreEqual("Rod 3.2mm is no longer sold by the box. Remove the box line and add it again.", msg)
+        Assert.AreEqual(SaleResult.Invalid, BoxRules.SaleCheck(BoxLine(2D, 50D, 850D), "piece", 50D, Nothing, "Rod 3.2mm", msg))
+        Assert.AreEqual(SaleResult.Invalid, BoxRules.SaleCheck(BoxLine(2D, 50D, 850D), "kilo", 50D, 850D, "Rod 3.2mm", msg))
+    End Sub
+
+    <TestMethod>
+    Public Sub BoxRules_SaleCheck_BoxesMustBeWhole()
+        Dim msg As String = ""
+        Assert.AreEqual(SaleResult.Invalid, BoxRules.SaleCheck(BoxLine(1.5D, 50D, 850D), "piece", 50D, 850D, "Rod 3.2mm", msg))
+        Assert.AreEqual(SaleResult.Invalid, BoxRules.SaleCheck(BoxLine(0D, 50D, 850D), "piece", 50D, 850D, "Rod 3.2mm", msg))
+    End Sub
+
+    <TestMethod>
+    Public Sub BoxRules_ReportLabel()
+        Assert.AreEqual("Rod 3.2mm, box of 50", BoxRules.ReportLabel("Rod 3.2mm", "box", 50D))
+        Assert.AreEqual("Rod 3.2mm", BoxRules.ReportLabel("Rod 3.2mm", "piece", Nothing))
+        Assert.AreEqual("Rod 3.2mm", BoxRules.ReportLabel("Rod 3.2mm", "box", Nothing))
+    End Sub
+
+    <TestMethod>
+    Public Sub Receipt_QtyText()
+        Dim box As New ReceiptLine With {.Qty = 100D, .UnitPrice = 850D, .SoldAs = "box", .BoxSize = 50D, .LineTotal = 1700D}
+        Assert.AreEqual("2 box x 850.00 (50 pcs each)", ReceiptRenderer.QtyText(box))
+        Dim pcs As New ReceiptLine With {.Qty = 3D, .UnitPrice = 38D, .LineTotal = 114D}
+        Assert.AreEqual("3 x 38.00", ReceiptRenderer.QtyText(pcs))
+        Dim kg As New ReceiptLine With {.Qty = 0.5D, .Unit = "kilo", .UnitPrice = 120D, .LineTotal = 60D}
+        Assert.AreEqual(Units.Format(0.5D, "kilo") & " x 120.00/kg", ReceiptRenderer.QtyText(kg))
+        ' an old row with "box" but no size prints as pieces, never divides by zero
+        Dim odd As New ReceiptLine With {.Qty = 3D, .UnitPrice = 38D, .SoldAs = "box", .BoxSize = 0D}
+        Assert.AreEqual("3 x 38.00", ReceiptRenderer.QtyText(odd))
+    End Sub
+
     <TestMethod>
     Public Sub BoxRules_AuditText()
         Dim peso As String = ChrW(&H20B1)
