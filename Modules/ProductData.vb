@@ -131,7 +131,7 @@ Public Module ProductRepository
     Public Function GetProducts(search As String, categoryId As Integer) As DataTable
         Dim sql As String =
             "SELECT p.id, p.category_id, c.name AS category, p.name, p.measurement, p.unit, p.barcode, " &
-            "p.qty_on_hand, p.low_stock_threshold, p.created_at " &
+            "p.qty_on_hand, p.low_stock_threshold, p.box_size, p.box_price, p.created_at " &
             "FROM products p INNER JOIN categories c ON c.id = p.category_id WHERE 1 = 1 "
 
         Dim prm As New Dictionary(Of String, Object)()
@@ -149,7 +149,7 @@ Public Module ProductRepository
 
     Public Function GetProduct(id As Integer) As DataRow
         Dim dt As DataTable = Db.Table(
-            "SELECT id, category_id, name, measurement, unit, barcode, qty_on_hand FROM products WHERE id = @id", Db.Params("@id", id))
+            "SELECT id, category_id, name, measurement, unit, barcode, qty_on_hand, box_size, box_price FROM products WHERE id = @id", Db.Params("@id", id))
         If dt.Rows.Count = 0 Then Return Nothing
         Return dt.Rows(0)
     End Function
@@ -178,8 +178,11 @@ Public Module ProductRepository
 
     ''' <summary>Adds a product size. A blank barcode gets an automatic one (EAN-13).</summary>
     Public Function CreateProduct(categoryId As Integer, name As String, measurement As String, barcode As String,
-                                  Optional unit As String = Units.Piece) As SaveResult
+                                  Optional unit As String = Units.Piece, Optional boxSize As Decimal? = Nothing) As SaveResult
         If String.IsNullOrWhiteSpace(name) OrElse MeasurementRules.Normalize(measurement).Length = 0 Then Return SaveResult.Invalid
+        ' items sold per kilo are never sold by the box
+        If Units.IsKilo(unit) Then boxSize = Nothing
+        If BoxRules.SizeProblem(boxSize, unit).Length > 0 Then Return SaveResult.Invalid
 
         Dim code As String = If(barcode, "").Trim().ToUpperInvariant()
         Dim isAuto As Boolean = (code.Length = 0)
@@ -190,7 +193,8 @@ Public Module ProductRepository
                 Try
                     Dim id As Long
                     Using cmd As New MySqlCommand(
-                        "INSERT INTO products (category_id, name, measurement, unit, barcode) VALUES (@c, @n, @m, @u, @b)", conn, tx)
+                        "INSERT INTO products (category_id, name, measurement, unit, barcode, box_size) VALUES (@c, @n, @m, @u, @b, @bs)", conn, tx)
+                        cmd.Parameters.AddWithValue("@bs", If(boxSize.HasValue, CObj(boxSize.Value), DBNull.Value))
                         cmd.Parameters.AddWithValue("@c", categoryId)
                         cmd.Parameters.AddWithValue("@n", name.Trim())
                         cmd.Parameters.AddWithValue("@m", MeasurementRules.Normalize(measurement))
@@ -223,18 +227,77 @@ Public Module ProductRepository
     ''' (10 pieces must never become 10 kg): then UnitLocked.
     ''' </summary>
     Public Function UpdateProduct(id As Integer, categoryId As Integer, name As String, measurement As String, barcode As String,
-                                  Optional unit As String = Nothing) As SaveResult
+                                  Optional unit As String = Nothing, Optional boxSize As Decimal? = Nothing,
+                                  Optional ByRef clearedBoxPrice As Decimal? = Nothing) As SaveResult
+        clearedBoxPrice = Nothing
         If String.IsNullOrWhiteSpace(name) OrElse MeasurementRules.Normalize(measurement).Length = 0 Then Return SaveResult.Invalid
         Try
             If unit IsNot Nothing AndAlso UnitLocked(id, Units.Normalize(unit)) Then Return SaveResult.UnitLocked
-            Dim rows As Integer = Db.NonQuery(
-                "UPDATE products SET category_id = @c, name = @n, measurement = @m, barcode = @b, unit = COALESCE(@u, unit) WHERE id = @id",
-                Db.Params("@c", categoryId, "@n", name.Trim(), "@m", MeasurementRules.Normalize(measurement),
-                          "@b", If(barcode, "").Trim().ToUpperInvariant(), "@u", If(unit Is Nothing, Nothing, CObj(Units.Normalize(unit))), "@id", id))
-            Return If(rows = 1, SaveResult.Ok, SaveResult.NotFound)
+            Using conn As MySqlConnection = Db.OpenConnection()
+                Using tx As MySqlTransaction = conn.BeginTransaction()
+                    Try
+                        Dim storedUnit As String
+                        Dim storedSize As Decimal? = Nothing
+                        Dim storedPrice As Decimal? = Nothing
+                        Using cmd As New MySqlCommand("SELECT unit, box_size, box_price FROM products WHERE id = @id FOR UPDATE", conn, tx)
+                            cmd.Parameters.AddWithValue("@id", id)
+                            Using rd As MySqlDataReader = cmd.ExecuteReader()
+                                If Not rd.Read() Then
+                                    rd.Close()
+                                    tx.Rollback()
+                                    Return SaveResult.NotFound
+                                End If
+                                storedUnit = Units.Normalize(rd("unit"))
+                                If Not IsDBNull(rd("box_size")) Then storedSize = Convert.ToDecimal(rd("box_size"))
+                                If Not IsDBNull(rd("box_price")) Then storedPrice = Convert.ToDecimal(rd("box_price"))
+                            End Using
+                        End Using
+
+                        Dim newUnit As String = If(unit Is Nothing, storedUnit, Units.Normalize(unit))
+                        ' items sold per kilo are never sold by the box
+                        If Units.IsKilo(newUnit) Then boxSize = Nothing
+                        If BoxRules.SizeProblem(boxSize, newUnit).Length > 0 Then
+                            tx.Rollback()
+                            Return SaveResult.Invalid
+                        End If
+
+                        ' a new box size means the old box price no longer fits: clear it
+                        Dim sizeChanged As Boolean = (storedSize.HasValue <> boxSize.HasValue) OrElse
+                            (storedSize.HasValue AndAlso storedSize.Value <> boxSize.Value)
+                        Dim clearPrice As Boolean = sizeChanged AndAlso storedPrice.HasValue
+
+                        Dim rows As Integer
+                        Using cmd As New MySqlCommand(
+                            "UPDATE products SET category_id = @c, name = @n, measurement = @m, barcode = @b, unit = COALESCE(@u, unit), " &
+                            "box_size = @bs" & If(clearPrice, ", box_price = NULL", "") & " WHERE id = @id", conn, tx)
+                            cmd.Parameters.AddWithValue("@c", categoryId)
+                            cmd.Parameters.AddWithValue("@n", name.Trim())
+                            cmd.Parameters.AddWithValue("@m", MeasurementRules.Normalize(measurement))
+                            cmd.Parameters.AddWithValue("@b", If(barcode, "").Trim().ToUpperInvariant())
+                            cmd.Parameters.AddWithValue("@u", If(unit Is Nothing, DBNull.Value, CObj(Units.Normalize(unit))))
+                            cmd.Parameters.AddWithValue("@bs", If(boxSize.HasValue, CObj(boxSize.Value), DBNull.Value))
+                            cmd.Parameters.AddWithValue("@id", id)
+                            rows = cmd.ExecuteNonQuery()
+                        End Using
+                        tx.Commit()
+                        If clearPrice Then clearedBoxPrice = storedPrice
+                        Return If(rows = 1, SaveResult.Ok, SaveResult.NotFound)
+                    Catch ex As MySqlException
+                        tx.Rollback()
+                        Return Classify(ex)
+                    End Try
+                End Using
+            End Using
         Catch ex As MySqlException
             Return Classify(ex)
         End Try
+    End Function
+
+    ''' <summary>The box price now stored for an item (Nothing when none), so a screen can warn before it would be cleared.</summary>
+    Public Function GetBoxPrice(id As Integer) As Decimal?
+        Dim v As Object = Db.Scalar("SELECT box_price FROM products WHERE id = @id", Db.Params("@id", id))
+        If v Is Nothing OrElse v Is DBNull.Value Then Return Nothing
+        Return Convert.ToDecimal(v)
     End Function
 
     ''' <summary>True when the unit would change but the item already has stock, deliveries, sales or returns.</summary>

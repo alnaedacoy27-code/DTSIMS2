@@ -666,8 +666,9 @@ Public Class DeliveryForm
             ' locked: the cost stays as the supplier charged it, so piece / pack cannot be swapped without unlocking
             Dim back As String = If(_keptMode.Length > 0, _keptMode, _refMode)
             ShowCostEntry(back, If(_keptMode.Length > 0, _keptPack, _refPack), If(_keptMode.Length > 0, _keptEntered, _refEntered))
-        ElseIf IsPackMode() AndAlso _boxSize >= 2D AndAlso _packSize.Value.Trim().Length = 0 AndAlso Not _packSize.IsReadOnly Then
-            ' an item sold by the box usually comes in packs of the same size
+        End If
+        If IsPackMode() AndAlso _boxSize >= 2D AndAlso _packSize.Value.Trim().Length = 0 AndAlso Not _packSize.IsReadOnly Then
+            ' an item sold by the box usually comes in packs of the same size (also when switching over from "By weight")
             _packSize.Value = _boxSize.ToString("0.###", CultureInfo.InvariantCulture)
         End If
         UpdatePreview()

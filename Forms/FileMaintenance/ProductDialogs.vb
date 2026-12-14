@@ -4,6 +4,7 @@ Option Explicit On
 Imports System.Collections.Generic
 Imports System.Data
 Imports System.Drawing
+Imports System.Globalization
 Imports System.Windows.Forms
 
 ''' <summary>Add a product (or another size of one), or edit one.</summary>
@@ -18,7 +19,9 @@ Public Class ProductEditForm
     Private ReadOnly _size As New InputField("Size / measurement", InputKind.Measurement, 233, True)
     Private ReadOnly _barcode As New InputField("Barcode", InputKind.Barcode, 233, False)
     Private ReadOnly _unit As New ChoiceField("Sold by", 233)
+    Private ReadOnly _boxSize As New InputField("Pieces in 1 box (leave empty if not sold by the box)", InputKind.WholeNumber, 480, False)
     Private _unitLocked As Boolean
+    Private _oldBoxSize As Decimal?
     Private ReadOnly _hint As New Label()
     Private ReadOnly _save As New MaroonButton()
     Private ReadOnly _cancel As New MaroonButton()
@@ -27,7 +30,7 @@ Public Class ProductEditForm
     Public Sub New(Optional prefillName As String = "", Optional prefillCategoryId As Integer = 0)
         MyBase.New(If(prefillName.Length > 0, "Add a size", "Add product"),
                    If(prefillName.Length > 0, "Another size of " & prefillName & ". Each size has its own barcode and stock.",
-                      "Create a product. Every size is its own item with its own barcode."), 560, 520)
+                      "Create a product. Every size is its own item with its own barcode."), 560, 590)
         _isEdit = False
         _productId = 0
         Build()
@@ -37,7 +40,7 @@ Public Class ProductEditForm
 
     ''' <summary>Edit an existing product.</summary>
     Public Sub New(productId As Integer)
-        MyBase.New("Edit product", "Change the name, category, size or barcode.", 560, 520)
+        MyBase.New("Edit product", "Change the name, category, size or barcode.", 560, 590)
         _isEdit = True
         _productId = productId
         Build()
@@ -61,6 +64,11 @@ Public Class ProductEditForm
         _barcode.Value = row("barcode").ToString()
         _barcode.Required = True
         _unit.Value = Units.Title(row("unit"))
+        If row("box_size") IsNot DBNull.Value Then
+            _oldBoxSize = Convert.ToDecimal(row("box_size"))
+            _boxSize.Value = _oldBoxSize.Value.ToString("0", CultureInfo.InvariantCulture)
+        End If
+        UpdateBoxField()
         Try
             _unitLocked = ProductRepository.UnitLocked(productId, If(Units.IsKilo(row("unit")), Units.Piece, Units.Kilo))
         Catch
@@ -78,30 +86,33 @@ Public Class ProductEditForm
         _unit.Location = New Point(Theme.S(287), Theme.S(258))
         _unit.SetChoices(New String() {Units.Title(Units.Piece), Units.Title(Units.Kilo)})
         _unit.Value = Units.Title(Units.Piece)
+        _boxSize.Location = New Point(Theme.S(40), Theme.S(332))
+        _boxSize.MinNumber = 2D
+        AddHandler _unit.ValueChanged, AddressOf OnUnitChanged
         _barcode.SwallowEnter = True      ' a scanner presses Enter after the code: do not submit the form
         AddHandler _barcode.EnterPressed, AddressOf OnBarcodeEnter
 
         _hint.AutoSize = False
         _hint.Size = New Size(Theme.S(480), Theme.S(38))
-        _hint.Location = New Point(Theme.S(40), Theme.S(332))
+        _hint.Location = New Point(Theme.S(40), Theme.S(406))
         _hint.Font = Theme.FontSmall
         _hint.ForeColor = Theme.TextMuted
         _hint.Text = If(_isEdit,
             "Changing the barcode means new labels must be printed.",
             "Leave the barcode empty and the system makes one for you. Per kilo: priced, stocked and sold by weight (e.g. nails, 0.5 kg).")
 
-        Message.Location = New Point(Theme.S(40), Theme.S(376))
+        Message.Location = New Point(Theme.S(40), Theme.S(450))
         Message.Size = New Size(Theme.S(480), Theme.S(34))
 
         _cancel.Text = "Cancel"
         _cancel.MakeSecondary()
         _cancel.Size = New Size(Theme.S(140), Theme.S(44))
-        _cancel.Location = New Point(Theme.S(220), Theme.S(420))
+        _cancel.Location = New Point(Theme.S(220), Theme.S(494))
         AddHandler _cancel.Click, AddressOf OnCancel
 
         _save.Text = If(_isEdit, "Save changes", "Add product")
         _save.Size = New Size(Theme.S(140), Theme.S(44))
-        _save.Location = New Point(Theme.S(380), Theme.S(420))
+        _save.Location = New Point(Theme.S(380), Theme.S(494))
         AddHandler _save.Click, AddressOf OnSave
 
         Controls.Add(_name)
@@ -109,10 +120,11 @@ Public Class ProductEditForm
         Controls.Add(_size)
         Controls.Add(_barcode)
         Controls.Add(_unit)
+        Controls.Add(_boxSize)
         Controls.Add(_hint)
         Controls.Add(_cancel)
         Controls.Add(_save)
-        ClientSize = New Size(Theme.S(560), Theme.S(420) + Theme.S(44) + Theme.S(28))
+        ClientSize = New Size(Theme.S(560), Theme.S(494) + Theme.S(44) + Theme.S(28))
 
         AcceptButton = _save
         CancelButton = _cancel
@@ -150,6 +162,25 @@ Public Class ProductEditForm
         Return If(_unit.Value = Units.Title(Units.Kilo), Units.Kilo, Units.Piece)
     End Function
 
+    Private Sub OnUnitChanged()
+        UpdateBoxField()
+    End Sub
+
+    ' only items sold per piece can be sold by the box
+    Private Sub UpdateBoxField()
+        Dim perKilo As Boolean = (UnitChosen() = Units.Kilo)
+        If perKilo Then _boxSize.Value = ""
+        _boxSize.Enabled = Not perKilo
+    End Sub
+
+    Private Function BoxSizeTyped() As Decimal?
+        Dim t As String = _boxSize.Value.Trim()
+        If t.Length = 0 Then Return Nothing
+        Dim v As Decimal
+        If Decimal.TryParse(t, NumberStyles.Number, CultureInfo.InvariantCulture, v) Then Return v
+        Return 0D   ' not a number: the box rules refuse it
+    End Function
+
     Private Sub OnBarcodeEnter()
         SelectNextControl(_barcode, True, True, True, True)
     End Sub
@@ -167,6 +198,31 @@ Public Class ProductEditForm
             Return
         End If
 
+        Dim boxSize As Decimal? = If(UnitChosen() = Units.Kilo, Nothing, BoxSizeTyped())
+        Dim boxProblem As String = BoxRules.SizeProblem(boxSize, UnitChosen())
+        If boxProblem.Length > 0 Then
+            ShowMessage(boxProblem, True)
+            _boxSize.FocusInput()
+            Return
+        End If
+
+        ' a different box size makes the old box price wrong: warn before it is cleared
+        If _isEdit AndAlso (_oldBoxSize.HasValue <> boxSize.HasValue OrElse
+                            (_oldBoxSize.HasValue AndAlso _oldBoxSize.Value <> boxSize.Value)) Then
+            Dim oldPrice As Decimal? = Nothing
+            Try
+                oldPrice = ProductRepository.GetBoxPrice(_productId)
+            Catch ex As Exception
+                ShowMessage("Could not check the box price: " & ex.Message, True)
+                Return
+            End Try
+            If oldPrice.HasValue Then
+                If Not Confirm(Me, "Products", "The box price " & Currency.Format(oldPrice.Value) & " will be cleared. " &
+                               "An Admin must set a new one before boxes can be sold." & Environment.NewLine & Environment.NewLine &
+                               "Save anyway?", MessageBoxIcon.Warning) Then Return
+            End If
+        End If
+
         Dim catName As String = _category.Value
         If catName.Length = 0 OrElse Not _catIds.ContainsKey(catName) Then
             ShowMessage("Choose a category (use the Categories button to create one).", True)
@@ -178,16 +234,21 @@ Public Class ProductEditForm
         Cursor = Cursors.WaitCursor
         Try
             Dim result As SaveResult
+            Dim cleared As Decimal? = Nothing
             If _isEdit Then
-                result = ProductRepository.UpdateProduct(_productId, categoryId, _name.Value, _size.Value, _barcode.Value, UnitChosen())
+                result = ProductRepository.UpdateProduct(_productId, categoryId, _name.Value, _size.Value, _barcode.Value, UnitChosen(), boxSize, cleared)
             Else
-                result = ProductRepository.CreateProduct(categoryId, _name.Value, _size.Value, _barcode.Value, UnitChosen())
+                result = ProductRepository.CreateProduct(categoryId, _name.Value, _size.Value, _barcode.Value, UnitChosen(), boxSize)
             End If
 
             Select Case result
                 Case SaveResult.Ok
                     Dim label As String = _name.Value.Trim() & If(_size.Value.Trim().Length > 0, " " & MeasurementRules.Normalize(_size.Value), "")
-                    AuditLog.Write(If(_isEdit, "EDIT", "ADD"), "Products", If(_isEdit, "Edited", "Added") & " product '" & label & "'")
+                    Dim note As String = ""
+                    If boxSize.HasValue Then note &= ", " & boxSize.Value.ToString("0", CultureInfo.InvariantCulture) & " pieces in a box"
+                    If _isEdit AndAlso Not boxSize.HasValue AndAlso _oldBoxSize.HasValue Then note &= ", box size removed"
+                    If cleared.HasValue Then note &= ", box price " & Currency.Format(cleared.Value) & " cleared"
+                    AuditLog.Write(If(_isEdit, "EDIT", "ADD"), "Products", If(_isEdit, "Edited", "Added") & " product '" & label & "'" & note)
                     DialogResult = DialogResult.OK
                 Case SaveResult.Duplicate
                     ShowMessage("This product already exists with the same category and size.", True)
@@ -200,7 +261,7 @@ Public Class ProductEditForm
                 Case SaveResult.UnitLocked
                     ShowMessage("Per piece / per kilo cannot change: this item already has stock, deliveries or sales.", True)
                 Case SaveResult.Invalid
-                    ShowMessage("Enter the product name and its size / measurement.", True)
+                    ShowMessage("Enter the product name and its size / measurement, and a box size of 2 or more (or leave it empty).", True)
                 Case Else
                     ShowMessage("Could not save this product.", True)
             End Select
