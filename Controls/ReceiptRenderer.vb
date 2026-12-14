@@ -70,7 +70,7 @@ Public Module ReceiptRenderer
         Return amount.ToString("N2", CultureInfo.InvariantCulture)
     End Function
 
-    ''' <summary>The quantity under the item: "3 x 50.00", "0.5 kg x 120.00/kg" or "2 box x 850.00 (50 pcs each)".</summary>
+    ''' <summary>The quantity under the item: "3 x 50.00", "0.5 kg x 120.00/kg" or "2 boxes of 50 x 850.00".</summary>
     Public Function QtyText(l As ReceiptLine) As String
         If l.SoldAs = "box" AndAlso l.BoxSize > 0D Then
             Return BoxRules.ReceiptQtyText(l.Qty / l.BoxSize, l.UnitPrice, l.BoxSize)

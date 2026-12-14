@@ -83,9 +83,9 @@ Public Class BoxAndWeightRulesTests
 
     <TestMethod>
     Public Sub BoxRules_ReceiptText()
-        Assert.AreEqual("2 box x 850.00 (50 pcs each)", BoxRules.ReceiptQtyText(2D, 850D, 50D))
-        Assert.AreEqual("1 box x 850.00 (50 pcs each)", BoxRules.ReceiptQtyText(1D, 850D, 50D))
-        Assert.AreEqual("1 box x 1,850.00 (50 pcs each)", BoxRules.ReceiptQtyText(1D, 1850D, 50D))
+        Assert.AreEqual("2 boxes of 50 x 850.00", BoxRules.ReceiptQtyText(2D, 850D, 50D))
+        Assert.AreEqual("1 box of 50", BoxRules.ReceiptQtyText(1D, 850D, 50D))
+        Assert.AreEqual("3 boxes of 50 x 1,850.00", BoxRules.ReceiptQtyText(3D, 1850D, 50D))
     End Sub
 
     <TestMethod>
@@ -146,7 +146,7 @@ Public Class BoxAndWeightRulesTests
     <TestMethod>
     Public Sub Receipt_QtyText()
         Dim box As New ReceiptLine With {.Qty = 100D, .UnitPrice = 850D, .SoldAs = "box", .BoxSize = 50D, .LineTotal = 1700D}
-        Assert.AreEqual("2 box x 850.00 (50 pcs each)", ReceiptRenderer.QtyText(box))
+        Assert.AreEqual("2 boxes of 50 x 850.00", ReceiptRenderer.QtyText(box))
         Dim pcs As New ReceiptLine With {.Qty = 3D, .UnitPrice = 38D, .LineTotal = 114D}
         Assert.AreEqual("3 x 38.00", ReceiptRenderer.QtyText(pcs))
         Dim kg As New ReceiptLine With {.Qty = 0.5D, .Unit = "kilo", .UnitPrice = 120D, .LineTotal = 60D}

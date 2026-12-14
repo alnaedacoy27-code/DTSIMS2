@@ -102,11 +102,13 @@ Public Module BoxRules
                peso & newPrice.ToString("#,##0.00", ci) & ", approved by " & approver
     End Function
 
-    ''' <summary>The quantity wording on a receipt line, e.g. "2 box x 850.00 (50 pcs each)".</summary>
+    ''' <summary>The quantity wording on a receipt line: "1 box of 50", or "2 boxes of 50 x 850.00" (the price of one box
+    ''' is only shown when there is more than one, since the line total already says it).</summary>
     Public Function ReceiptQtyText(boxes As Decimal, boxPrice As Decimal, boxSize As Decimal) As String
         Dim ci As CultureInfo = CultureInfo.InvariantCulture
-        Return boxes.ToString("0.##", ci) & " box x " & boxPrice.ToString("N2", ci) &
-               " (" & boxSize.ToString("0.##", ci) & " pcs each)"
+        Dim text As String = boxes.ToString("0.##", ci) & If(boxes = 1D, " box", " boxes") & " of " & boxSize.ToString("0.##", ci)
+        If boxes = 1D Then Return text
+        Return text & " x " & boxPrice.ToString("N2", ci)
     End Function
 
     ''' <summary>
