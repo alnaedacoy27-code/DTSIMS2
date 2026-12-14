@@ -27,7 +27,8 @@
 - When the sale is saved the box price and box size are read again. If either changed since the box went in the
   cart, the sale is refused ("The box price of ... just changed.") and the cart is updated; nothing is sold at an
   old box price.
-- The receipt shows a box line as "2 box x 850.00 (50 pcs each)". Copies of older receipts print as before.
+- The receipt shows a box line as "2 boxes of 50 x 850.00" (x the price of one box). When the line and its total do not
+  fit side by side, the total goes on the next line. Copies of older receipts print the same way.
 - Sales Report and dashboard: money comes from each line's total (a box line counts boxes x box price); items sold
   are counted in pieces. In the Sales Report's profit details, box sales are their own line ("Rod 3.2mm, box of 50"),
   counted as "100 pcs (2 boxes)". The cost behind the "below your cost" warning on a special price counts the pieces

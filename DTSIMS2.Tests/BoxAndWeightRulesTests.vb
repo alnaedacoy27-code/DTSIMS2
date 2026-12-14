@@ -84,7 +84,7 @@ Public Class BoxAndWeightRulesTests
     <TestMethod>
     Public Sub BoxRules_ReceiptText()
         Assert.AreEqual("2 boxes of 50 x 850.00", BoxRules.ReceiptQtyText(2D, 850D, 50D))
-        Assert.AreEqual("1 box of 50", BoxRules.ReceiptQtyText(1D, 850D, 50D))
+        Assert.AreEqual("1 box of 50 x 850.00", BoxRules.ReceiptQtyText(1D, 850D, 50D))
         Assert.AreEqual("3 boxes of 50 x 1,850.00", BoxRules.ReceiptQtyText(3D, 1850D, 50D))
     End Sub
 

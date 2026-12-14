@@ -104,6 +104,20 @@ Public Module ReceiptRenderer
             Y += h
         End Sub
 
+        ''' <summary>
+        ''' An item's quantity line. When "3 boxes of 30 x 8,000.00" and the line total do not fit side by side, the
+        ''' quantity gets its own line and the total goes on the next one, right-aligned, so no number is split.
+        ''' </summary>
+        Public Sub QtyRow(left As String, right As String, font As Font)
+            Dim rightW As Single = G.MeasureString(right, font).Width
+            If G.MeasureString(left, font).Width <= Width - rightW - 4.0F Then
+                Row(left, right, font)
+            Else
+                Row(left, "", font)
+                Row("", right, font)
+            End If
+        End Sub
+
         Public Sub Row(left As String, right As String, font As Font)
             Dim rightW As Single = G.MeasureString(right, font).Width
             Dim leftW As Single = Math.Max(20.0F, Width - rightW - 4.0F)
@@ -168,7 +182,7 @@ Public Module ReceiptRenderer
 
             For Each l As ReceiptLine In m.Lines
                 p.Wrapped(l.Name & If(l.Size.Length > 0, " " & l.Size, ""), p.Normal)
-                p.Row("   " & QtyText(l), Num(l.LineTotal), p.Normal)
+                p.QtyRow("   " & QtyText(l), Num(l.LineTotal), p.Normal)
             Next
             p.Rule()
 
