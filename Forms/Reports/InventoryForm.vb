@@ -21,7 +21,6 @@ Public Class InventoryForm
     Private Shared ReadOnly NameFont As Font = Theme.Body14Semi
 
     Private ReadOnly _header As New PageHeader("Inventory", "What you have in stock right now. Filter by category, supplier or one delivery")
-    Private ReadOnly _btnDamaged As New MaroonButton()
 
     Private ReadOnly _cardItems As New StatCard()
     Private ReadOnly _cardValue As New StatCard()
@@ -82,33 +81,10 @@ Public Class InventoryForm
 
     ' ------------------------------------------------------------------ building
     Private Sub BuildHeader()
-        _btnDamaged.Text = "Mark damaged / rusted"
-        _btnDamaged.MakeSecondary()
-        RecordHeader.StyleSmall(_btnDamaged)
-        _btnDamaged.Visible = Permissions.CanAccess(AppSession.Role, "supplier_returns")
-        AddHandler _btnDamaged.Click, AddressOf OnMarkDamaged
-
-        _search.Size = New Size(Theme.S(280), _btnDamaged.Height)
+        _search.Size = New Size(Theme.S(280), _search.Height)
         AddHandler _search.SearchChanged, AddressOf OnSearchChanged
 
-        _header.AddAction(_btnDamaged)
         _header.AddAction(_search)
-    End Sub
-
-    ''' <summary>Takes damaged or rusted stock of the selected item out (it goes to Supplier Returns).</summary>
-    Private Sub OnMarkDamaged(sender As Object, e As EventArgs)
-        Dim productId As Integer = 0
-        If _grid.CurrentRow IsNot Nothing Then
-            Dim row As DataRowView = TryCast(_grid.CurrentRow.DataBoundItem, DataRowView)
-            If row IsNot Nothing Then productId = Convert.ToInt32(row("id"))
-        End If
-        If productId = 0 Then
-            Using pick As New ProductPickerDialog("")
-                If pick.ShowDialog(OwnerOf(Me)) <> DialogResult.OK Then Return
-                productId = pick.SelectedProductId
-            End Using
-        End If
-        If SupplierReturnsForm.MarkDamaged(Me, productId) Then LoadInventory()
     End Sub
 
     Private Shared Function RowHeight() As Integer

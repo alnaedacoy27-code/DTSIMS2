@@ -171,18 +171,12 @@
     <Compile Include="Modules\PurchaseOrderData.vb" />
     <Compile Include="Modules\PurchaseOrderMath.vb" />
     <Compile Include="Modules\SellingPriceRules.vb" />
-    <Compile Include="Modules\PurchaseOrderSheet.vb" />
-    <Compile Include="Forms\Process\PurchaseOrdersForm.vb" />
-    <Compile Include="Forms\Process\PurchaseOrderDialogs.vb" />
     <Compile Include="Modules\DeliveryData.vb" />
+    <Compile Include="Forms\Process\PurchaseOrderDialogs.vb" />
     <Compile Include="Forms\Process\DeliveryDialogs.vb">
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="Forms\Process\DeliveryForm.vb" />
-    <Compile Include="Forms\Process\SupplierReturnDialogs.vb" />
-    <Compile Include="Forms\Process\SupplierReturnsForm.vb" />
-    <Compile Include="Modules\SupplierReturnData.vb" />
-    <Compile Include="Modules\RefundLetter.vb" />
     <Compile Include="Forms\Reports\InventoryForm.vb" />
     <Compile Include="Forms\Reports\SellingPriceDialog.vb" />
     <Compile Include="Forms\Settings\StockThresholdForm.vb" />
