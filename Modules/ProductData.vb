@@ -394,10 +394,10 @@ Public Module ProductRepository
     End Function
 
     ''' <summary>
-    ''' Sets the box price of one item (already approved by an Admin). expectedOld: the box price the user saw (NULL-safe);
+    ''' Sets the box price of one item (already approved by an Admin). expectedBoxSize and expectedOld: the box size and box price the user saw (price NULL-safe);
     ''' if it, or the box size, moved meanwhile, nothing is saved (Changed). The table's own trigger tells the other laptops.
     ''' </summary>
-    Public Function ChangeBoxPrice(productId As Integer, expectedOld As Decimal?, newPrice As Decimal) As SellingPriceResult
+    Public Function ChangeBoxPrice(productId As Integer, expectedBoxSize As Decimal, expectedOld As Decimal?, newPrice As Decimal) As SellingPriceResult
         Using conn As MySqlConnection = Db.OpenConnection()
             Using tx As MySqlTransaction = conn.BeginTransaction()
                 Try
@@ -420,7 +420,7 @@ Public Module ProductRepository
                         tx.Rollback()
                         Return SellingPriceResult.NotFound
                     End If
-                    If sz Is Nothing OrElse sz Is DBNull.Value Then
+                    If sz Is Nothing OrElse sz Is DBNull.Value OrElse Convert.ToDecimal(sz) <> expectedBoxSize Then
                         tx.Rollback()
                         Return SellingPriceResult.Changed
                     End If

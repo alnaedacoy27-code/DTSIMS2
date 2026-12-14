@@ -135,7 +135,7 @@ Public Class BoxPriceDialog
 
         Dim result As SellingPriceResult
         Try
-            result = ProductRepository.ChangeBoxPrice(_productId, _oldPrice, p)
+            result = ProductRepository.ChangeBoxPrice(_productId, _boxSize, _oldPrice, p)
         Catch ex As Exception
             ShowMessage("Could not save: " & ex.Message, True)
             Return
