@@ -550,9 +550,10 @@ Public Class DeliveryForm
                 y += rowH
             End If
             _btnAdd.Location = New Point(Math.Max(x + Theme.S(160), w - Theme.S(16) - _btnAdd.Width), y + Theme.S(22))
-            _lblPreview.Location = New Point(x, y + Theme.S(12))
+            ' room for three lines: the cost, the cost per piece, and the profit with its margin
+            _lblPreview.Location = New Point(x, y + Theme.S(4))
             _lblPreview.Width = Math.Max(Theme.S(140), _btnAdd.Left - x - Theme.S(14))
-            _lblPreview.Height = Theme.LineHeight(Theme.Body13) * 2 + Theme.S(4)
+            _lblPreview.Height = Math.Min(Theme.LineHeight(Theme.Body13) * 3 + Theme.S(4), rowH - Theme.S(6))
 
             ' the lock message wraps to the panel width and the unlock link sits on its own line under it,
             ' so the link can never run off the edge of a narrow window
@@ -1909,8 +1910,8 @@ Public Class DeliveryForm
                 Dim wUnit As Decimal = WeightCost.UnitCost(q, kg, c)
                 Dim wProfit As Decimal = Units.LineTotal(q, p) - wLine
                 Dim wMargin As Decimal = (p - wUnit) / p * 100D
-                _lblPreview.Text = Currency.Format(c) & " per kg x " & kg.ToString("0.###", CultureInfo.InvariantCulture) & " kg = " & Currency.Format(wLine) &
-                                   " " & ChrW(&H2192) & " " & Currency.Peso & wUnit.ToString("#,##0.0000", CultureInfo.InvariantCulture) & " per piece" & Environment.NewLine &
+                _lblPreview.Text = Currency.Format(c) & " per kg x " & kg.ToString("0.###", CultureInfo.InvariantCulture) & " kg = " & Currency.Format(wLine) & Environment.NewLine &
+                                   ChrW(&H2192) & " " & Currency.Peso & wUnit.ToString("#,##0.0000", CultureInfo.InvariantCulture) & " per piece" & Environment.NewLine &
                                    "Profit " & Currency.Format(wProfit) & "  (" & wMargin.ToString("0.0", CultureInfo.InvariantCulture) & "% margin)"
                 _lblPreview.ForeColor = If(wProfit >= 0D, Color.FromArgb(22, 130, 60), Theme.AlertRed)
             Else
