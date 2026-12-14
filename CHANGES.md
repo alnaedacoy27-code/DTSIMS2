@@ -1,5 +1,20 @@
 # Changes added to DTSIMS2
 
+## Cash drawer, and a new Devices screen
+
+- **Devices** now starts with one tile per device (SMS modem, Email, Receipt printer, Barcode scanner, Cash drawer),
+  each with its status and what it is for. Click a tile to open that device; each one says what it does and lists
+  numbered steps (check it, test it, use it). Everything it could do before still works the same.
+- **Cash drawer** (new): set it up on each laptop under Devices > Cash drawer. Most drawers plug into the receipt
+  printer, which opens them; a drawer with its own cable uses a COM port. "Open drawer now" tests it, and
+  "Save for this laptop" keeps the choice (in the laptop's devices.cfg, like the printer).
+- The drawer opens by itself after every **cash** sale (not for GCash / Maya / bank, nor a sale paid all with points).
+  If it does not answer, the sale is still saved and the POS shows a short note.
+- **F8 on the POS** (or the **Open drawer** link above the cart) opens it without a sale. An Admin or the Superadmin
+  approves (an Admin who is logged in approves it themselves), and it is written to the audit trail as DRAWER_OPEN.
+  The key can be changed on Settings > Shortcut Keys ("POS: open the cash drawer (no sale)"). Laptops without a
+  drawer show no link, and F8 does nothing there.
+
 ## Purchase orders and supplier returns removed (database version 16)
 
 - Their screens were already gone from the PC and the phone. Now their three tables (purchase_orders,

@@ -8,37 +8,11 @@ Imports System.Drawing.Drawing2D
 Imports System.Globalization
 Imports System.Windows.Forms
 
-''' <summary>A white card (the system's design) with a title and a status pill (green / red / amber / grey).</summary>
-Friend Class DeviceCard
-    Inherits CardPanel
-
-    Private ReadOnly _title As New Label()
-    Private ReadOnly _pill As New PillLabel()
-
-    Public Sub New(title As String)
-        DoubleBuffered = True
-        _title.AutoSize = True
-        _title.Font = Theme.Value16
-        _title.ForeColor = Theme.TextDark
-        _title.BackColor = Color.White
-        _title.UseMnemonic = False
-        _title.Text = title
-        _title.Location = New Point(Theme.S(22), Theme.S(18))
-        Controls.Add(_title)
-        Controls.Add(_pill)
-        SetStatus("Not checked", "idle")
-    End Sub
-
-    ''' <summary>Where the card's content starts, under the title.</summary>
-    Public ReadOnly Property ContentTop As Integer
-        Get
-            Return Theme.S(18) + Math.Max(Theme.LineHeight(Theme.Value16), _pill.Height) + Theme.S(12)
-        End Get
-    End Property
-
-    Public Sub SetStatus(text As String, kind As String)
-        Dim back As Color = Color.FromArgb(236, 233, 233)
-        Dim fore As Color = Theme.TextMuted
+''' <summary>The colours of a device's status label: ok (green), bad (red), warn (amber), anything else grey.</summary>
+Friend Module DeviceStatus
+    Public Sub Colors(kind As String, ByRef back As Color, ByRef fore As Color)
+        back = Color.FromArgb(236, 233, 233)
+        fore = Theme.TextMuted
         Select Case kind
             Case "ok"
                 back = Color.FromArgb(220, 245, 228)
@@ -50,8 +24,70 @@ Friend Class DeviceCard
                 back = Color.FromArgb(255, 240, 214)
                 fore = Color.FromArgb(150, 95, 0)
         End Select
+    End Sub
+End Module
+
+''' <summary>
+''' A white card (the system's design) with a title, a status pill (green / red / amber / grey) and,
+''' under the title, one line saying what the device is for.
+''' </summary>
+Friend Class DeviceCard
+    Inherits CardPanel
+
+    Private ReadOnly _title As New Label()
+    Private ReadOnly _purpose As New Label()
+    Private ReadOnly _pill As New PillLabel()
+
+    ''' <summary>The status changed (the tile at the top of the screen shows the same).</summary>
+    Public Event StatusChanged(text As String, kind As String)
+
+    Public Sub New(title As String, purpose As String)
+        DoubleBuffered = True
+        _title.AutoSize = True
+        _title.Font = Theme.Value16
+        _title.ForeColor = Theme.TextDark
+        _title.BackColor = Color.White
+        _title.UseMnemonic = False
+        _title.Text = title
+        _title.Location = New Point(Theme.S(22), Theme.S(18))
+        _purpose.AutoSize = False
+        _purpose.Font = Theme.Body14
+        _purpose.ForeColor = Theme.TextMuted
+        _purpose.BackColor = Color.White
+        _purpose.UseMnemonic = False
+        _purpose.Text = "What it does: " & purpose
+        Controls.Add(_title)
+        Controls.Add(_purpose)
+        Controls.Add(_pill)
+        SetStatus("Not checked", "idle")
+    End Sub
+
+    Public Property StatusText As String = ""
+    Public Property StatusKind As String = "idle"
+
+    ''' <summary>Where the card's content starts, under the title and the "What it does" line.</summary>
+    Public ReadOnly Property ContentTop As Integer
+        Get
+            Return _purpose.Bottom + Theme.S(14)
+        End Get
+    End Property
+
+    ''' <summary>Lays out the "What it does" line for the card's width (call before reading ContentTop).</summary>
+    Public Sub LayoutPurpose(width As Integer)
+        Dim inner As Integer = Math.Max(Theme.S(40), width - Theme.S(44) - Theme.S(3))
+        Dim h As Integer = TextRenderer.MeasureText(_purpose.Text, _purpose.Font, New Size(inner, 0),
+                                                    TextFormatFlags.WordBreak Or TextFormatFlags.NoPrefix).Height + Theme.S(2)
+        _purpose.SetBounds(Theme.S(22), Theme.S(18) + Math.Max(Theme.LineHeight(Theme.Value16), _pill.Height) + Theme.S(4), inner, h)
+    End Sub
+
+    Public Sub SetStatus(text As String, kind As String)
+        Dim back As Color, fore As Color
+        DeviceStatus.Colors(kind, back, fore)
         _pill.SetPill(text, back, fore)
+        StatusText = text
+        StatusKind = kind
         PlacePill()
+        RaiseEvent StatusChanged(text, kind)
     End Sub
 
     Private Sub PlacePill()
@@ -67,6 +103,163 @@ Friend Class DeviceCard
 End Class
 
 ''' <summary>
+''' One device at the top of the Devices screen: an icon, its name, its status and what it is for.
+''' Click it (or press Enter or Space on it) to open that device's card underneath.
+''' </summary>
+<System.ComponentModel.DesignerCategory("Code")>
+Friend Class DeviceTile
+    Inherits Control
+
+    Private ReadOnly _glyph As String
+    Private ReadOnly _title As String
+    Private ReadOnly _purpose As String
+    Private _status As String = "Not checked"
+    Private _kind As String = "idle"
+    Private _selected As Boolean
+    Private _hover As Boolean
+
+    Private Shared ReadOnly IconFont As Font = Theme.MakeFont("Segoe MDL2 Assets", 15.0F)
+
+    Public Sub New(glyph As String, title As String, purpose As String)
+        _glyph = glyph
+        _title = title
+        _purpose = purpose
+        SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or
+                 ControlStyles.ResizeRedraw Or ControlStyles.Selectable, True)
+        BackColor = Theme.PageBack
+        Cursor = Cursors.Hand
+        TabStop = True
+        AccessibleRole = AccessibleRole.PushButton
+        AccessibleName = title
+        Height = Theme.S(118)
+    End Sub
+
+    Public Property Selected As Boolean
+        Get
+            Return _selected
+        End Get
+        Set(value As Boolean)
+            _selected = value
+            Invalidate()
+        End Set
+    End Property
+
+    Public Sub SetStatus(text As String, kind As String)
+        _status = text
+        _kind = kind
+        AccessibleDescription = text
+        Invalidate()
+    End Sub
+
+    Protected Overrides Sub OnMouseEnter(e As EventArgs)
+        MyBase.OnMouseEnter(e)
+        _hover = True
+        Invalidate()
+    End Sub
+
+    Protected Overrides Sub OnMouseLeave(e As EventArgs)
+        MyBase.OnMouseLeave(e)
+        _hover = False
+        Invalidate()
+    End Sub
+
+    Protected Overrides Sub OnKeyDown(e As KeyEventArgs)
+        MyBase.OnKeyDown(e)
+        If e.KeyCode = Keys.Enter OrElse e.KeyCode = Keys.Space Then
+            e.Handled = True
+            OnClick(EventArgs.Empty)
+        End If
+    End Sub
+
+    Protected Overrides Sub OnGotFocus(e As EventArgs)
+        MyBase.OnGotFocus(e)
+        Invalidate()
+    End Sub
+
+    Protected Overrides Sub OnLostFocus(e As EventArgs)
+        MyBase.OnLostFocus(e)
+        Invalidate()
+    End Sub
+
+    Protected Overrides Sub OnPaint(e As PaintEventArgs)
+        Dim g As Graphics = e.Graphics
+        g.Clear(BackColor)
+        g.SmoothingMode = SmoothingMode.AntiAlias
+        Dim r As New Rectangle(1, 1, Width - 3, Height - 3)
+        If r.Width < 20 OrElse r.Height < 20 Then Return
+
+        ' the open device is outlined in maroon; the others get a light outline and a tint on hover
+        Using path As GraphicsPath = Theme.RoundedRect(r, Theme.S(Theme.CardRadius))
+            Using b As New SolidBrush(If(_selected, Theme.MaroonTint, If(_hover, Color.FromArgb(252, 250, 250), Color.White)))
+                g.FillPath(b, path)
+            End Using
+            Using p As New Pen(If(_selected, Theme.Maroon, If(_hover OrElse Focused, Theme.MaroonLight, Theme.CardLine)), If(_selected, 2.0F, 1.0F))
+                g.DrawPath(p, path)
+            End Using
+        End Using
+
+        Dim pad As Integer = Theme.S(14)
+        ' icon in a small tinted square
+        Dim box As New Rectangle(r.X + pad, r.Y + pad, Theme.S(34), Theme.S(34))
+        Using path As GraphicsPath = Theme.RoundedRect(box, Theme.S(6))
+            Using b As New SolidBrush(If(_selected, Color.White, Theme.MaroonTint))
+                g.FillPath(b, path)
+            End Using
+        End Using
+        TextRenderer.DrawText(g, _glyph, IconFont, box, Theme.Maroon,
+                              TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
+
+        ' name, and the status under it
+        Dim tx As Integer = box.Right + Theme.S(10)
+        Dim tw As Integer = Math.Max(Theme.S(20), r.Right - pad - tx)
+        TextRenderer.DrawText(g, _title, Theme.Body14Semi, New Rectangle(tx, box.Y - Theme.S(2), tw, Theme.LineHeight(Theme.Body14Semi)), Theme.TextDark,
+                              TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPrefix Or TextFormatFlags.NoPadding)
+        Dim back As Color, fore As Color
+        DeviceStatus.Colors(_kind, back, fore)
+        Dim pr As New Rectangle(tx, box.Y + Theme.S(18), Math.Min(Pills.Measure(_status), tw), Theme.S(20))
+        Pills.PaintPill(g, pr, _status, back, fore)
+
+        ' what it is for
+        Dim pur As New Rectangle(r.X + pad, box.Bottom + Theme.S(10), r.Width - 2 * pad, r.Bottom - box.Bottom - Theme.S(14))
+        TextRenderer.DrawText(g, _purpose, Theme.Small12, pur, Theme.TextMuted,
+                              TextFormatFlags.Left Or TextFormatFlags.WordBreak Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPrefix)
+    End Sub
+End Class
+
+''' <summary>A numbered step inside a device card: "1  Check the modem".</summary>
+<System.ComponentModel.DesignerCategory("Code")>
+Friend Class DeviceStep
+    Inherits Control
+
+    Private ReadOnly _number As String
+
+    Public Sub New(number As Integer, text As String)
+        _number = number.ToString(CultureInfo.InvariantCulture)
+        MyBase.Text = text
+        SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw, True)
+        BackColor = Color.White
+        Height = Theme.S(26)
+        Width = Theme.S(34) + TextRenderer.MeasureText(text, Theme.Body14Semi).Width + Theme.S(8)
+    End Sub
+
+    Protected Overrides Sub OnPaint(e As PaintEventArgs)
+        Dim g As Graphics = e.Graphics
+        g.Clear(BackColor)
+        g.SmoothingMode = SmoothingMode.AntiAlias
+        Dim box As New Rectangle(0, (Height - Theme.S(22)) \ 2, Theme.S(22), Theme.S(22))
+        Using path As GraphicsPath = Theme.RoundedRect(box, Theme.S(4))
+            Using b As New SolidBrush(Theme.Maroon)
+                g.FillPath(b, path)
+            End Using
+        End Using
+        TextRenderer.DrawText(g, _number, Theme.Small12Semi, box, Color.White,
+                              TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
+        TextRenderer.DrawText(g, Text, Theme.Body14Semi, New Rectangle(box.Right + Theme.S(10), 0, Width - box.Right - Theme.S(10), Height), Theme.TextDark,
+                              TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPrefix Or TextFormatFlags.NoPadding)
+    End Sub
+End Class
+
+''' <summary>
 ''' Utilities > Devices: see whether the SMS modem, the receipt printer and the barcode scanner are
 ''' connected and working, and test each one.
 ''' </summary>
@@ -74,11 +267,11 @@ End Class
 Public Class DevicesForm
     Inherits Form
 
-    Private ReadOnly _header As New PageHeader("Devices", "Check that the SMS modem, the receipt printer and the barcode scanner are connected and working")
+    Private ReadOnly _header As New PageHeader("Devices", "Check the machines this laptop uses. Pick one below to see its status and test it.")
     Private ReadOnly _body As New FlowLayoutPanel()
 
     ' ---- SMS modem
-    Private ReadOnly _sms As New DeviceCard("SMS modem")
+    Private ReadOnly _sms As New DeviceCard("SMS modem", "sends text messages, such as the unlock code for someone who typed too many wrong passwords.")
     Private ReadOnly _smsInfo As New Label()
     Private ReadOnly _smsReply As New Label()
     Private ReadOnly _btnCheck As New MaroonButton()
@@ -96,7 +289,7 @@ Public Class DevicesForm
     Private ReadOnly _btnSave As New MaroonButton()
 
     ' ---- receipt printer
-    Private ReadOnly _prn As New DeviceCard("Receipt printer")
+    Private ReadOnly _prn As New DeviceCard("Receipt printer", "prints the customer's receipt at the till and the barcode labels for the shelves.")
     Private ReadOnly _printer As New ChoiceField("Printer", 420)
     Private ReadOnly _prnInfo As New Label()
     Private ReadOnly _btnRefresh As New MaroonButton()
@@ -105,7 +298,7 @@ Public Class DevicesForm
     Private ReadOnly _printers As New List(Of PrinterInfo)()
 
     ' ---- barcode scanner
-    Private ReadOnly _scn As New DeviceCard("Barcode scanner")
+    Private ReadOnly _scn As New DeviceCard("Barcode scanner", "reads product barcodes and loyalty cards at the till, so nobody has to type them.")
     Private ReadOnly _scanHelp As New Label()
     Private ReadOnly _scanBox As New TextBox()
     Private ReadOnly _scanLog As New Label()
@@ -116,13 +309,46 @@ Public Class DevicesForm
     Private _scanChars As Integer
 
     ' ---- email (unlock codes)
-    Private ReadOnly _mail As New DeviceCard("Email (for unlock codes)")
+    Private ReadOnly _mail As New DeviceCard("Email", "emails the unlock code to someone who typed too many wrong passwords.")
     Private ReadOnly _mailInfo As New Label()
     Private ReadOnly _btnMail As New MaroonButton()
+
+    ' ---- cash drawer
+    Private ReadOnly _drw As New DeviceCard("Cash drawer", "opens the money drawer by itself after every cash sale. When there is no sale, the cashier can open it with F8 and an Admin's approval.")
+    Private ReadOnly _drawerHow As New ChoiceField("How it is connected", 420)
+    Private ReadOnly _drawerPort As New ChoiceField("COM port", 160)
+    Private ReadOnly _drawerPin As New ChoiceField("Drawer pin", 200)
+    Private ReadOnly _drwInfo As New Label()
+    Private ReadOnly _btnOpenDrawer As New MaroonButton()
+    Private ReadOnly _btnUseDrawer As New MaroonButton()
 
     Private _status As ModemStatus
     Private _balanceText As String = "not checked yet"
     Private _balanceAmount As Decimal = -1D
+
+    ' ---- the tiles at the top: one per device; clicking one shows only that device's card
+    Private ReadOnly _strip As New Panel()
+    Private ReadOnly _tiles As DeviceTile() = {
+        New DeviceTile(ChrW(&HE8BD), "SMS modem", "Sends unlock codes by text"),
+        New DeviceTile(ChrW(&HE715), "Email", "Sends unlock codes by email"),
+        New DeviceTile(ChrW(&HE749), "Receipt printer", "Prints receipts and labels"),
+        New DeviceTile(ChrW(&HED14), "Barcode scanner", "Reads barcodes at the till"),
+        New DeviceTile(ChrW(&HE825), "Cash drawer", "Opens after cash sales")}
+    Private _cards As DeviceCard()
+    Private _open As Integer
+
+    ' ---- the numbered steps inside each card
+    Private ReadOnly _stepSms1 As New DeviceStep(1, "Check the modem")
+    Private ReadOnly _stepSms2 As New DeviceStep(2, "Load balance settings")
+    Private ReadOnly _stepMail1 As New DeviceStep(1, "Set up the email account")
+    Private ReadOnly _stepPrn1 As New DeviceStep(1, "Pick the printer")
+    Private ReadOnly _stepPrn2 As New DeviceStep(2, "Test it")
+    Private ReadOnly _stepPrn3 As New DeviceStep(3, "Use it on this laptop")
+    Private ReadOnly _stepScn1 As New DeviceStep(1, "Scan a code in the box")
+    Private ReadOnly _stepScn2 As New DeviceStep(2, "Check the result")
+    Private ReadOnly _stepDrw1 As New DeviceStep(1, "How it is connected")
+    Private ReadOnly _stepDrw2 As New DeviceStep(2, "Test it")
+    Private ReadOnly _stepDrw3 As New DeviceStep(3, "Use it on this laptop")
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
@@ -142,11 +368,36 @@ Public Class DevicesForm
         BuildPrinter()
         BuildScanner()
         BuildMail()
+        BuildDrawer()
 
-        For Each c As Control In New Control() {_sms, _mail, _prn, _scn}
-            c.Margin = New Padding(0, 0, 0, Theme.S(12))
-            _body.Controls.Add(c)
+        _sms.Controls.Add(_stepSms1)
+        _sms.Controls.Add(_stepSms2)
+        _mail.Controls.Add(_stepMail1)
+        _prn.Controls.Add(_stepPrn1)
+        _prn.Controls.Add(_stepPrn2)
+        _prn.Controls.Add(_stepPrn3)
+        _scn.Controls.Add(_stepScn1)
+        _scn.Controls.Add(_stepScn2)
+        _drw.Controls.Add(_stepDrw1)
+        _drw.Controls.Add(_stepDrw2)
+        _drw.Controls.Add(_stepDrw3)
+
+        _strip.BackColor = Theme.PageBack
+        _strip.Margin = New Padding(0, 0, 0, Theme.S(14))
+        _body.Controls.Add(_strip)
+
+        _cards = New DeviceCard() {_sms, _mail, _prn, _scn, _drw}
+        For i As Integer = 0 To _cards.Length - 1
+            Dim index As Integer = i
+            Dim tile As DeviceTile = _tiles(i)
+            tile.SetStatus(_cards(i).StatusText, _cards(i).StatusKind)
+            AddHandler _cards(i).StatusChanged, Sub(text As String, kind As String) tile.SetStatus(text, kind)
+            AddHandler tile.Click, Sub(s, e) OpenDevice(index)
+            _strip.Controls.Add(tile)
+            _cards(i).Margin = New Padding(0, 0, 0, Theme.S(12))
+            _body.Controls.Add(_cards(i))
         Next
+        OpenDevice(0)
 
         Controls.Add(_body)
         Controls.Add(_header)
@@ -182,52 +433,105 @@ Public Class DevicesForm
     ''' </summary>
     Private Sub LayoutCards()
         If _laying Then Return
+        If _cards Is Nothing Then Return            ' still being built
         _laying = True
         Try
-            Dim w As Integer = Math.Max(Theme.S(640), _body.ClientSize.Width - _body.Padding.Horizontal)
+            Dim w As Integer = Math.Max(Theme.S(780), _body.ClientSize.Width - _body.Padding.Horizontal)
             Dim p As Integer = Theme.S(22)
             Dim inner As Integer = w - 2 * p - Theme.S(3)
             Dim gap As Integer = Theme.S(12)
+            Dim stepGap As Integer = Theme.S(20)
+            Dim indent As Integer = p + Theme.S(32)          ' what belongs to a step lines up with its text
+            Dim stepInner As Integer = w - indent - p - Theme.S(3)
 
-            ' SMS modem
-            Dim y As Integer = _sms.ContentTop
-            _smsInfo.SetBounds(p, y, inner, TextHeight(_smsInfo, inner))
-            y = PlaceRow(p, _smsInfo.Bottom + gap, _btnCheck, _btnBalance, _btnTest)
-            _smsReply.SetBounds(p, y + Theme.S(6), inner, If(_smsReply.Text.Length = 0, 0, TextHeight(_smsReply, inner)))
-            _cfgHead.Location = New Point(p, _smsReply.Bottom + Theme.S(14))
-            _lnkGlobe.Location = New Point(p, _cfgHead.Bottom + Theme.S(4))
+            ' the tiles: four across, the same width each
+            Dim tileGap As Integer = Theme.S(12)
+            Dim tileW As Integer = (w - Theme.S(3) - tileGap * (_tiles.Length - 1)) \ _tiles.Length
+            For i As Integer = 0 To _tiles.Length - 1
+                _tiles(i).SetBounds(i * (tileW + tileGap), 0, tileW, _tiles(i).Height)
+            Next
+            _strip.Size = New Size(w, _tiles(0).Height)
+
+            For Each c As DeviceCard In _cards
+                c.Width = w
+                c.LayoutPurpose(w)
+            Next
+
+            ' SMS modem: 1 check the modem (and the load, and a test text), 2 how the load is checked
+            _stepSms1.Location = New Point(p, _sms.ContentTop)
+            _smsInfo.SetBounds(indent, _stepSms1.Bottom + Theme.S(8), stepInner, TextHeight(_smsInfo, stepInner))
+            Dim y As Integer = PlaceRow(indent, _smsInfo.Bottom + gap, _btnCheck, _btnBalance, _btnTest)
+            _smsReply.SetBounds(indent, y + Theme.S(6), stepInner, If(_smsReply.Text.Length = 0, 0, TextHeight(_smsReply, stepInner)))
+            _stepSms2.Location = New Point(p, _smsReply.Bottom + stepGap)
+            _cfgHead.SetBounds(indent, _stepSms2.Bottom + Theme.S(6), stepInner, TextHeight(_cfgHead, stepInner))
+            _lnkGlobe.Location = New Point(indent, _cfgHead.Bottom + Theme.S(4))
             _lnkSmart.Location = New Point(_lnkGlobe.Right + Theme.S(24), _lnkGlobe.Top)
-            _cfgFlow.Width = inner
-            _cfgFlow.Location = New Point(p, _lnkGlobe.Bottom + Theme.S(8))
-            _cfgFlow.Height = _cfgFlow.GetPreferredSize(New Size(inner, 0)).Height
-            _sms.Width = w
+            _cfgFlow.Width = stepInner
+            _cfgFlow.Location = New Point(indent, _lnkGlobe.Bottom + Theme.S(8))
+            _cfgFlow.Height = _cfgFlow.GetPreferredSize(New Size(stepInner, 0)).Height
             _sms.Height = _cfgFlow.Bottom + Theme.S(14) + Theme.S(3)
 
-            ' email
-            _mailInfo.SetBounds(p, _mail.ContentTop, inner, TextHeight(_mailInfo, inner))
-            _btnMail.Location = New Point(p, _mailInfo.Bottom + gap)
-            _mail.Width = w
+            ' email: 1 set up the account
+            _stepMail1.Location = New Point(p, _mail.ContentTop)
+            _mailInfo.SetBounds(indent, _stepMail1.Bottom + Theme.S(8), stepInner, TextHeight(_mailInfo, stepInner))
+            _btnMail.Location = New Point(indent, _mailInfo.Bottom + gap)
             _mail.Height = _btnMail.Bottom + Theme.S(20) + Theme.S(3)
 
-            ' receipt printer
-            _printer.Location = New Point(p, _prn.ContentTop)
-            _prnInfo.SetBounds(p, _printer.Bottom + Theme.S(8), inner, TextHeight(_prnInfo, inner))
-            Dim pb As Integer = PlaceRow(p, _prnInfo.Bottom + gap, _btnRefresh, _btnPrintTest, _btnUsePrinter)
-            _prn.Width = w
-            _prn.Height = pb + Theme.S(20) + Theme.S(3)
+            ' receipt printer: 1 pick it, 2 test it, 3 use it
+            _stepPrn1.Location = New Point(p, _prn.ContentTop)
+            _printer.Location = New Point(indent, _stepPrn1.Bottom + Theme.S(4))
+            _btnRefresh.Location = New Point(_printer.Right + Theme.S(10), _printer.Bottom - _btnRefresh.Height - Theme.S(2))
+            _prnInfo.SetBounds(indent, _printer.Bottom + Theme.S(8), stepInner, TextHeight(_prnInfo, stepInner))
+            _stepPrn2.Location = New Point(p, _prnInfo.Bottom + stepGap)
+            _btnPrintTest.Location = New Point(indent, _stepPrn2.Bottom + Theme.S(8))
+            _stepPrn3.Location = New Point(p, _btnPrintTest.Bottom + stepGap)
+            _btnUsePrinter.Location = New Point(indent, _stepPrn3.Bottom + Theme.S(8))
+            _prn.Height = _btnUsePrinter.Bottom + Theme.S(20) + Theme.S(3)
 
-            ' barcode scanner
-            _scanHelp.SetBounds(p, _scn.ContentTop, inner, TextHeight(_scanHelp, inner))
-            _scanBox.Location = New Point(p, _scanHelp.Bottom + Theme.S(8))
-            _scanBox.Width = Math.Min(Theme.S(520), inner)
-            _scanLog.SetBounds(p, _scanBox.Bottom + gap, inner, TextHeight(_scanLog, inner))
-            _scanHints.SetBounds(p, _scanLog.Bottom + Theme.S(8), inner, TextHeight(_scanHints, inner))
-            _btnClearScan.Location = New Point(p, _scanHints.Bottom + gap)
-            _scn.Width = w
+            ' barcode scanner: 1 scan into the box, 2 see what was read
+            _stepScn1.Location = New Point(p, _scn.ContentTop)
+            _scanHelp.SetBounds(indent, _stepScn1.Bottom + Theme.S(6), stepInner, TextHeight(_scanHelp, stepInner))
+            _scanBox.Location = New Point(indent, _scanHelp.Bottom + Theme.S(8))
+            _scanBox.Width = Math.Min(Theme.S(520), stepInner)
+            _stepScn2.Location = New Point(p, _scanBox.Bottom + stepGap)
+            _scanLog.SetBounds(indent, _stepScn2.Bottom + Theme.S(6), stepInner, TextHeight(_scanLog, stepInner))
+            _scanHints.SetBounds(indent, _scanLog.Bottom + Theme.S(8), stepInner, TextHeight(_scanHints, stepInner))
+            _btnClearScan.Location = New Point(indent, _scanHints.Bottom + gap)
             _scn.Height = _btnClearScan.Bottom + Theme.S(20) + Theme.S(3)
+
+            ' cash drawer: 1 how it is connected, 2 test it, 3 use it
+            _stepDrw1.Location = New Point(p, _drw.ContentTop)
+            _drawerHow.Location = New Point(indent, _stepDrw1.Bottom + Theme.S(4))
+            Dim dx As Integer = indent
+            Dim dy As Integer = _drawerHow.Bottom + Theme.S(6)
+            Dim drwHow As String = ChosenConnection()
+            If drwHow = CashDrawerRules.ViaSerial Then
+                _drawerPort.Location = New Point(dx, dy)
+                dx = _drawerPort.Right + Theme.S(14)
+            End If
+            _drawerPin.Location = New Point(dx, dy)
+            Dim drwTop As Integer = If(drwHow <> CashDrawerRules.NoDrawer, _drawerPin.Bottom, _drawerHow.Bottom)
+            _drwInfo.SetBounds(indent, drwTop + Theme.S(8), stepInner, TextHeight(_drwInfo, stepInner))
+            _stepDrw2.Location = New Point(p, _drwInfo.Bottom + stepGap)
+            _btnOpenDrawer.Location = New Point(indent, _stepDrw2.Bottom + Theme.S(8))
+            _stepDrw3.Location = New Point(p, _btnOpenDrawer.Bottom + stepGap)
+            _btnUseDrawer.Location = New Point(indent, _stepDrw3.Bottom + Theme.S(8))
+            _drw.Height = _btnUseDrawer.Bottom + Theme.S(20) + Theme.S(3)
         Finally
             _laying = False
         End Try
+    End Sub
+
+    ''' <summary>Shows one device's card under the tiles (the others are hidden) and outlines its tile.</summary>
+    Private Sub OpenDevice(index As Integer)
+        _open = index
+        For i As Integer = 0 To _cards.Length - 1
+            _tiles(i).Selected = (i = index)
+            _cards(i).Visible = (i = index)
+        Next
+        LayoutCards()
+        ' the scanner test needs the cursor in its box: put it there straight away
+        If _cards(index) Is _scn AndAlso _scanBox.CanFocus Then _scanBox.Focus()
     End Sub
 
     ''' <summary>A text that can grow: the cards are laid out again when it changes.</summary>
@@ -278,10 +582,11 @@ Public Class DevicesForm
         _smsReply.Location = New Point(Theme.S(20), Theme.S(266))
         _smsReply.Size = New Size(Theme.S(800), Theme.S(46))
 
-        _cfgHead.AutoSize = True
+        _cfgHead.AutoSize = False
+        _cfgHead.UseMnemonic = False
         _cfgHead.Font = Theme.Small12Semi
         _cfgHead.ForeColor = Theme.TextMuted
-        _cfgHead.Text = "HOW TO CHECK THE LOAD  (ask the SIM provider if unsure)"
+        _cfgHead.Text = "How this laptop asks the SIM provider for the load left. Pick your provider, or type it in (ask the provider if unsure):"
         _cfgHead.Location = New Point(Theme.S(20), Theme.S(322))
 
         For Each lk As LinkLabel In New LinkLabel() {_lnkGlobe, _lnkSmart}
@@ -858,6 +1163,161 @@ Public Class DevicesForm
             f.ShowDialog(Me)
         End Using
         ShowMailStatus()
+    End Sub
+
+    ' ------------------------------------------------------------------ cash drawer
+    Private Const HowNone As String = "No cash drawer on this laptop"
+    Private Const HowPrinter As String = "Plugged into the receipt printer (most drawers)"
+    Private Const HowSerial As String = "Its own cable to the laptop (COM port)"
+    Private Const PinTwo As String = "Pin 2 (most drawers)"
+    Private Const PinFive As String = "Pin 5"
+
+    Private Sub BuildDrawer()
+        _drawerHow.SetChoices(New String() {HowNone, HowPrinter, HowSerial})
+        _drawerPin.SetChoices(New String() {PinTwo, PinFive})
+        AddHandler _drawerHow.ValueChanged, AddressOf OnDrawerChoice
+        AddHandler _drawerPort.ValueChanged, AddressOf OnDrawerChoice
+        AddHandler _drawerPin.ValueChanged, AddressOf OnDrawerChoice
+
+        _drwInfo.AutoSize = False
+        _drwInfo.Font = Theme.Body14
+        _drwInfo.ForeColor = Theme.TextDark
+        _drwInfo.BackColor = Color.White
+        _drwInfo.UseMnemonic = False
+        Grows(_drwInfo)
+
+        _btnOpenDrawer.Text = "Open drawer now"
+        RecordHeader.StyleSmall(_btnOpenDrawer)
+        AddHandler _btnOpenDrawer.Click, AddressOf OnOpenDrawer
+
+        _btnUseDrawer.Text = "Save for this laptop"
+        _btnUseDrawer.MakeSecondary()
+        RecordHeader.StyleSmall(_btnUseDrawer)
+        AddHandler _btnUseDrawer.Click, AddressOf OnUseDrawer
+
+        For Each c As Control In New Control() {_drawerHow, _drawerPort, _drawerPin, _drwInfo, _btnOpenDrawer, _btnUseDrawer}
+            _drw.Controls.Add(c)
+        Next
+        LoadDrawer()
+    End Sub
+
+    ''' <summary>Shows what is saved for this laptop.</summary>
+    Private Sub LoadDrawer()
+        Dim ports As New List(Of String)(System.IO.Ports.SerialPort.GetPortNames())
+        Dim saved As String = CashDrawer.ComPort
+        If saved.Length > 0 AndAlso Not ports.Contains(saved) Then ports.Add(saved)
+        ports.Sort(StringComparer.OrdinalIgnoreCase)
+        If ports.Count = 0 Then ports.Add("(no COM port found)")
+        _drawerPort.SetChoices(ports.ToArray())
+        If saved.Length > 0 Then _drawerPort.Value = saved
+
+        Select Case CashDrawer.Connection
+            Case CashDrawerRules.ViaPrinter : _drawerHow.Value = HowPrinter
+            Case CashDrawerRules.ViaSerial : _drawerHow.Value = HowSerial
+            Case Else : _drawerHow.Value = HowNone
+        End Select
+        _drawerPin.Value = If(CashDrawer.Pin = 5, PinFive, PinTwo)
+        ShowDrawer()
+        If CashDrawer.IsSetUp Then
+            _drw.SetStatus("Set up", "ok")
+        Else
+            _drw.SetStatus("Not set up", "idle")
+        End If
+    End Sub
+
+    Private Function ChosenConnection() As String
+        Select Case _drawerHow.Value
+            Case HowPrinter : Return CashDrawerRules.ViaPrinter
+            Case HowSerial : Return CashDrawerRules.ViaSerial
+            Case Else : Return CashDrawerRules.NoDrawer
+        End Select
+    End Function
+
+    Private Function ChosenPort() As String
+        Return If(_drawerPort.Value.StartsWith("(", StringComparison.Ordinal), "", _drawerPort.Value)
+    End Function
+
+    Private Function ChosenPin() As Integer
+        Return If(_drawerPin.Value = PinFive, 5, 2)
+    End Function
+
+    Private Sub OnDrawerChoice()
+        ShowDrawer()
+    End Sub
+
+    ''' <summary>Shows only the choices that apply, and says in words what will happen.</summary>
+    Private Sub ShowDrawer()
+        Dim how As String = ChosenConnection()
+        _drawerPort.Visible = (how = CashDrawerRules.ViaSerial)
+        _drawerPin.Visible = (how <> CashDrawerRules.NoDrawer)
+        _btnOpenDrawer.Enabled = (how <> CashDrawerRules.NoDrawer)
+        Select Case how
+            Case CashDrawerRules.ViaPrinter
+                Dim printer As String = LocalDevices.ReceiptPrinter
+                _drwInfo.Text = "The drawer's cable goes into the back of the receipt printer (the small phone-style socket). " &
+                                "The printer opens it, so it uses the printer chosen under Receipt printer: " &
+                                If(printer.Length > 0, printer, "the Windows default printer") & "."
+            Case CashDrawerRules.ViaSerial
+                _drwInfo.Text = "The drawer has its own cable to the laptop. Pick the COM port Windows gave it " &
+                                "(Device Manager > Ports shows it; a USB drawer usually gets one too)."
+            Case Else
+                _drwInfo.Text = "Sales work the same without a drawer. Pick how it is connected once one is plugged in."
+        End Select
+        LayoutCards()
+    End Sub
+
+    Private Sub OnOpenDrawer(sender As Object, e As EventArgs)
+        Dim how As String = ChosenConnection()
+        Dim port As String = ChosenPort()
+        Dim pin As Integer = ChosenPin()
+        _btnOpenDrawer.Enabled = False
+        _drw.SetStatus("Opening...", "idle")
+        RunAsync(Of String)(
+            Function()
+                Try
+                    CashDrawer.Open(how, port, pin)
+                    Return ""
+                Catch ex As Exception
+                    Return ex.Message
+                End Try
+            End Function,
+            Sub(err As String)
+                _btnOpenDrawer.Enabled = True
+                If err Is Nothing OrElse err.Length > 0 Then
+                    _drw.SetStatus("Test failed", "bad")
+                    Notify(Me, "Devices", "The drawer could not be opened:" & Environment.NewLine & If(err, "unknown error"), MessageBoxIcon.Warning)
+                Else
+                    _drw.SetStatus("Signal sent", "ok")
+                    AuditLog.Write("DEVICE_TEST", "Devices", "Opened the cash drawer to test it")
+                    Notify(Me, "Devices", "The signal was sent to the drawer." & Environment.NewLine &
+                           "If it did not open, try the other pin, check the cable, and that the drawer is not locked with its key.",
+                           MessageBoxIcon.Information)
+                End If
+            End Sub)
+    End Sub
+
+    Private Sub OnUseDrawer(sender As Object, e As EventArgs)
+        Dim how As String = ChosenConnection()
+        If how = CashDrawerRules.ViaSerial AndAlso ChosenPort().Length = 0 Then
+            Notify(Me, "Devices", "Pick the drawer's COM port first.", MessageBoxIcon.Information)
+            Return
+        End If
+        Try
+            CashDrawer.Connection = how
+            CashDrawer.ComPort = If(how = CashDrawerRules.ViaSerial, ChosenPort(), "")
+            CashDrawer.Pin = ChosenPin()
+            AuditLog.Write("EDIT", "Devices", If(how = CashDrawerRules.NoDrawer, "This laptop has no cash drawer",
+                           "This laptop's cash drawer: " & _drawerHow.Value & If(how = CashDrawerRules.ViaSerial, " " & ChosenPort(), "") & ", pin " & ChosenPin().ToString()))
+            If CashDrawer.IsSetUp Then
+                _drw.SetStatus("Set up", "ok")
+            Else
+                _drw.SetStatus("Not set up", "idle")
+            End If
+            Notify(Me, "Devices", If(CashDrawer.IsSetUp, "Saved. The drawer now opens after every cash sale on this laptop.", "Saved. This laptop has no cash drawer."),
+                   MessageBoxIcon.Information)
+        Catch ex As Exception
+            Notify(Me, "Devices", "Could not save: " & ex.Message, MessageBoxIcon.Warning)
+        End Try
     End Sub
 
     Protected Overrides Sub OnShown(e As EventArgs)

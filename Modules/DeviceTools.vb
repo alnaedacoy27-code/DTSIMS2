@@ -225,6 +225,146 @@ Public Module PrinterTools
 
 End Module
 
+''' <summary>
+''' The cash drawer on THIS laptop: how it is connected (kept in devices.cfg like the printer) and opening it.
+''' The signal itself comes from CashDrawerRules.KickBytes.
+''' </summary>
+Public Module CashDrawer
+
+    ''' <summary>How the drawer is connected: CashDrawerRules.NoDrawer, ViaPrinter or ViaSerial.</summary>
+    Public Property Connection As String
+        Get
+            Return CashDrawerRules.NormalizeConnection(LocalDevices.GetValue("drawer_connection"))
+        End Get
+        Set(v As String)
+            LocalDevices.SetValue("drawer_connection", CashDrawerRules.NormalizeConnection(v))
+        End Set
+    End Property
+
+    ''' <summary>The COM port of a drawer with its own cable ("COM3").</summary>
+    Public Property ComPort As String
+        Get
+            Return LocalDevices.GetValue("drawer_port")
+        End Get
+        Set(v As String)
+            LocalDevices.SetValue("drawer_port", If(v, "").Trim())
+        End Set
+    End Property
+
+    ''' <summary>The pin the drawer listens on: 2 (almost all drawers) or 5.</summary>
+    Public Property Pin As Integer
+        Get
+            Return CashDrawerRules.NormalizePin(LocalDevices.GetValue("drawer_pin"))
+        End Get
+        Set(v As Integer)
+            LocalDevices.SetValue("drawer_pin", CashDrawerRules.NormalizePin(v.ToString()).ToString())
+        End Set
+    End Property
+
+    Public ReadOnly Property IsSetUp As Boolean
+        Get
+            Return Connection <> CashDrawerRules.NoDrawer
+        End Get
+    End Property
+
+    ''' <summary>Opens the drawer as set up on this laptop. Throws, with a plain reason, when it cannot.</summary>
+    Public Sub Open()
+        Open(Connection, ComPort, Pin)
+    End Sub
+
+    ''' <summary>Opens a drawer connected this way (the Devices screen tests a choice before it is saved).</summary>
+    Public Sub Open(how As String, port As String, drawerPin As Integer)
+        Dim bytes As Byte() = CashDrawerRules.KickBytes(drawerPin)
+        Select Case CashDrawerRules.NormalizeConnection(how)
+            Case CashDrawerRules.ViaPrinter
+                Dim printer As String = LocalDevices.ReceiptPrinter
+                If printer.Length = 0 Then
+                    Try
+                        printer = New PrinterSettings().PrinterName
+                    Catch
+                        printer = ""
+                    End Try
+                End If
+                If printer.Length = 0 Then Throw New InvalidOperationException("No receipt printer is chosen on this laptop. Pick one under Receipt printer first.")
+                RawPrinter.Send(printer, bytes)
+            Case CashDrawerRules.ViaSerial
+                If String.IsNullOrWhiteSpace(port) Then Throw New InvalidOperationException("Pick the drawer's COM port first.")
+                Using sp As New System.IO.Ports.SerialPort(port.Trim(), 9600, Parity.None, 8, StopBits.One)
+                    sp.WriteTimeout = 2000
+                    sp.Open()
+                    sp.Write(bytes, 0, bytes.Length)
+                End Using
+            Case Else
+                Throw New InvalidOperationException("No cash drawer is set up on this laptop.")
+        End Select
+    End Sub
+
+End Module
+
+''' <summary>Sends bytes straight to a Windows printer, as they are (how a receipt printer is told to open its drawer).</summary>
+Friend Module RawPrinter
+
+    <System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, CharSet:=System.Runtime.InteropServices.CharSet.Unicode)>
+    Private Class DOCINFO
+        Public pDocName As String
+        Public pOutputFile As String
+        Public pDataType As String
+    End Class
+
+    <System.Runtime.InteropServices.DllImport("winspool.drv", CharSet:=System.Runtime.InteropServices.CharSet.Unicode, SetLastError:=True)>
+    Private Function OpenPrinter(pPrinterName As String, ByRef phPrinter As IntPtr, pDefault As IntPtr) As Boolean
+    End Function
+
+    <System.Runtime.InteropServices.DllImport("winspool.drv", SetLastError:=True)>
+    Private Function ClosePrinter(hPrinter As IntPtr) As Boolean
+    End Function
+
+    <System.Runtime.InteropServices.DllImport("winspool.drv", CharSet:=System.Runtime.InteropServices.CharSet.Unicode, SetLastError:=True)>
+    Private Function StartDocPrinter(hPrinter As IntPtr, level As Integer, <System.Runtime.InteropServices.In> di As DOCINFO) As Integer
+    End Function
+
+    <System.Runtime.InteropServices.DllImport("winspool.drv", SetLastError:=True)>
+    Private Function EndDocPrinter(hPrinter As IntPtr) As Boolean
+    End Function
+
+    <System.Runtime.InteropServices.DllImport("winspool.drv", SetLastError:=True)>
+    Private Function StartPagePrinter(hPrinter As IntPtr) As Boolean
+    End Function
+
+    <System.Runtime.InteropServices.DllImport("winspool.drv", SetLastError:=True)>
+    Private Function EndPagePrinter(hPrinter As IntPtr) As Boolean
+    End Function
+
+    <System.Runtime.InteropServices.DllImport("winspool.drv", SetLastError:=True)>
+    Private Function WritePrinter(hPrinter As IntPtr, pBytes As Byte(), dwCount As Integer, ByRef dwWritten As Integer) As Boolean
+    End Function
+
+    Public Sub Send(printerName As String, bytes As Byte())
+        Dim h As IntPtr = IntPtr.Zero
+        If Not OpenPrinter(printerName, h, IntPtr.Zero) Then
+            Throw New InvalidOperationException("Windows could not open the printer '" & printerName & "'.")
+        End If
+        Try
+            Dim di As New DOCINFO()
+            di.pDocName = "DARWIN TRADING cash drawer"
+            di.pDataType = "RAW"
+            If StartDocPrinter(h, 1, di) = 0 Then Throw New InvalidOperationException("The printer '" & printerName & "' did not accept the signal.")
+            Try
+                StartPagePrinter(h)
+                Dim written As Integer
+                Dim ok As Boolean = WritePrinter(h, bytes, bytes.Length, written)
+                EndPagePrinter(h)
+                If Not ok OrElse written <> bytes.Length Then Throw New InvalidOperationException("The signal could not be sent to the printer '" & printerName & "'.")
+            Finally
+                EndDocPrinter(h)
+            End Try
+        Finally
+            ClosePrinter(h)
+        End Try
+    End Sub
+
+End Module
+
 Public Module ScannerTools
 
     ''' <summary>Devices Windows lists that look like a barcode scanner (many scanners pose as a plain keyboard and cannot be told apart).</summary>

@@ -54,6 +54,7 @@ Public Class PosForm
     Private ReadOnly _lblCartTitle As New Label()
     Private ReadOnly _lblCartMsg As New Label()
     Private ReadOnly _lnkClear As New LinkLabel()
+    Private ReadOnly _lnkDrawer As New LinkLabel()
     Private ReadOnly _cartList As New FlowLayoutPanel()
     Private ReadOnly _cartEmpty As New Label()
     Private ReadOnly _summary As New Panel()
@@ -84,6 +85,8 @@ Public Class PosForm
     Private ReadOnly _payMethod As New ComboBox()
     Private _methods As New List(Of PaymentMethod)()
     Private _lastPayText As String = ""
+    Private _lastPaidCash As Boolean
+    Private ReadOnly _hasDrawer As Boolean = CashDrawer.IsSetUp
     ' one token per checkout: pressing Done again for the same cart sends the same one, so a sale is never saved twice
     Private _saleToken As String = Guid.NewGuid().ToString("N")
 
@@ -429,9 +432,22 @@ Public Class PosForm
         _lnkClear.Cursor = Cursors.Hand
         AddHandler _lnkClear.LinkClicked, AddressOf OnClearAll
 
+        ' open the cash drawer without a sale (only on a laptop that has one; an Admin approves)
+        _lnkDrawer.AutoSize = True
+        _lnkDrawer.Font = Theme.FontBase
+        _lnkDrawer.LinkColor = Theme.Maroon
+        _lnkDrawer.ActiveLinkColor = Theme.MaroonDark
+        _lnkDrawer.VisitedLinkColor = Theme.Maroon
+        _lnkDrawer.LinkBehavior = LinkBehavior.HoverUnderline
+        _lnkDrawer.Cursor = Cursors.Hand
+        _lnkDrawer.Text = DrawerLinkText()
+        _lnkDrawer.Visible = _hasDrawer
+        AddHandler _lnkDrawer.LinkClicked, Sub(s, e) OpenDrawerNoSale()
+
         _cartHead.Controls.Add(_lblCartTitle)
         _cartHead.Controls.Add(_lblCartMsg)
         _cartHead.Controls.Add(_lnkClear)
+        _cartHead.Controls.Add(_lnkDrawer)
         AddHandler _cartHead.Resize, AddressOf OnCartHeadResize
 
         _cartList.Dock = DockStyle.Fill
@@ -458,7 +474,9 @@ Public Class PosForm
 
     Private Sub OnCartHeadResize(sender As Object, e As EventArgs)
         _lnkClear.Location = New Point(_cartHead.ClientSize.Width - Theme.S(16) - _lnkClear.Width, Theme.S(22))
-        _lblCartMsg.Width = Math.Max(Theme.S(60), _lnkClear.Left - _lblCartMsg.Left - Theme.S(8))
+        _lnkDrawer.Location = New Point(_lnkClear.Left - Theme.S(18) - _lnkDrawer.Width, Theme.S(22))
+        Dim rightEdge As Integer = If(_hasDrawer, _lnkDrawer.Left, _lnkClear.Left)
+        _lblCartMsg.Width = Math.Max(Theme.S(60), rightEdge - _lblCartMsg.Left - Theme.S(8))
     End Sub
 
     Private Sub OnCartListSize(sender As Object, e As EventArgs)
@@ -1661,6 +1679,8 @@ Public Class PosForm
         Dim pay As PaymentMethod = SelectedPayMethod()
         _lastPayText = ""
         If pay IsNot Nothing Then req.PaymentMethodId = pay.Id
+        ' cash goes into the drawer only when the customer pays cash (not GCash / Maya / bank, not all with points)
+        _lastPaidCash = Not PayingNonCash() AndAlso CashDue() > 0D
         If PayingNonCash() Then
             Using dlg As New PaymentConfirmDialog(pay, CashDue())
                 If dlg.ShowDialog(OwnerOf(Me)) <> DialogResult.OK Then Return
@@ -1713,6 +1733,7 @@ Public Class PosForm
         Dim total As Decimal = _totals.Total
 
         AuditLog.Write("SALE", "POS", "Sale " & outcome.ReceiptNo & ": " & itemCount.ToString() & " item(s), total " & Currency.Format(total) & _lastPayText)
+        If CashDrawerRules.OpensAfterSale(CashDrawer.Connection, _lastPaidCash) Then OpenDrawerInBackground()
         If special > 0D Then
             AuditLog.Write("SPECIAL_PRICE", "POS", "Special price on " & outcome.ReceiptNo & ": " & Currency.Format(special) &
                            " off, approved by " & approver & " (cashier " & AppSession.FullName & ")")
@@ -1828,6 +1849,50 @@ Public Class PosForm
         LoadTiles()
     End Sub
 
+    ' ------------------------------------------------------------------ cash drawer
+    Private Function DrawerLinkText() As String
+        Dim k As Keys = ShortcutKeys.KeyFor(ShortcutRules.PosDrawerKey)
+        Return If(k = Keys.None, "Open drawer", "Open drawer (" & ShortcutRules.Format(k) & ")")
+    End Function
+
+    ''' <summary>After a cash sale: opens the drawer without making the cashier wait; a drawer that does not answer only gives a short note.</summary>
+    Private Sub OpenDrawerInBackground()
+        Task.Run(Function() TryOpenDrawer()).ContinueWith(
+            Sub(t As Task(Of String))
+                Try
+                    If IsDisposed OrElse Not IsHandleCreated Then Return
+                    Dim err As String = If(t.IsFaulted, "unknown error", t.Result)
+                    If err.Length > 0 Then BeginInvoke(New Action(Sub() Toast("The cash drawer did not open: " & err)))
+                Catch ex As InvalidOperationException
+                    ' the POS was closed meanwhile
+                End Try
+            End Sub)
+    End Sub
+
+    ''' <summary>Opens the drawer; returns "" when the signal was sent, otherwise why not.</summary>
+    Private Shared Function TryOpenDrawer() As String
+        Try
+            CashDrawer.Open()
+            Return ""
+        Catch ex As Exception
+            Return ex.Message
+        End Try
+    End Function
+
+    ''' <summary>Opens the drawer when there is no sale (to give change, for example). An Admin approves; it goes in the audit trail.</summary>
+    Private Sub OpenDrawerNoSale()
+        If Not _hasDrawer Then Return
+        Dim approver As String = ""
+        If Not PriceChangeApproval.Ask(Me, "Open the cash drawer without a sale.", "POS", "drawer opening without a sale", approver) Then Return
+        Dim err As String = TryOpenDrawer()
+        If err.Length > 0 Then
+            Notify(Me, "POS", "The cash drawer could not be opened:" & Environment.NewLine & err, MessageBoxIcon.Warning)
+            Return
+        End If
+        AuditLog.Write("DRAWER_OPEN", "POS", "Cash drawer opened without a sale by " & AppSession.FullName & ", approved by " & approver)
+        Toast("Cash drawer opened.")
+    End Sub
+
     ' ------------------------------------------------------------------ keyboard
     Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
         ' the Box key (F4 unless the person changed it): turns box mode on or off while the cart is showing
@@ -1835,6 +1900,12 @@ Public Class PosForm
             Dim boxKey As Keys = ShortcutKeys.KeyFor(ShortcutRules.PosBoxKey)
             If boxKey <> Keys.None AndAlso keyData = boxKey Then
                 ToggleBoxMode()
+                Return True
+            End If
+            ' the drawer key (F8 unless changed): open the cash drawer without a sale
+            Dim drawerKey As Keys = ShortcutKeys.KeyFor(ShortcutRules.PosDrawerKey)
+            If _hasDrawer AndAlso drawerKey <> Keys.None AndAlso keyData = drawerKey Then
+                OpenDrawerNoSale()
                 Return True
             End If
         End If

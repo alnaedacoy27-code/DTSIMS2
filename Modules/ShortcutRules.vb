@@ -34,6 +34,9 @@ Public Module ShortcutRules
     ''' <summary>The POS key that sells the next item scanned or tapped by the box.</summary>
     Public Const PosBoxKey As String = "pos_box"
 
+    ''' <summary>The POS key that opens the cash drawer without a sale (an Admin approves).</summary>
+    Public Const PosDrawerKey As String = "pos_drawer"
+
     ''' <summary>Home first, then every module screen in menu order, then the keys used inside the POS. The factory keys are the ones the system always had.</summary>
     Public Function Actions() As List(Of ShortcutAction)
         Dim l As New List(Of ShortcutAction)()
@@ -45,6 +48,7 @@ Public Module ShortcutRules
         Next
         ' works only while the POS is open (the module keys are off there)
         l.Add(New ShortcutAction(PosBoxKey, "POS", "POS: sell the next item by the box", Keys.F4))
+        l.Add(New ShortcutAction(PosDrawerKey, "POS", "POS: open the cash drawer (no sale)", Keys.F8))
         Return l
     End Function
 
