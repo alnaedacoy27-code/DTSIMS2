@@ -43,7 +43,7 @@ Public Module ProductLookup
     ''' <summary>name, measurement, category, barcode, qty_on_hand, cost_price, selling_price (or Nothing).</summary>
     Public Function GetBrief(productId As Integer) As DataRow
         Dim dt As DataTable = Db.Table(
-            "SELECT p.id, p.name, p.measurement, p.unit, p.barcode, c.name AS category, p.qty_on_hand, p.cost_price, p.selling_price " &
+            "SELECT p.id, p.name, p.measurement, p.unit, p.barcode, c.name AS category, p.qty_on_hand, p.cost_price, p.selling_price, p.box_size " &
             "FROM products p INNER JOIN categories c ON c.id = p.category_id WHERE p.id = @id", Db.Params("@id", productId))
         If dt.Rows.Count = 0 Then Return Nothing
         Return dt.Rows(0)
@@ -144,7 +144,7 @@ Public Module DeliveryRepository
     Public Function GetItems(batchId As Integer) As DataTable
         Dim dt As DataTable = Db.Table(
             "SELECT di.id, di.product_id, p.name, p.measurement, p.unit, p.barcode, c.name AS category, di.qty, di.qty_remaining, " &
-            "di.cost_price, di.cost_mode, di.pack_size, di.entered_cost, di.selling_price, di.line_cost, di.expected_profit, " &
+            "di.cost_price, di.cost_mode, di.pack_size, di.entered_cost, di.weight_kg, di.selling_price, di.line_cost, di.expected_profit, " &
             "di.qty_over, di.qty_damaged, di.qty_wrong, (di.po_item_id IS NOT NULL) AS on_order, " &
             "COALESCE(i.qty, 0) AS ordered, COALESCE(i.cost_price, 0) AS ordered_cost, COALESCE(i.entered_cost, 0) AS ordered_entered, " &
             "IF(i.id IS NULL, 0, i.qty - " & PurchaseOrderRepository.ReceivedSql & " - " & PurchaseOrderRepository.WrittenOffSql & ") AS owed_raw " &
@@ -224,17 +224,19 @@ Public Module DeliveryRepository
     ' ------------------------------------------------------------------ supplier price memory
     ' What this supplier company charged the last time it delivered this item (a batch that was sent).
     Private Const LastPriceSql As String =
-        "SELECT di.cost_price, di.cost_mode, di.pack_size, di.entered_cost, di.selling_price, d.batch_no, d.delivery_date, s.company_name " &
+        "SELECT di.cost_price, di.cost_mode, di.pack_size, di.entered_cost, di.weight_kg, di.selling_price, d.batch_no, d.delivery_date, s.company_name " &
         "FROM delivery_items di " &
         "INNER JOIN deliveries d ON d.id = di.delivery_id AND d.status = 'sent' " &
         "INNER JOIN suppliers s ON s.id = d.supplier_id " &
-        "WHERE di.product_id = @p AND s.company_name = " &
+        "WHERE di.product_id = @p AND (CASE WHEN di.cost_mode = 'kilo' THEN 'kilo' ELSE 'each' END) = @k AND s.company_name = " &
         "(SELECT s2.company_name FROM deliveries d2 INNER JOIN suppliers s2 ON s2.id = d2.supplier_id WHERE d2.id = @b) " &
         "ORDER BY d.sent_at DESC, d.id DESC LIMIT 1"
 
     ' The last cost / selling price this batch's supplier company used for the item, or Nothing (first time).
-    Public Function GetLastSupplierPrice(batchId As Integer, productId As Integer) As DataRow
-        Dim dt As DataTable = Db.Table(LastPriceSql, Db.Params("@p", productId, "@b", batchId))
+    ' Only a line of the same kind counts: a by-weight line is compared with a by-weight line (price per kilo),
+    ' a piece or pack line with a piece or pack line (cost per piece).
+    Public Function GetLastSupplierPrice(batchId As Integer, productId As Integer, costMode As String) As DataRow
+        Dim dt As DataTable = Db.Table(LastPriceSql, Db.Params("@p", productId, "@b", batchId, "@k", PriceLockRules.Kind(costMode)))
         If dt.Rows.Count = 0 Then Return Nothing
         Return dt.Rows(0)
     End Function
@@ -243,18 +245,26 @@ Public Module DeliveryRepository
     ''' <summary>Adds the item to the batch, or updates its line when it is already there.</summary>
     Public Function SaveItem(batchId As Integer, productId As Integer, quantity As Decimal, costMode As String,
                              packSize As Decimal, enteredCost As Decimal, price As Decimal,
-                             costChangeConfirmed As Boolean) As BatchResult
+                             costChangeConfirmed As Boolean, Optional weightKg As Decimal = 0D) As BatchResult
+        ' costMode "kilo":  (an item sold per piece, bought by weight) quantity is the pieces received, weightKg the total kilos
+        '                   on the supplier's receipt and enteredCost the price of ONE kilo. The whole weight is paid for.
         ' costMode "piece": quantity is pieces (or kilos, for an item sold per kilo) and enteredCost is the cost of ONE piece / kilo.
         ' costMode "pack":  quantity is whole packs, packSize is the pieces (or kilos) in one pack and enteredCost is the cost of ONE pack.
         ' The stock counts pieces or kilos (3 decimals); the cost kept per piece / kilo can have up to 4 decimals.
         Dim byPack As Boolean = (costMode = "pack")
+        Dim byKilo As Boolean = (costMode = "kilo")
         If Not byPack Then packSize = 1D
         Dim unitObj As Object = Db.Scalar("SELECT unit FROM products WHERE id = @p", Db.Params("@p", productId))
         If unitObj Is Nothing OrElse unitObj Is DBNull.Value Then Return BatchResult.Invalid
         Dim unit As String = Units.Normalize(unitObj)
         Dim kilo As Boolean = Units.IsKilo(unit)
         If enteredCost <= 0D OrElse price <= 0D Then Return BatchResult.Invalid
-        If byPack Then
+        If byKilo Then
+            ' only an item sold per piece can be bought by weight, and the numbers must make sense
+            If kilo Then Return BatchResult.Invalid
+            If WeightCost.Problem(quantity, weightKg, enteredCost).Length > 0 Then Return BatchResult.Invalid
+            If Units.Problem(quantity, unit).Length > 0 Then Return BatchResult.Invalid
+        ElseIf byPack Then
             ' whole packs; a pack holds at least 2 pieces, or any weight for kilos (a 25 kg sack, a 0.5 kg bag)
             If quantity <= 0D OrElse quantity <> Math.Truncate(quantity) Then Return BatchResult.Invalid
             If Units.Problem(packSize, unit).Length > 0 OrElse (Not kilo AndAlso packSize < 2D) Then Return BatchResult.Invalid
@@ -264,11 +274,14 @@ Public Module DeliveryRepository
 
         Dim total As Decimal = quantity * packSize
         If total <> Units.Round(total, unit) OrElse Units.Problem(total, unit).Length > 0 Then Return BatchResult.Invalid
-        Dim unitCost As Decimal = If(byPack, Math.Round(enteredCost / packSize, 4, MidpointRounding.AwayFromZero), enteredCost)
+        Dim unitCost As Decimal = If(byKilo, WeightCost.UnitCost(quantity, weightKg, enteredCost),
+                                     If(byPack, Math.Round(enteredCost / packSize, 4, MidpointRounding.AwayFromZero), enteredCost))
         If unitCost < 0.0001D Then Return BatchResult.Invalid
-        Dim lineCost As Decimal = Math.Round(If(byPack, quantity * enteredCost, total * enteredCost), 2, MidpointRounding.AwayFromZero)
+        Dim lineCost As Decimal = If(byKilo, WeightCost.LineCost(weightKg, enteredCost),
+                                     Math.Round(If(byPack, quantity * enteredCost, total * enteredCost), 2, MidpointRounding.AwayFromZero))
         Dim profit As Decimal = Units.LineTotal(total, price) - lineCost
-        Dim modeText As String = If(byPack, "pack", "piece")
+        Dim modeText As String = If(byKilo, "kilo", If(byPack, "pack", "piece"))
+        Dim weightValue As Object = If(byKilo, CObj(weightKg), DBNull.Value)
         Dim pieces As Decimal = total
 
         Using conn As MySqlConnection = Db.OpenConnection()
@@ -281,9 +294,13 @@ Public Module DeliveryRepository
 
                     ' the cost is locked to what this supplier charged last time (per piece), unless the change was confirmed
                     If Not costChangeConfirmed Then
-                        Dim last As DataTable = Rows(conn, tx, LastPriceSql, "@p", productId, "@b", batchId)
+                        Dim last As DataTable = Rows(conn, tx, LastPriceSql, "@p", productId, "@b", batchId, "@k", PriceLockRules.Kind(modeText))
                         If last.Rows.Count > 0 Then
-                            If Math.Abs(unitCost - Convert.ToDecimal(last.Rows(0)("cost_price"))) > 0.00005D Then
+                            ' like with like: price per kilo for a by-weight line, cost per piece for the others
+                            Dim nowValue As Decimal = PriceLockRules.ComparedValue(modeText, unitCost, enteredCost)
+                            Dim lastValue As Decimal = PriceLockRules.ComparedValue(modeText, Convert.ToDecimal(last.Rows(0)("cost_price")),
+                                                                                    Convert.ToDecimal(last.Rows(0)("entered_cost")))
+                            If Math.Abs(nowValue - lastValue) > 0.00005D Then
                                 tx.Rollback()
                                 Return BatchResult.PriceLocked
                             End If
@@ -306,15 +323,15 @@ Public Module DeliveryRepository
                     If existing IsNot Nothing AndAlso existing IsNot DBNull.Value Then
                         Run(conn, tx,
                             "UPDATE delivery_items SET qty = @q, cost_price = @c, cost_mode = @m, pack_size = @k, entered_cost = @e, " &
-                            "selling_price = @s, line_cost = @lc, expected_profit = @ep WHERE id = @id",
+                            "selling_price = @s, line_cost = @lc, expected_profit = @ep, weight_kg = @w WHERE id = @id",
                             "@q", pieces, "@c", unitCost, "@m", modeText, "@k", packSize, "@e", enteredCost, "@s", price,
-                            "@lc", lineCost, "@ep", profit, "@id", Convert.ToInt32(existing))
+                            "@lc", lineCost, "@ep", profit, "@w", weightValue, "@id", Convert.ToInt32(existing))
                     Else
                         Run(conn, tx,
                             "INSERT INTO delivery_items (delivery_id, product_id, po_item_id, qty, qty_remaining, cost_price, cost_mode, pack_size, entered_cost, " &
-                            "selling_price, line_cost, expected_profit) VALUES (@b, @p, @poi, @q, 0, @c, @m, @k, @e, @s, @lc, @ep)",
+                            "selling_price, line_cost, expected_profit, weight_kg) VALUES (@b, @p, @poi, @q, 0, @c, @m, @k, @e, @s, @lc, @ep, @w)",
                             "@b", batchId, "@p", productId, "@poi", poItem, "@q", pieces, "@c", unitCost, "@m", modeText, "@k", packSize,
-                            "@e", enteredCost, "@s", price, "@lc", lineCost, "@ep", profit)
+                            "@e", enteredCost, "@s", price, "@lc", lineCost, "@ep", profit, "@w", weightValue)
                     End If
 
                     RecalcTotals(conn, tx, batchId)
@@ -501,7 +518,7 @@ Public Module DeliveryRepository
                         If r("po_item_id") IsNot DBNull.Value Then
                             refCost = Convert.ToDecimal(r("ordered_cost"))
                         Else
-                            Dim last As DataTable = Rows(conn, tx, LastPriceSql, "@p", Convert.ToInt32(r("product_id")), "@b", batchId)
+                            Dim last As DataTable = Rows(conn, tx, LastPriceSql, "@p", Convert.ToInt32(r("product_id")), "@b", batchId, "@k", "each")
                             If last.Rows.Count > 0 Then refCost = Convert.ToDecimal(last.Rows(0)("cost_price"))
                         End If
                         If refCost >= 0D AndAlso Math.Abs(unitCost - refCost) > 0.00005D Then
@@ -571,7 +588,7 @@ Public Module DeliveryRepository
                     End If
 
                     Dim items As DataTable = Rows(conn, tx,
-                        "SELECT id, product_id, po_item_id, qty, cost_price, cost_mode, pack_size, entered_cost, selling_price, qty_over, qty_damaged, qty_wrong FROM delivery_items " &
+                        "SELECT id, product_id, po_item_id, qty, cost_price, cost_mode, pack_size, entered_cost, weight_kg, selling_price, qty_over, qty_damaged, qty_wrong FROM delivery_items " &
                         "WHERE delivery_id = @b ORDER BY id", "@b", batchId)
                     If items.Rows.Count = 0 Then
                         tx.Rollback()
@@ -599,7 +616,13 @@ Public Module DeliveryRepository
                         Dim byPack As Boolean = r("cost_mode").ToString() = "pack"
                         Dim pack As Decimal = Math.Max(0.001D, Convert.ToDecimal(r("pack_size")))
                         Dim enteredCost As Decimal = Convert.ToDecimal(r("entered_cost"))
-                        Dim lineCost As Decimal = PurchaseOrderMath.LineCost(qty - over, byPack, enteredCost, pack)
+                        Dim lineCost As Decimal
+                        If r("cost_mode").ToString() = "kilo" AndAlso r("weight_kg") IsNot DBNull.Value Then
+                            ' bought by weight: the whole weight is paid for, whatever the piece counts
+                            lineCost = WeightCost.LineCost(Convert.ToDecimal(r("weight_kg")), enteredCost)
+                        Else
+                            lineCost = PurchaseOrderMath.LineCost(qty - over, byPack, enteredCost, pack)
+                        End If
                         Dim expectedProfit As Decimal = Units.LineTotal(good, Convert.ToDecimal(r("selling_price"))) - lineCost
                         Run(conn, tx, "UPDATE delivery_items SET line_cost = @lc, expected_profit = @ep WHERE id = @i",
                             "@lc", lineCost, "@ep", expectedProfit, "@i", itemId)

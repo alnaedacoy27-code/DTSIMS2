@@ -52,8 +52,10 @@ Public Class DeliveryForm
     Private ReadOnly _lblItem As New Label()
     Private ReadOnly _lblItemSub As New Label()
     Private ReadOnly _qty As New InputField("Quantity (pieces)", InputKind.WholeNumber, 130, True)
-    Private ReadOnly _costMode As New ChoiceField("Cost price is", 170)
+    Private ReadOnly _costMode As New ChoiceField("Cost price is", 200)
     Private ReadOnly _packSize As New InputField("Pieces in 1 pack", InputKind.WholeNumber, 140, True)
+    ' by weight: the kilos on the supplier's receipt (the cost box then holds the price per kilo)
+    Private ReadOnly _weight As New InputField("Total kilos", InputKind.Weight, 140, True)
     Private ReadOnly _cost As New InputField("Cost price (per piece)", InputKind.Money, 170, True)
     Private ReadOnly _price As New InputField("Selling price per piece (VAT incl.)", InputKind.Money, 250, True)
     Private ReadOnly _lblPreview As New Label()
@@ -88,6 +90,12 @@ Public Class DeliveryForm
     Private _refMode As String = "piece"
     Private _refPack As Decimal = 1D
     Private _refEntered As Decimal
+    ' which kind of line the reference above was read for: "each" (piece or pack) or "kilo" (by weight)
+    Private _refKind As String = "each"
+    ' the chosen item's box size (0 = none): a new pack line starts with it
+    Private _boxSize As Decimal
+    ' true while the cost choices are being set by the code, not by the person
+    Private _settingMode As Boolean
     ' the chosen item's unit: Units.Piece or Units.Kilo
     Private _unit As String = Units.Piece
     Private _layingOut As Boolean
@@ -271,6 +279,12 @@ Public Class DeliveryForm
         AddHandler _packSize.ValueChanged, AddressOf OnEntryChanged
         _packSize.SwallowEnter = True
         AddHandler _packSize.EnterPressed, AddressOf OnFieldEnter
+        _weight.Visible = False
+        _weight.MinNumber = 0.001D
+        _weight.MaxNumber = 999999.999D
+        AddHandler _weight.ValueChanged, AddressOf OnEntryChanged
+        _weight.SwallowEnter = True
+        AddHandler _weight.EnterPressed, AddressOf OnFieldEnter
         _qty.MinNumber = 1D
         _qty.MaxNumber = 999999D
         _cost.MinNumber = 0.01D
@@ -312,7 +326,7 @@ Public Class DeliveryForm
         _linkUnlock.Visible = False
         AddHandler _linkUnlock.LinkClicked, AddressOf OnUnlockCost
 
-        _entry.Controls.AddRange(New Control() {_scan, _browse, _lblItem, _lblItemSub, _qty, _costMode, _packSize, _cost, _price,
+        _entry.Controls.AddRange(New Control() {_scan, _browse, _lblItem, _lblItemSub, _qty, _costMode, _packSize, _weight, _cost, _price,
                                                 _lblPreview, _btnAdd, _lblLock, _linkUnlock})
         For Each c As Control In _entry.Controls
             c.BackColor = Theme.SoftBack
@@ -502,6 +516,7 @@ Public Class DeliveryForm
             Next
             If compact Then
                 _packSize.Visible = False
+                _weight.Visible = False
                 _lblLock.Visible = False
                 _linkUnlock.Visible = False
                 Dim hc As Integer = y + Theme.S(4)
@@ -509,6 +524,7 @@ Public Class DeliveryForm
                 Return
             End If
             _packSize.Visible = IsPackMode()
+            _weight.Visible = IsWeightMode()
 
             Dim itemH As Integer = Theme.LineHeight(Theme.Body14Semi) + Theme.S(2)
             Dim subH As Integer = Theme.LineHeight(Theme.Body13) + Theme.S(2)
@@ -517,7 +533,7 @@ Public Class DeliveryForm
             y = _lblItemSub.Bottom + Theme.S(8)
 
             Dim x As Integer = left
-            Dim boxes As Control() = {_qty, _costMode, _packSize, _cost, _price}
+            Dim boxes As Control() = {_qty, _costMode, _packSize, _weight, _cost, _price}
             For Each b As Control In boxes
                 If Not b.Visible Then Continue For
                 If x > left AndAlso x + b.Width > w - left Then
@@ -564,6 +580,8 @@ Public Class DeliveryForm
     Private Const ModeKilo As String = "Per kilo"
     Private Const ModePack As String = "Per pack / box"
     Private Const ModeSack As String = "Per pack / sack"
+    ' only offered for an item sold per piece: the supplier charges by the kilo, the shop counts pieces
+    Private Const ModeWeight As String = "By weight (per kilo)"
 
     Private Function IsKiloItem() As Boolean
         Return Units.IsKilo(_unit)
@@ -573,23 +591,40 @@ Public Class DeliveryForm
         Return _costMode.Value = ModePack OrElse _costMode.Value = ModeSack
     End Function
 
-    ''' <summary>Sets the cost-mode choices for the chosen item's unit (per piece / per kilo, or per pack).</summary>
-    Private Sub ApplyUnitChoices(unit As String, pack As Boolean)
-        _unit = Units.Normalize(unit)
-        If IsKiloItem() Then
-            _costMode.SetChoices(New String() {ModeKilo, ModeSack})
-            _costMode.Value = If(pack, ModeSack, ModeKilo)
-        Else
-            _costMode.SetChoices(New String() {ModePiece, ModePack})
-            _costMode.Value = If(pack, ModePack, ModePiece)
-        End If
+    Private Function IsWeightMode() As Boolean
+        Return _costMode.Value = ModeWeight
+    End Function
+
+    ''' <summary>The cost mode as saved: "kilo" (by weight), "pack" or "piece".</summary>
+    Private Function CurrentModeKey() As String
+        Return If(IsWeightMode(), "kilo", If(IsPackMode(), "pack", "piece"))
+    End Function
+
+    ''' <summary>Sets the cost-mode choices for the chosen item's unit; mode is the saved cost mode ("piece", "pack" or "kilo").</summary>
+    Private Sub ApplyUnitChoices(unit As String, mode As String)
+        _settingMode = True
+        Try
+            _unit = Units.Normalize(unit)
+            Dim pack As Boolean = (mode = "pack")
+            If IsKiloItem() Then
+                _costMode.SetChoices(New String() {ModeKilo, ModeSack})
+                _costMode.Value = If(pack, ModeSack, ModeKilo)
+            Else
+                _costMode.SetChoices(New String() {ModePiece, ModePack, ModeWeight})
+                _costMode.Value = If(mode = "kilo", ModeWeight, If(pack, ModePack, ModePiece))
+            End If
+        Finally
+            _settingMode = False
+        End Try
         UpdateModeUi()
     End Sub
 
     Private Sub UpdateModeUi()
         Dim pack As Boolean = IsPackMode()
+        Dim byWeight As Boolean = IsWeightMode()
         Dim kilo As Boolean = IsKiloItem()
         _packSize.Visible = pack
+        _weight.Visible = byWeight
         If kilo Then
             ' loose kilos (2.5 kg) or whole sacks that each hold some kilos (2 sacks x 25 kg)
             _qty.Kind = If(pack, InputKind.WholeNumber, InputKind.Weight)
@@ -607,7 +642,7 @@ Public Class DeliveryForm
             _packSize.Kind = InputKind.WholeNumber
             _packSize.MinNumber = 2D
             _packSize.Caption = "Pieces in 1 pack"
-            _cost.Caption = If(pack, "Cost price (per pack)", "Cost price (per piece)")
+            _cost.Caption = If(byWeight, "Price per kilo", If(pack, "Cost price (per pack)", "Cost price (per piece)"))
             _price.Caption = "Selling price per piece (VAT incl.)"
         End If
         LayoutEntry()
@@ -615,18 +650,72 @@ Public Class DeliveryForm
     End Sub
 
     Private Sub OnCostModeChanged()
+        If _settingMode Then Return
         UpdateModeUi()
+        If _productId = 0 OrElse IsKiloItem() Then Return
+        Dim kind As String = PriceLockRules.Kind(CurrentModeKey())
+        If kind <> _refKind Then
+            ' switching between "by weight" and per piece / pack compares with a different earlier delivery
+            LoadReference(kind)
+            _costUnlocked = False
+            _approver = ""
+            _keptMode = ""
+            ApplyCostLock()
+        ElseIf _hasRef AndAlso Not _costUnlocked AndAlso CurrentModeKey() <> If(_keptMode.Length > 0, _keptMode, _refMode) Then
+            ' locked: the cost stays as the supplier charged it, so piece / pack cannot be swapped without unlocking
+            Dim back As String = If(_keptMode.Length > 0, _keptMode, _refMode)
+            ShowCostEntry(back, If(_keptMode.Length > 0, _keptPack, _refPack), If(_keptMode.Length > 0, _keptEntered, _refEntered))
+        ElseIf IsPackMode() AndAlso _boxSize >= 2D AndAlso _packSize.Value.Trim().Length = 0 AndAlso Not _packSize.IsReadOnly Then
+            ' an item sold by the box usually comes in packs of the same size
+            _packSize.Value = _boxSize.ToString("0.###", CultureInfo.InvariantCulture)
+        End If
+        UpdatePreview()
     End Sub
 
     ' puts what was typed last time (mode, pieces / kilos per pack, cost) into the boxes
     Private Sub ShowCostEntry(mode As String, pack As Decimal, entered As Decimal)
-        ApplyUnitChoices(_unit, mode = "pack")
+        ApplyUnitChoices(_unit, mode)
         _packSize.Value = If(mode = "pack", pack.ToString("0.###", CultureInfo.InvariantCulture), "")
+        If mode <> "kilo" Then _weight.Value = ""
         _cost.Value = entered.ToString("0.##", CultureInfo.InvariantCulture)
     End Sub
 
-    Private Function DescribeCost(byPack As Boolean, pack As Decimal, entered As Decimal, perPiece As Decimal) As String
-        If byPack Then
+    ''' <summary>
+    ''' Reads what this supplier charged the last time for a line of this kind ("each" = piece or pack, "kilo" = by weight)
+    ''' and puts it into the boxes. With no earlier line of that kind there is no reference: the cost is typed freely.
+    ''' </summary>
+    Private Function LoadReference(kind As String) As DataRow
+        Dim last As DataRow = Nothing
+        Try
+            last = DeliveryRepository.GetLastSupplierPrice(_batchId, _productId, If(kind = "kilo", "kilo", "piece"))
+        Catch
+            last = Nothing
+        End Try
+        _refKind = kind
+        _hasRef = last IsNot Nothing
+        _refInfo = ""
+        If last IsNot Nothing Then
+            _refCost = Convert.ToDecimal(last("cost_price"))
+            _refMode = last("cost_mode").ToString()
+            _refPack = Convert.ToDecimal(last("pack_size"))
+            _refEntered = Convert.ToDecimal(last("entered_cost"))
+            _refInfo = "last delivery " & last("batch_no").ToString() & ", " & Convert.ToDateTime(last("delivery_date")).ToString("MMM d, yyyy")
+            ShowCostEntry(_refMode, _refPack, _refEntered)
+        Else
+            _refCost = 0D
+            _refMode = If(kind = "kilo", "kilo", "piece")
+            _refPack = 1D
+            _refEntered = 0D
+            _cost.Value = ""
+        End If
+        Return last
+    End Function
+
+    Private Function DescribeCost(mode As String, pack As Decimal, entered As Decimal, perPiece As Decimal) As String
+        If mode = "kilo" Then
+            Return Currency.Format(entered) & " per kilo"
+        End If
+        If mode = "pack" Then
             Return Currency.Format(entered) & " per pack of " & Units.Format(pack, _unit) & " (" & Currency.FormatCost(perPiece) & " " & Units.Per(_unit) & ")"
         End If
         Return Currency.FormatCost(perPiece) & " " & Units.Per(_unit)
@@ -1097,6 +1186,12 @@ Public Class DeliveryForm
         e.Handled = True
     End Sub
 
+    ''' <summary>"72 kg x ₱60.00 per kg = ₱4,320.00 (₱432.0000 per piece)"</summary>
+    Private Shared Function KiloLineText(weightKg As Decimal, pricePerKg As Decimal, lineCost As Decimal, costPerPiece As Decimal) As String
+        Return weightKg.ToString("0.###", CultureInfo.InvariantCulture) & " kg x " & Currency.Format(pricePerKg) & " per kg = " &
+               Currency.Format(lineCost) & " (" & Currency.Peso & costPerPiece.ToString("#,##0.0000", CultureInfo.InvariantCulture) & " per piece)"
+    End Function
+
     Private Sub PaintItemCell(e As DataGridViewCellPaintingEventArgs, row As DataRowView)
         e.Paint(e.CellBounds, DataGridViewPaintParts.Background Or DataGridViewPaintParts.SelectionBackground Or DataGridViewPaintParts.Border)
         Dim c As Rectangle = e.CellBounds
@@ -1111,6 +1206,10 @@ Public Class DeliveryForm
             Dim pk As Decimal = Math.Max(0.001D, Convert.ToDecimal(row("pack_size")))
             Dim packs As Decimal = Math.Round(Convert.ToDecimal(row("qty")) / pk, 0)
             sub2 = Units.Number(packs) & " pack(s) x " & Units.Format(pk, row("unit")) & " @ " & Currency.Format(row("entered_cost")) & " per pack"
+        ElseIf row("cost_mode").ToString() = "kilo" AndAlso row("weight_kg") IsNot DBNull.Value Then
+            ' bought by weight: the kilos on the receipt, the price per kilo, and what that makes one piece cost
+            sub2 = KiloLineText(Convert.ToDecimal(row("weight_kg")), Convert.ToDecimal(row("entered_cost")),
+                                Convert.ToDecimal(row("line_cost")), Convert.ToDecimal(row("cost_price")))
         End If
         If _poNo.Length > 0 AndAlso Not _isChecking Then
             ' a delivered order batch: what the check found, against the order
@@ -1545,12 +1644,15 @@ Public Class DeliveryForm
         _cost.Value = ""
         _price.Value = ""
         _packSize.Value = ""
+        _weight.Value = ""
+        _boxSize = 0D
         _lblPreview.Text = ""
         _btnAdd.Text = "Add to batch"
         _hasRef = False
         _refCost = 0D
         _refInfo = ""
         _refMode = "piece"
+        _refKind = "each"
         _refPack = 1D
         _refEntered = 0D
         _costUnlocked = False
@@ -1558,7 +1660,7 @@ Public Class DeliveryForm
         _keptMode = ""
         _cost.IsReadOnly = False
         _packSize.IsReadOnly = False
-        ApplyUnitChoices(Units.Piece, False)
+        ApplyUnitChoices(Units.Piece, "piece")
         _lblLock.Visible = False
         _linkUnlock.Visible = False
         SetEntryEnabled(False)
@@ -1568,6 +1670,7 @@ Public Class DeliveryForm
         _qty.Enabled = isOn
         _costMode.Enabled = isOn
         _packSize.Enabled = isOn
+        _weight.Enabled = isOn
         _cost.Enabled = isOn
         _price.Enabled = isOn
         _btnAdd.Enabled = isOn
@@ -1642,7 +1745,9 @@ Public Class DeliveryForm
         _btnAdd.Text = "Add to batch"
         _qty.Value = ""
         _packSize.Value = ""
-        ApplyUnitChoices(unit, False)
+        _weight.Value = ""
+        _boxSize = If(brief("box_size") Is DBNull.Value, 0D, Convert.ToDecimal(brief("box_size")))
+        ApplyUnitChoices(unit, "piece")
         _costUnlocked = False
         _approver = ""
         _keptMode = ""
@@ -1651,49 +1756,50 @@ Public Class DeliveryForm
         _cost.IsReadOnly = False
         _packSize.IsReadOnly = False
 
-        ' what did this supplier charge the last time for this item?
-        Dim last As DataRow = Nothing
-        Try
-            last = DeliveryRepository.GetLastSupplierPrice(_batchId, productId)
-        Catch
-            last = Nothing
-        End Try
+        ' is the item already in this batch? A by-weight line is compared with by-weight deliveries only
+        Dim line As DataRow = Nothing
+        If _items IsNot Nothing Then
+            For Each r As DataRow In _items.Rows
+                If Convert.ToInt32(r("product_id")) = productId Then
+                    line = r
+                    Exit For
+                End If
+            Next
+        End If
+        Dim startKind As String = If(line IsNot Nothing AndAlso line("cost_mode").ToString() = "kilo" AndAlso Not IsKiloItem(), "kilo", "each")
+        If startKind = "kilo" Then ApplyUnitChoices(unit, "kilo")
+
+        ' what did this supplier charge the last time for this item (for a line of the same kind)?
+        Dim last As DataRow = LoadReference(startKind)
 
         If last IsNot Nothing Then
-            _hasRef = True
-            _refCost = Convert.ToDecimal(last("cost_price"))
-            _refMode = last("cost_mode").ToString()
-            _refPack = Convert.ToDecimal(last("pack_size"))
-            _refEntered = Convert.ToDecimal(last("entered_cost"))
-            _refInfo = "last delivery " & last("batch_no").ToString() & ", " & Convert.ToDateTime(last("delivery_date")).ToString("MMM d, yyyy")
-            ShowCostEntry(_refMode, _refPack, _refEntered)
             _price.Value = Convert.ToDecimal(last("selling_price")).ToString("0.##", CultureInfo.InvariantCulture)
         Else
             ' first time from this supplier: the cost has to be typed in
-            _cost.Value = ""
             _price.Value = If(curPrice > 0D, curPrice.ToString("0.##", CultureInfo.InvariantCulture), "")
         End If
 
         ' already in this batch? load that line for editing
-        If _items IsNot Nothing Then
-            For Each r As DataRow In _items.Rows
-                If Convert.ToInt32(r("product_id")) = productId Then
-                    Dim mode As String = r("cost_mode").ToString()
-                    Dim pk As Decimal = Math.Max(0.001D, Convert.ToDecimal(r("pack_size")))
-                    Dim total As Decimal = Convert.ToDecimal(r("qty"))
-                    ShowCostEntry(mode, pk, Convert.ToDecimal(r("entered_cost")))
-                    _qty.Value = If(mode = "pack", Math.Round(total / pk, 0), total).ToString("0.###", CultureInfo.InvariantCulture)
-                    _price.Value = Convert.ToDecimal(r("selling_price")).ToString("0.##", CultureInfo.InvariantCulture)
-                    _btnAdd.Text = "Update item"
-                    ' a different cost was approved when this line was saved: it stays, locked, until approved again
-                    If _hasRef AndAlso Math.Abs(Convert.ToDecimal(r("cost_price")) - _refCost) > 0.00005D Then
-                        _keptMode = mode
-                        _keptPack = pk
-                        _keptEntered = Convert.ToDecimal(r("entered_cost"))
-                    End If
-                    Exit For
-                End If
-            Next
+        If line IsNot Nothing Then
+            Dim r As DataRow = line
+            Dim mode As String = r("cost_mode").ToString()
+            Dim pk As Decimal = Math.Max(0.001D, Convert.ToDecimal(r("pack_size")))
+            Dim total As Decimal = Convert.ToDecimal(r("qty"))
+            ShowCostEntry(mode, pk, Convert.ToDecimal(r("entered_cost")))
+            If mode = "kilo" AndAlso r("weight_kg") IsNot DBNull.Value Then
+                _weight.Value = Convert.ToDecimal(r("weight_kg")).ToString("0.###", CultureInfo.InvariantCulture)
+            End If
+            _qty.Value = If(mode = "pack", Math.Round(total / pk, 0), total).ToString("0.###", CultureInfo.InvariantCulture)
+            _price.Value = Convert.ToDecimal(r("selling_price")).ToString("0.##", CultureInfo.InvariantCulture)
+            _btnAdd.Text = "Update item"
+            ' a different cost was approved when this line was saved: it stays, locked, until approved again
+            ' (compared like with like: price per kilo for a by-weight line, cost per piece for the others)
+            If _hasRef AndAlso Math.Abs(PriceLockRules.ComparedValue(mode, Convert.ToDecimal(r("cost_price")), Convert.ToDecimal(r("entered_cost"))) -
+                                        PriceLockRules.ComparedValue(_refMode, _refCost, _refEntered)) > 0.00005D Then
+                _keptMode = mode
+                _keptPack = pk
+                _keptEntered = Convert.ToDecimal(r("entered_cost"))
+            End If
         End If
 
         UpdateModeUi()
@@ -1706,24 +1812,30 @@ Public Class DeliveryForm
         Dim locked As Boolean = _hasRef AndAlso Not _costUnlocked
         _cost.IsReadOnly = locked
         _packSize.IsReadOnly = locked
-        _costMode.Enabled = Not locked
+        _costMode.Enabled = Not locked OrElse Not IsKiloItem()
 
+        ' a by-weight line is locked on its price per kilo; the others on the cost price
+        Dim what As String = If(_refMode = "kilo", "Price per kilo", "Cost")
         If locked AndAlso _keptMode.Length > 0 Then
-            _lblLock.Text = "Cost is locked at the price already approved for this batch. " & _company & " charged " &
-                            DescribeCost(_refMode = "pack", _refPack, _refEntered, _refCost) & " before (" & _refInfo & ")."
+            _lblLock.Text = what & " is locked at the price already approved for this batch. " & _company & " charged " &
+                            DescribeCost(_refMode, _refPack, _refEntered, _refCost) & " before (" & _refInfo & ")."
             _lblLock.Visible = True
             _linkUnlock.Visible = True
         ElseIf locked Then
-            _lblLock.Text = "Cost is locked at " & DescribeCost(_refMode = "pack", _refPack, _refEntered, _refCost) & " - what " & _company & " charged (" & _refInfo & ")."
+            _lblLock.Text = what & " is locked at " & DescribeCost(_refMode, _refPack, _refEntered, _refCost) & " - what " & _company & " charged (" & _refInfo & ")."
             _lblLock.Visible = True
             _linkUnlock.Visible = True
         ElseIf _hasRef Then
-            _lblLock.Text = "Cost unlocked, approved by " & _approver & ". " & _company & " charged " & DescribeCost(_refMode = "pack", _refPack, _refEntered, _refCost) & " before. A change is recorded in the audit trail."
+            _lblLock.Text = what & " unlocked, approved by " & _approver & ". " & _company & " charged " & DescribeCost(_refMode, _refPack, _refEntered, _refCost) & " before. A change is recorded in the audit trail."
+            _lblLock.Visible = True
+            _linkUnlock.Visible = False
+        ElseIf IsWeightMode() Then
+            _lblLock.Text = "First delivery of this item by weight from " & _company & ": enter the price per kilo."
             _lblLock.Visible = True
             _linkUnlock.Visible = False
         Else
             _lblLock.Text = "First delivery of this item from " & _company & ": enter its cost price (" &
-                            If(IsKiloItem(), "per kilo, or per pack / sack", "per piece, or per pack / box") & ")."
+                            If(IsKiloItem(), "per kilo, or per pack / sack", "per piece, or per pack / box, or by weight") & ")."
             _lblLock.Visible = True
             _linkUnlock.Visible = False
         End If
@@ -1765,6 +1877,24 @@ Public Class DeliveryForm
         Dim c As Decimal
         Dim p As Decimal
         Dim pk As Decimal = 1D
+        If IsWeightMode() Then
+            ' by weight: kilos x price per kilo is the line cost, shared over the pieces
+            Dim kg As Decimal
+            If TryDec(_qty.Value, q) AndAlso TryDec(_weight.Value, kg) AndAlso TryDec(_cost.Value, c) AndAlso TryDec(_price.Value, p) AndAlso
+               p > 0D AndAlso WeightCost.Problem(q, kg, c).Length = 0 Then
+                Dim wLine As Decimal = WeightCost.LineCost(kg, c)
+                Dim wUnit As Decimal = WeightCost.UnitCost(q, kg, c)
+                Dim wProfit As Decimal = Units.LineTotal(q, p) - wLine
+                Dim wMargin As Decimal = (p - wUnit) / p * 100D
+                _lblPreview.Text = Currency.Format(c) & " per kg x " & kg.ToString("0.###", CultureInfo.InvariantCulture) & " kg = " & Currency.Format(wLine) &
+                                   " " & ChrW(&H2192) & " " & Currency.Peso & wUnit.ToString("#,##0.0000", CultureInfo.InvariantCulture) & " per piece" & Environment.NewLine &
+                                   "Profit " & Currency.Format(wProfit) & "  (" & wMargin.ToString("0.0", CultureInfo.InvariantCulture) & "% margin)"
+                _lblPreview.ForeColor = If(wProfit >= 0D, Color.FromArgb(22, 130, 60), Theme.AlertRed)
+            Else
+                _lblPreview.Text = ""
+            End If
+            Return
+        End If
         If pack Then
             If Not TryDec(_packSize.Value, pk) OrElse Units.Problem(pk, _unit).Length > 0 OrElse (Not kilo AndAlso pk < 2D) Then
                 _lblPreview.ForeColor = Theme.TextMuted
@@ -1800,7 +1930,9 @@ Public Class DeliveryForm
         If _batchId = 0 OrElse Not _isDraft OrElse _productId = 0 Then Return
 
         Dim pack As Boolean = IsPackMode()
-        Dim problem As String = If(pack, InputField.CheckAll(_qty, _packSize, _cost, _price), InputField.CheckAll(_qty, _cost, _price))
+        Dim byWeight As Boolean = IsWeightMode()
+        Dim problem As String = If(pack, InputField.CheckAll(_qty, _packSize, _cost, _price),
+                                   If(byWeight, InputField.CheckAll(_qty, _weight, _cost, _price), InputField.CheckAll(_qty, _cost, _price)))
         If problem.Length > 0 Then
             _lblPreview.Text = problem
             _lblPreview.ForeColor = Theme.AlertRed
@@ -1809,9 +1941,16 @@ Public Class DeliveryForm
 
         Dim q As Decimal
         Dim pk As Decimal = 1D
+        Dim kg As Decimal
         TryDec(_qty.Value, q)
         If pack Then TryDec(_packSize.Value, pk)
+        If byWeight Then TryDec(_weight.Value, kg)
         Dim qtyProblem As String = Units.Problem(q, If(pack, Units.Piece, _unit))
+        If byWeight AndAlso qtyProblem.Length = 0 Then
+            Dim wc As Decimal
+            TryDec(_cost.Value, wc)
+            qtyProblem = WeightCost.Problem(q, kg, wc)
+        End If
         If pack AndAlso qtyProblem.Length = 0 Then
             qtyProblem = Units.Problem(pk, _unit)
             If qtyProblem.Length = 0 AndAlso Not IsKiloItem() AndAlso pk < 2D Then qtyProblem = "A pack holds at least 2 pieces."
@@ -1825,7 +1964,7 @@ Public Class DeliveryForm
         Dim p As Decimal
         TryDec(_cost.Value, c)
         TryDec(_price.Value, p)
-        Dim unit As Decimal = If(pack, Math.Round(c / pk, 4, MidpointRounding.AwayFromZero), c)
+        Dim unit As Decimal = If(byWeight, WeightCost.UnitCost(q, kg, c), If(pack, Math.Round(c / pk, 4, MidpointRounding.AwayFromZero), c))
         Dim per As String = Units.Per(_unit)
 
         If p <= unit Then
@@ -1835,14 +1974,17 @@ Public Class DeliveryForm
 
         Try
             ' the line's own cost, approved when it was saved, may be kept (the box is locked, so it is unchanged)
-            Dim keptCost As Boolean = _keptMode.Length > 0 AndAlso (pack = (_keptMode = "pack")) AndAlso c = _keptEntered AndAlso (Not pack OrElse pk = _keptPack)
-            Select Case DeliveryRepository.SaveItem(_batchId, _productId, q, If(pack, "pack", "piece"), pk, c, p, _costUnlocked OrElse keptCost)
+            Dim modeKey As String = CurrentModeKey()
+            Dim keptCost As Boolean = _keptMode.Length > 0 AndAlso modeKey = _keptMode AndAlso c = _keptEntered AndAlso (Not pack OrElse pk = _keptPack)
+            Select Case DeliveryRepository.SaveItem(_batchId, _productId, q, modeKey, pk, c, p, _costUnlocked OrElse keptCost, kg)
                 Case BatchResult.Ok
-                    If _hasRef AndAlso _costUnlocked AndAlso Math.Abs(unit - _refCost) > 0.00005D Then
+                    ' compared like with like: the price per kilo for a by-weight line, the cost per piece for the others
+                    If _hasRef AndAlso _costUnlocked AndAlso
+                       Math.Abs(PriceLockRules.ComparedValue(modeKey, unit, c) - PriceLockRules.ComparedValue(_refMode, _refCost, _refEntered)) > 0.00005D Then
                         AuditLog.Write("PRICE_CHANGE", "Delivery",
                                        "Supplier price changed for " & _productName.Trim() & " from " & _company & ": " &
-                                       DescribeCost(_refMode = "pack", _refPack, _refEntered, _refCost) & " to " &
-                                       DescribeCost(pack, pk, c, unit) & ", approved by " & _approver & " (batch " & _lblBatchNo.Text & ")")
+                                       DescribeCost(_refMode, _refPack, _refEntered, _refCost) & " to " &
+                                       DescribeCost(modeKey, pk, c, unit) & ", approved by " & _approver & " (batch " & _lblBatchNo.Text & ")")
                     End If
                     ClearEntry()
                     ShowBatch()
@@ -1860,9 +2002,13 @@ Public Class DeliveryForm
                     ClearEntry()
                     ShowBatch()
                 Case BatchResult.PriceLocked
-                    Notify(Me, "Delivery", _company & "'s cost price for this item is locked." & Environment.NewLine &
+                    Notify(Me, "Delivery", _company & "'s " & If(byWeight, "price per kilo", "cost price") & " for this item is locked." & Environment.NewLine &
                            "If the supplier really changed its price, click 'Supplier's price changed' first.", MessageBoxIcon.Warning)
                 Case BatchResult.Invalid
+                    If byWeight Then
+                        Notify(Me, "Delivery", "Check the pieces, the total kilos (at most 3 decimals) and the price per kilo: they must be more than zero.", MessageBoxIcon.Warning)
+                        Return
+                    End If
                     Notify(Me, "Delivery", "Check the quantity, the " & If(IsKiloItem(), "kilos", "pieces") & " in a pack and the prices: they must be more than zero" &
                            If(IsKiloItem(), ", with at most 3 decimals for kilos.", "."), MessageBoxIcon.Warning)
                 Case Else
