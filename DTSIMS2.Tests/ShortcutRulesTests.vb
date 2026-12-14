@@ -25,6 +25,7 @@ Public Class ShortcutRulesTests
         Assert.AreEqual(Keys.Alt Or Keys.T, d("audit_trail"))
         Assert.AreEqual(Keys.None, d("vat"))
         Assert.AreEqual(Keys.None, d("shortcut_keys"))
+        Assert.AreEqual(Keys.F4, d("pos_box"))
     End Sub
 
     <TestMethod>
@@ -41,7 +42,10 @@ Public Class ShortcutRulesTests
     Public Sub Actions_HomeFirstThenEveryModule()
         Dim l As List(Of ShortcutAction) = ShortcutRules.Actions()
         Assert.AreEqual("home", l(0).Key)
-        Assert.AreEqual(ModuleCatalog.All.Count + 1, l.Count)
+        ' Home, every module, and the POS box key
+        Assert.AreEqual(ModuleCatalog.All.Count + 2, l.Count)
+        Assert.AreEqual(ShortcutRules.PosBoxKey, l(l.Count - 1).Key)
+        Assert.AreEqual("POS: sell the next item by the box", l(l.Count - 1).Title)
     End Sub
 
     <TestMethod>

@@ -169,8 +169,9 @@ Public Class ShortcutKeysForm
             dt.Columns.Add("standard", GetType(String))
             dt.Columns.Add("changed", GetType(Boolean))
             For Each a As ShortcutAction In ShortcutRules.Actions()
-                ' only the screens this person can open (Home always)
-                If a.Key <> ShortcutRules.HomeKey AndAlso Not Permissions.CanAccess(AppSession.Role, a.Key) Then Continue For
+                ' only the screens this person can open (Home always); the POS keys when they can open the POS
+                Dim screenKey As String = If(a.Key = ShortcutRules.PosBoxKey, "pos", a.Key)
+                If a.Key <> ShortcutRules.HomeKey AndAlso Not Permissions.CanAccess(AppSession.Role, screenKey) Then Continue For
                 Dim k As Keys = Keys.None
                 current.TryGetValue(a.Key, k)
                 dt.Rows.Add(a.Key, a.Title, a.Group, KeyText(k), KeyText(a.DefaultKeys), k <> a.DefaultKeys)
@@ -250,7 +251,8 @@ Public Class ShortcutKeysForm
         If changedSelection Then _msg.Text = ""
 
         _dName.Text = row("title").ToString()
-        _dGroup.Text = If(_selectedKey = ShortcutRules.HomeKey, "Goes back to the home screen", row("group").ToString())
+        _dGroup.Text = If(_selectedKey = ShortcutRules.HomeKey, "Goes back to the home screen",
+                          If(_selectedKey = ShortcutRules.PosBoxKey, "Works while the POS is open", row("group").ToString()))
         _dKey.Text = row("keys").ToString()
         _dStandard.Text = row("standard").ToString()
 
@@ -306,7 +308,9 @@ Public Class ShortcutKeysForm
         LoadList()
         ShowResult(If(k = Keys.None,
                       ShortcutRules.TitleOf(actionKey) & " has no shortcut key now.",
-                      "Saved. Press " & ShortcutRules.Format(k) & " to open " & ShortcutRules.TitleOf(actionKey) & "."), False)
+                      If(actionKey = ShortcutRules.PosBoxKey,
+                         "Saved. In the POS, press " & ShortcutRules.Format(k) & " to sell the next item by the box.",
+                         "Saved. Press " & ShortcutRules.Format(k) & " to open " & ShortcutRules.TitleOf(actionKey) & ".")), False)
     End Sub
 
     Private Sub OnResetAll(sender As Object, e As EventArgs)

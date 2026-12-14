@@ -142,10 +142,11 @@ Public Module PosRepository
         Return Db.Table(sql, prm)
     End Function
 
-    ''' <summary>One item if it can be sold right now, otherwise Nothing.</summary>
+    ''' <summary>One item if it can be sold right now, otherwise Nothing. box_size and box_price are NULL when not set.</summary>
     Public Function GetSellableOne(productId As Integer) As DataRow
         Dim dt As DataTable = Db.Table(
-            "SELECT p.id, p.name, p.measurement, p.unit, p.barcode, c.name AS category, p.qty_on_hand, p.selling_price, p.cost_price " &
+            "SELECT p.id, p.name, p.measurement, p.unit, p.barcode, c.name AS category, p.qty_on_hand, p.selling_price, p.cost_price, " &
+            "p.box_size, p.box_price " &
             "FROM products p INNER JOIN categories c ON c.id = p.category_id " &
             "WHERE p.id = @id AND p.qty_on_hand > 0 AND p.selling_price > 0", Db.Params("@id", productId))
         If dt.Rows.Count = 0 Then Return Nothing

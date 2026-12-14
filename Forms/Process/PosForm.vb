@@ -37,6 +37,9 @@ Public Class PosForm
     Private ReadOnly _left As New Panel()
     Private ReadOnly _toolbar As New Panel()
     Private ReadOnly _search As New InputField("Search or scan a barcode", InputKind.Text, 420, False)
+    ' lit while on: the next item scanned or tapped goes in as one box (then it turns off)
+    Private ReadOnly _btnBox As New MaroonButton()
+    Private _boxMode As Boolean
     Private ReadOnly _cat As New ComboBox()
     Private ReadOnly _tiles As New FlowLayoutPanel()
     Private ReadOnly _tilesNote As New Label()
@@ -232,6 +235,13 @@ Public Class PosForm
         AddHandler _search.ValueChanged, AddressOf OnSearchTyped
         AddHandler _search.EnterPressed, AddressOf OnSearchEnter
 
+        _btnBox.Size = New Size(Theme.S(120), Theme.S(42))
+        _btnBox.Location = New Point(Theme.S(20) + Theme.S(420) + Theme.S(16), Theme.S(32))
+        _btnBox.Font = Theme.MakeFont("Segoe UI Semibold", 11.0F)
+        _btnBox.TabStop = False
+        _btnBox.MakeSecondary()
+        AddHandler _btnBox.Click, AddressOf OnBoxClick
+
         _cat.DropDownStyle = ComboBoxStyle.DropDownList
         _cat.FlatStyle = FlatStyle.Flat
         _cat.Font = Theme.MakeFont("Segoe UI", 12.0F)
@@ -241,6 +251,7 @@ Public Class PosForm
         AddHandler _cat.SelectedIndexChanged, AddressOf OnCategoryChanged
 
         _toolbar.Controls.Add(_search)
+        _toolbar.Controls.Add(_btnBox)
         _toolbar.Controls.Add(_cat)
         AddHandler _toolbar.Resize, AddressOf OnToolbarResize
 
@@ -282,16 +293,41 @@ Public Class PosForm
         _left.Controls.Add(_toolbar)
     End Sub
 
-    ''' <summary>The search box and the category list share the column (it is narrow with Large text).</summary>
+    ''' <summary>The search box, the Box button and the category list share the column (it is narrow with Large text).</summary>
     Private Sub OnToolbarResize(sender As Object, e As EventArgs)
         Dim gap As Integer = Theme.S(16)
-        Dim room As Integer = _toolbar.ClientSize.Width - Theme.S(20) - Theme.S(20) - gap
+        Dim room As Integer = _toolbar.ClientSize.Width - Theme.S(20) - Theme.S(20) - gap * 2 - _btnBox.Width
         If room <= 0 Then Return
         Dim searchW As Integer = Math.Min(Theme.S(420), Math.Max(Theme.S(160), room * 62 \ 100))
         Dim catW As Integer = Math.Min(Theme.S(240), Math.Max(Theme.S(120), room - searchW))
         _search.Width = searchW
+        _btnBox.Left = _search.Right + gap
         _cat.Width = catW
-        _cat.Left = _search.Right + gap
+        _cat.Left = _btnBox.Right + gap
+    End Sub
+
+    ' ------------------------------------------------------------------ box mode
+    ''' <summary>"Box (F4)", with the key this person chose for it.</summary>
+    Private Shared Function BoxButtonText() As String
+        Dim k As Keys = ShortcutKeys.KeyFor(ShortcutRules.PosBoxKey)
+        Return If(k = Keys.None, "Box", "Box (" & ShortcutRules.Format(k) & ")")
+    End Function
+
+    ''' <summary>Box mode on (button lit) or off. On: the next item scanned or tapped is added as one box.</summary>
+    Private Sub SetBoxMode(isOn As Boolean)
+        _boxMode = isOn
+        _btnBox.Text = BoxButtonText()
+        If isOn Then _btnBox.MakePrimary() Else _btnBox.MakeSecondary()
+    End Sub
+
+    Private Sub ToggleBoxMode()
+        SetBoxMode(Not _boxMode)
+        If _boxMode Then Toast("Box: scan or tap the item to sell one box.")
+        _search.FocusInput()
+    End Sub
+
+    Private Sub OnBoxClick(sender As Object, e As EventArgs)
+        ToggleBoxMode()
     End Sub
 
     Private Sub OnToolbarPaint(sender As Object, e As PaintEventArgs)
@@ -747,6 +783,7 @@ Public Class PosForm
         LoadVat()
         LoadTiles()
         LoadStats()
+        SetBoxMode(False)
         RenderCart()
         UpdateTotals()
         _tick.Start()
@@ -1103,6 +1140,7 @@ Public Class PosForm
         _lblCartMsg.Text = ""
     End Sub
 
+    ''' <summary>The piece (or kilo) line of an item; a box line of the same item is a separate line.</summary>
     Private Function FindItem(productId As Integer) As CartItem
         For Each it As CartItem In _items
             If it.ProductId = productId AndAlso Not it.IsBox Then Return it
@@ -1117,6 +1155,10 @@ Public Class PosForm
     End Sub
 
     Private Sub AddToCart(productId As Integer)
+        ' box mode is for this one item only: it turns off whether the box goes in or not
+        Dim asBox As Boolean = _boxMode
+        If asBox Then SetBoxMode(False)
+
         Dim row As DataRow = Nothing
         Try
             row = PosRepository.GetSellableOne(productId)
@@ -1133,38 +1175,35 @@ Public Class PosForm
         Dim stock As Decimal = Convert.ToDecimal(row("qty_on_hand"))
         Dim price As Decimal = Convert.ToDecimal(row("selling_price"))
         Dim unit As String = Units.Normalize(row("unit"))
-        Dim it As CartItem = FindItem(productId)
 
-        ' sold per kilo: ask for the weight (or a peso amount) every time it is tapped or scanned
-        If Units.IsKilo(unit) Then
-            Dim label As String = row("name").ToString() & If(row("measurement").ToString().Length > 0, "  " & row("measurement").ToString(), "")
-            Using dlg As New QtyDialog(label, If(it Is Nothing, 0D, it.Qty), stock, unit, price)
-                If dlg.ShowDialog(OwnerOf(Me)) <> DialogResult.OK Then Return
-                If it Is Nothing Then
-                    it = NewCartItem(row, productId, unit, price, stock)
-                    _items.Add(it)
-                End If
-                it.Qty = dlg.Quantity
-                it.Stock = stock
-                it.UnitPrice = price
-            End Using
+        ' pieces and boxes: the cart rules check the stock across the item's box and piece lines
+        If asBox OrElse Not Units.IsKilo(unit) Then
+            Dim template As CartItem = NewCartItem(row, productId, unit, price, stock)
+            template.Qty = 1D
+            Dim refusal As String = PosCart.Add(_items, template, asBox, stock)
+            If refusal.Length > 0 Then
+                Toast(refusal)
+                Return
+            End If
             OnCartChanged()
             Return
         End If
 
-        If it IsNot Nothing Then
-            If it.Qty + 1D > stock Then
-                Toast("No more stock of " & it.Name & ".")
-                Return
+        Dim it As CartItem = FindItem(productId)
+
+        ' sold per kilo: ask for the weight (or a peso amount) every time it is tapped or scanned
+        Dim label As String = row("name").ToString() & If(row("measurement").ToString().Length > 0, "  " & row("measurement").ToString(), "")
+        Using dlg As New QtyDialog(label, If(it Is Nothing, 0D, it.Qty), stock, unit, price)
+            If dlg.ShowDialog(OwnerOf(Me)) <> DialogResult.OK Then Return
+            If it Is Nothing Then
+                it = NewCartItem(row, productId, unit, price, stock)
+                _items.Add(it)
             End If
-            it.Qty += 1D
+            it.Qty = dlg.Quantity
             it.Stock = stock
             it.UnitPrice = price
-        Else
-            it = NewCartItem(row, productId, unit, price, stock)
-            it.Qty = 1D
-            _items.Add(it)
-        End If
+            it.PiecePrice = price
+        End Using
         OnCartChanged()
     End Sub
 
@@ -1176,12 +1215,21 @@ Public Class PosForm
         it.Barcode = row("barcode").ToString()
         it.Unit = unit
         it.UnitPrice = price
+        it.PiecePrice = price
+        it.BoxSize = DecimalOrZero(row("box_size"))
+        it.BoxPrice = DecimalOrZero(row("box_price"))
         it.CostPrice = Convert.ToDecimal(row("cost_price"))
         it.Stock = stock
         Return it
     End Function
 
-    ''' <summary>What - and + change: 1 piece, or half a kilo.</summary>
+    ''' <summary>0 for a value that is not set (box size and box price are NULL on items not sold by the box).</summary>
+    Private Shared Function DecimalOrZero(v As Object) As Decimal
+        If v Is Nothing OrElse v Is DBNull.Value Then Return 0D
+        Return Convert.ToDecimal(v)
+    End Function
+
+    ''' <summary>What - and + change: 1 piece or 1 box, or half a kilo.</summary>
     Private Shared Function StepOf(item As CartItem) As Decimal
         Return If(item.IsKilo, 0.5D, 1D)
     End Function
@@ -1213,6 +1261,7 @@ Public Class PosForm
             AddHandler line.PlusClicked, AddressOf OnLinePlus
             AddHandler line.QtyClicked, AddressOf OnLineQty
             AddHandler line.RemoveClicked, AddressOf OnLineRemove
+            AddHandler line.SwitchClicked, AddressOf OnLineSwitch
             _cartList.Controls.Add(line)
         Next
         _cartList.ResumeLayout()
@@ -1226,22 +1275,41 @@ Public Class PosForm
         OnCartChanged()
     End Sub
 
+    ''' <summary>One more piece, box or half kilo; the stock counts the item's box and piece lines together.</summary>
     Private Sub OnLinePlus(item As CartItem)
-        If item.Qty + StepOf(item) > item.Stock Then
-            Toast("Only " & Units.Format(item.Stock, item.Unit) & " in stock.")
+        Dim refusal As String = PosCart.CanStep(_items, item, StepOf(item), item.Stock)
+        If refusal.Length > 0 Then
+            Toast(refusal)
             Return
         End If
         item.Qty += StepOf(item)
         OnCartChanged()
     End Sub
 
+    ''' <summary>Type the quantity: pieces, kilos, or the number of boxes on a box line (whole boxes).</summary>
     Private Sub OnLineQty(item As CartItem)
-        Using dlg As New QtyDialog(item.Label, item.Qty, item.Stock, item.Unit, item.UnitPrice)
+        Dim most As Decimal = PosCart.MaxQty(_items, item, item.Stock)
+        Using dlg As New QtyDialog(item.Label, item.Qty, most, item.Unit, item.UnitPrice, If(item.IsBox, item.BoxSize, 0D))
             If dlg.ShowDialog(OwnerOf(Me)) = DialogResult.OK Then
+                Dim refusal As String = PosCart.CanSetQty(_items, item, dlg.Quantity, item.Stock)
+                If refusal.Length > 0 Then
+                    Toast(refusal)
+                    Return
+                End If
                 item.Qty = dlg.Quantity
                 OnCartChanged()
             End If
         End Using
+    End Sub
+
+    ''' <summary>Pc | Box: the line's quantity moves to the other kind (3 pieces become 3 boxes, and back).</summary>
+    Private Sub OnLineSwitch(item As CartItem)
+        Dim refusal As String = PosCart.Switch(_items, item, item.Stock)
+        If refusal.Length > 0 Then
+            Toast(refusal)
+            Return
+        End If
+        OnCartChanged()
     End Sub
 
     Private Sub OnLineRemove(item As CartItem)
@@ -1359,6 +1427,11 @@ Public Class PosForm
     ' ------------------------------------------------------------------ payment
     Private Sub OnProceed(sender As Object, e As EventArgs)
         If _items.Count = 0 Then Return
+        Dim problem As String = PosCart.Problem(_items)
+        If problem.Length > 0 Then
+            Toast(problem)
+            Return
+        End If
         ' every sale asks: does the customer have a loyalty card?
         If Not _loyAsked Then
             If Not AskLoyalty() Then Return
@@ -1468,6 +1541,7 @@ Public Class PosForm
     End Sub
 
     Private Sub OpenPay()
+        SetBoxMode(False)
         LoadPayMethods()
         _received.SetValue(0D)
         _lblPayMsg.Text = ""
@@ -1723,13 +1797,26 @@ Public Class PosForm
             If row Is Nothing Then
                 _items.RemoveAt(i)
             Else
-                it.UnitPrice = Convert.ToDecimal(row("selling_price"))
+                it.PiecePrice = Convert.ToDecimal(row("selling_price"))
+                it.BoxSize = DecimalOrZero(row("box_size"))
+                it.BoxPrice = DecimalOrZero(row("box_price"))
+                it.UnitPrice = If(it.IsBox, it.BoxPrice, it.PiecePrice)
                 it.CostPrice = Convert.ToDecimal(row("cost_price"))
                 it.Stock = Convert.ToDecimal(row("qty_on_hand"))
                 it.Unit = Units.Normalize(row("unit"))
-                If it.Qty > it.Stock Then it.Qty = If(it.IsKilo, it.Stock, Math.Floor(it.Stock))
-                If it.Qty <= 0D Then _items.RemoveAt(i)
+                ' a box line whose item is no longer sold by the box (or has no box price now) goes
+                If it.IsBox AndAlso PosCart.BoxRefusal(it.Unit, If(it.BoxSize > 0D, it.BoxSize, CType(Nothing, Decimal?)),
+                                                        If(it.BoxPrice > 0D, it.BoxPrice, CType(Nothing, Decimal?)), it.Name).Length > 0 Then
+                    _items.RemoveAt(i)
+                End If
             End If
+        Next
+        ' then no more than the stock, counting the item's box and piece lines together
+        For i As Integer = _items.Count - 1 To 0 Step -1
+            Dim it As CartItem = _items(i)
+            Dim most As Decimal = PosCart.MaxQty(_items, it, it.Stock)
+            If it.Qty > most Then it.Qty = most
+            If it.Qty <= 0D Then _items.RemoveAt(i)
         Next
         ClearSpecial()
         RenderCart()
@@ -1739,6 +1826,14 @@ Public Class PosForm
 
     ' ------------------------------------------------------------------ keyboard
     Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
+        ' the Box key (F4 unless the person changed it): turns box mode on or off while the cart is showing
+        If Not _receiptOpen AndAlso Not _payOpen Then
+            Dim boxKey As Keys = ShortcutKeys.KeyFor(ShortcutRules.PosBoxKey)
+            If boxKey <> Keys.None AndAlso keyData = boxKey Then
+                ToggleBoxMode()
+                Return True
+            End If
+        End If
         If _receiptOpen Then
             If keyData = Keys.Enter Then
                 NewSale()

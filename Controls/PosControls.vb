@@ -280,26 +280,36 @@ Public Class ProductTile
 
 End Class
 
-''' <summary>One line in the cart with - / + / quantity / remove buttons.</summary>
+''' <summary>
+''' One line in the cart with - / + / quantity / remove buttons. A line of an item sold by the box also has a
+''' tag ("BOX of 50" or "PIECE") and a Pc | Box switch that moves its quantity to the other kind.
+''' </summary>
 Public Class CartLine
     Inherits Panel
 
     Private Shared ReadOnly NameFont As Font = Theme.MakeFont("Segoe UI Semibold", 11.0F)
     Private Shared ReadOnly TotalFont As Font = Theme.MakeFont("Segoe UI Semibold", 12.0F)
+    Private Shared ReadOnly TagFont As Font = Theme.MakeFont("Segoe UI Semibold", 8.5F)
 
     Public Event MinusClicked(item As CartItem)
     Public Event PlusClicked(item As CartItem)
     Public Event QtyClicked(item As CartItem)
     Public Event RemoveClicked(item As CartItem)
+    ''' <summary>Pc or Box was pressed on the side that is not chosen: move the line to the other kind.</summary>
+    Public Event SwitchClicked(item As CartItem)
 
     Private ReadOnly _item As CartItem
     Private ReadOnly _minus As New MaroonButton()
     Private ReadOnly _qty As New MaroonButton()
     Private ReadOnly _plus As New MaroonButton()
     Private ReadOnly _remove As New MaroonButton()
+    Private ReadOnly _pc As New MaroonButton()
+    Private ReadOnly _box As New MaroonButton()
+    Private ReadOnly _tag As String
 
     Public Sub New(item As CartItem)
         _item = item
+        _tag = PosCart.LineTag(item)
         Height = Theme.S(102)
         BackColor = Color.White
         DoubleBuffered = True
@@ -308,10 +318,11 @@ Public Class CartLine
         SetupSmall(_plus, "+")
         SetupSmall(_remove, "X")
         _remove.MakeDanger()
-        _qty.Text = If(item.IsKilo, Units.Format(item.Qty, item.Unit), Units.Number(item.Qty))
+        _qty.Text = If(item.IsBox, PosCart.BoxCountText(item.Qty),
+                       If(item.IsKilo, Units.Format(item.Qty, item.Unit), Units.Number(item.Qty)))
         _qty.Height = Theme.S(42)
-        _qty.Width = Theme.S(If(item.IsKilo, 104, 78))
-        _qty.Font = Theme.MakeFont("Segoe UI Semibold", 13.0F)
+        _qty.Width = Theme.S(If(item.IsBox, 112, If(item.IsKilo, 104, 78)))
+        _qty.Font = Theme.MakeFont("Segoe UI Semibold", If(item.IsBox, 12.0F, 13.0F))
         _qty.MakeSecondary()
 
         AddHandler _minus.Click, Sub(s, e) RaiseEvent MinusClicked(_item)
@@ -323,6 +334,19 @@ Public Class CartLine
         Controls.Add(_qty)
         Controls.Add(_plus)
         Controls.Add(_remove)
+
+        If _tag.Length > 0 Then
+            SetupSwitch(_pc, "Pc", Not item.IsBox)
+            SetupSwitch(_box, "Box", item.IsBox)
+            AddHandler _pc.Click, Sub(s, e)
+                                      If _item.IsBox Then RaiseEvent SwitchClicked(_item)
+                                  End Sub
+            AddHandler _box.Click, Sub(s, e)
+                                       If Not _item.IsBox Then RaiseEvent SwitchClicked(_item)
+                                   End Sub
+            Controls.Add(_pc)
+            Controls.Add(_box)
+        End If
         PlaceButtons()
     End Sub
 
@@ -333,12 +357,27 @@ Public Class CartLine
         b.MakeSecondary()
     End Sub
 
+    ''' <summary>One side of the Pc | Box switch: filled maroon when it is what the line is sold as.</summary>
+    Private Sub SetupSwitch(b As MaroonButton, text As String, chosen As Boolean)
+        b.Text = text
+        b.Size = New Size(Theme.S(52), Theme.S(42))
+        b.Font = Theme.MakeFont("Segoe UI Semibold", 11.0F)
+        If chosen Then b.MakePrimary() Else b.MakeSecondary()
+    End Sub
+
     Private Sub PlaceButtons()
         Dim y As Integer = Theme.S(52)
         _minus.Location = New Point(Theme.S(14), y)
         _qty.Location = New Point(Theme.S(14) + Theme.S(48) + Theme.S(6), y)
         _plus.Location = New Point(_qty.Right + Theme.S(6), y)
         _remove.Location = New Point(Math.Max(_plus.Right + Theme.S(12), Width - Theme.S(14) - _remove.Width), y)
+        If _tag.Length > 0 Then
+            ' Pc | Box just left of X; after + when the line is too narrow
+            Dim x As Integer = Math.Max(_plus.Right + Theme.S(12), _remove.Left - Theme.S(12) - _pc.Width - _box.Width)
+            _pc.Location = New Point(x, y)
+            _box.Location = New Point(_pc.Right, y)
+            _remove.Left = Math.Max(_remove.Left, _box.Right + Theme.S(12))
+        End If
     End Sub
 
     Protected Overrides Sub OnResize(eventargs As EventArgs)
@@ -356,11 +395,40 @@ Public Class CartLine
         Dim totalW As Integer = TextRenderer.MeasureText(totalText, TotalFont).Width
         TextRenderer.DrawText(g, _item.Label, NameFont, New Rectangle(Theme.S(14), Theme.S(8), Width - totalW - Theme.S(40), Theme.S(22)), Theme.TextDark, flags Or TextFormatFlags.Left)
         TextRenderer.DrawText(g, totalText, TotalFont, New Rectangle(Width - totalW - Theme.S(16), Theme.S(8), totalW + Theme.S(4), Theme.S(22)), Theme.Maroon, flags Or TextFormatFlags.Right)
-        Dim priceText As String = If(_item.IsKilo,
-            Units.Format(_item.Qty, _item.Unit) & " x " & Currency.Format(_item.UnitPrice) & " per kg",
-            Currency.Format(_item.UnitPrice) & " each")
+
+        ' "BOX of 50" (filled) or "PIECE" (outline) before the price
+        Dim x As Integer = Theme.S(14)
+        If _tag.Length > 0 Then
+            Dim tw As Integer = TextRenderer.MeasureText(_tag, TagFont).Width + Theme.S(10)
+            Dim r As New Rectangle(x, Theme.S(31), tw, Theme.S(17))
+            g.SmoothingMode = SmoothingMode.AntiAlias
+            Using path As GraphicsPath = Theme.RoundedRect(r, Theme.S(4))
+                If _item.IsBox Then
+                    Using fill As New SolidBrush(Theme.Maroon)
+                        g.FillPath(fill, path)
+                    End Using
+                Else
+                    Using pen As New Pen(Theme.Maroon, 1.0F)
+                        g.DrawPath(pen, path)
+                    End Using
+                End If
+            End Using
+            g.SmoothingMode = SmoothingMode.Default
+            TextRenderer.DrawText(g, _tag, TagFont, r, If(_item.IsBox, Color.White, Theme.Maroon),
+                                  TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
+            x = r.Right + Theme.S(8)
+        End If
+
+        Dim priceText As String
+        If _item.IsBox Then
+            priceText = Currency.Format(_item.UnitPrice) & " per box"
+        ElseIf _item.IsKilo Then
+            priceText = Units.Format(_item.Qty, _item.Unit) & " x " & Currency.Format(_item.UnitPrice) & " per kg"
+        Else
+            priceText = Currency.Format(_item.UnitPrice) & " each"
+        End If
         TextRenderer.DrawText(g, priceText & "   |   " & Units.Format(_item.Stock, _item.Unit) & " in stock", Theme.FontSmall,
-                              New Rectangle(Theme.S(14), Theme.S(30), Width - Theme.S(28), Theme.S(20)), Theme.TextMuted, flags Or TextFormatFlags.Left)
+                              New Rectangle(x, Theme.S(30), Math.Max(Theme.S(20), Width - x - Theme.S(14)), Theme.S(20)), Theme.TextMuted, flags Or TextFormatFlags.Left)
         Using pen As New Pen(Color.FromArgb(238, 238, 238))
             g.DrawLine(pen, Theme.S(12), Height - 1, Width - Theme.S(12), Height - 1)
         End Using

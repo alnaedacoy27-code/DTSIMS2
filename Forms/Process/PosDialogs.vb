@@ -13,6 +13,8 @@ Public Class QtyDialog
     Inherits ModalDialog
 
     Private ReadOnly _max As Decimal
+    ' pieces in one box when the dialog asks for boxes; 0 for pieces or kilos
+    Private ReadOnly _boxSize As Decimal
     Private ReadOnly _unit As String
     Private ReadOnly _price As Decimal
     Private ReadOnly _buffer As New AmountBuffer()
@@ -33,12 +35,20 @@ Public Class QtyDialog
         Me.New(itemLabel, currentQty, maxQty, Units.Piece, 0D)
     End Sub
 
-    Public Sub New(itemLabel As String, currentQty As Decimal, maxQty As Decimal, unit As String, unitPrice As Decimal)
-        MyBase.New(If(Units.IsKilo(unit), "Weight", "Quantity"),
-                   itemLabel & "  -  " & Units.Format(maxQty, unit) & " in stock" &
-                   If(Units.IsKilo(unit), "   |   " & Currency.Format(unitPrice) & " per kg", ""),
-                   If(Units.IsKilo(unit), 640, 440), 660)
+    ''' <summary>
+    ''' Pieces or kilos; or, with a box size, the number of boxes on a box line (whole boxes, at most maxQty boxes).
+    ''' </summary>
+    Public Sub New(itemLabel As String, currentQty As Decimal, maxQty As Decimal, unit As String, unitPrice As Decimal,
+                   Optional boxSize As Decimal = 0D)
+        MyBase.New(If(boxSize > 0D, "Number of boxes", If(Units.IsKilo(unit), "Weight", "Quantity")),
+                   If(boxSize > 0D,
+                      itemLabel & "  -  box of " & Units.Number(boxSize) & "   |   " & PosCart.BoxCountText(maxQty) & " fit in stock",
+                      itemLabel & "  -  " & Units.Format(maxQty, unit) & " in stock" &
+                      If(Units.IsKilo(unit), "   |   " & Currency.Format(unitPrice) & " per kg", "")),
+                   If(Units.IsKilo(unit) AndAlso boxSize <= 0D, 640, 440), 660)
         _max = maxQty
+        _boxSize = boxSize
+        If boxSize > 0D Then unit = Units.Piece
         _unit = Units.Normalize(unit)
         _price = unitPrice
         Dim kilo As Boolean = Units.IsKilo(_unit)
@@ -107,7 +117,7 @@ Public Class QtyDialog
         _cancel.Location = New Point(Theme.S(40), msgTop + Theme.S(38))
         AddHandler _cancel.Click, AddressOf OnCancel
 
-        _save.Text = If(kilo, "Set weight", "Set quantity")
+        _save.Text = If(kilo, "Set weight", If(_boxSize > 0D, "Set boxes", "Set quantity"))
         _save.Size = New Size(Theme.S(180), Theme.S(54))
         _save.Location = New Point(width - Theme.S(40) - _save.Width, msgTop + Theme.S(38))
         AddHandler _save.Click, AddressOf OnSave
@@ -204,6 +214,10 @@ Public Class QtyDialog
         Dim problem As String = Units.Problem(q, _unit)
         If problem.Length > 0 Then
             ShowMessage(problem, True)
+            Return
+        End If
+        If _boxSize > 0D AndAlso q > _max Then
+            ShowMessage("Only " & PosCart.BoxCountText(_max) & " fit in stock (1 box = " & Units.Number(_boxSize) & ").", True)
             Return
         End If
         If q > _max Then

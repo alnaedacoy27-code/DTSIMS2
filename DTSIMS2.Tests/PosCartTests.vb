@@ -107,6 +107,76 @@ Public Class PosCartTests
     End Sub
 
     <TestMethod>
+    Public Sub Add_MergeTakesTheNewPrices()
+        Dim items As New List(Of CartItem)()
+        Assert.AreEqual("", PosCart.Add(items, Rod(1D), True, 500D))
+        ' the box price went up to 900 since the first box went in
+        Assert.AreEqual("", PosCart.Add(items, Rod(1D, 50D, 900D), True, 500D))
+        Assert.AreEqual(1, items.Count)
+        Assert.AreEqual(900D, items(0).UnitPrice)
+        Assert.AreEqual(900D, items(0).BoxPrice)
+        Assert.AreEqual(1800D, items(0).LineTotal)
+        ' a piece line takes the new piece price too
+        Assert.AreEqual("", PosCart.Add(items, Rod(1D), False, 500D))
+        Dim newer As CartItem = Rod(1D)
+        newer.UnitPrice = 22D
+        newer.PiecePrice = 22D
+        Assert.AreEqual("", PosCart.Add(items, newer, False, 500D))
+        Assert.AreEqual(22D, items(1).UnitPrice)
+        Assert.AreEqual(22D, items(1).PiecePrice)
+        Assert.AreEqual(2D, items(1).Qty)
+        ' the box size changed to 100: stock is counted with the new size (3 boxes x 100 + 2 pcs > 150)
+        Assert.AreEqual("Only 150 pcs in stock (1 box = 100).", PosCart.Add(items, Rod(1D, 100D, 1700D), True, 150D))
+        Assert.AreEqual(2D, items(0).Qty)
+        Assert.AreEqual(50D, items(0).BoxSize)
+    End Sub
+
+    <TestMethod>
+    Public Sub Boxes_AreWholeNumbers()
+        Dim items As New List(Of CartItem)()
+        Assert.AreEqual(PosCart.WholeBoxesMessage, PosCart.Add(items, Rod(1.5D), True, 500D))
+        Assert.AreEqual(0, items.Count)
+        Assert.AreEqual("", PosCart.Add(items, Rod(1D), True, 500D))
+        Dim box As CartItem = items(0)
+        Assert.AreEqual(PosCart.WholeBoxesMessage, PosCart.CanStep(items, box, 0.5D, 500D))
+        Assert.AreEqual(PosCart.WholeBoxesMessage, PosCart.CanSetQty(items, box, 2.5D, 500D))
+        Assert.AreEqual("", PosCart.CanSetQty(items, box, 3D, 500D))
+        box.Qty = 1.5D
+        Assert.AreEqual(PosCart.WholeBoxesMessage, PosCart.LineProblem(box))
+    End Sub
+
+    <TestMethod>
+    Public Sub LineTexts()
+        Assert.AreEqual("1 box", PosCart.BoxCountText(1D))
+        Assert.AreEqual("2 boxes", PosCart.BoxCountText(2D))
+        Dim items As New List(Of CartItem)()
+        PosCart.Add(items, Rod(1D), True, 500D)
+        PosCart.Add(items, Rod(3D), False, 500D)
+        Assert.AreEqual("BOX of 50", PosCart.LineTag(items(0)))
+        Assert.AreEqual("PIECE", PosCart.LineTag(items(1)))
+        ' an item with no box size: no tag (and no Pc | Box switch)
+        Assert.AreEqual("", PosCart.LineTag(Rod(1D, 0D, 0D)))
+        Dim nails As CartItem = Rod(1D)
+        nails.Unit = Units.Kilo
+        Assert.AreEqual("", PosCart.LineTag(nails))
+    End Sub
+
+    <TestMethod>
+    Public Sub MaxQty_CountsTheOtherLine()
+        Dim items As New List(Of CartItem)()
+        PosCart.Add(items, Rod(1D), True, 130D)
+        PosCart.Add(items, Rod(20D), False, 130D)
+        ' box line: 130 - 20 pieces = 110 pieces = 2 whole boxes
+        Assert.AreEqual(2D, PosCart.MaxQty(items, items(0), 130D))
+        ' piece line: 130 - 50 = 80 pieces
+        Assert.AreEqual(80D, PosCart.MaxQty(items, items(1), 130D))
+        Assert.AreEqual("Only 130 pcs in stock (1 box = 50).", PosCart.CanSetQty(items, items(0), 3D, 130D))
+        Assert.AreEqual("Only 130 pcs in stock.", PosCart.CanSetQty(items, items(1), 81D, 130D))
+        Assert.AreEqual("", PosCart.CanSetQty(items, items(1), 80D, 130D))
+        Assert.AreEqual("Type a quantity above zero.", PosCart.CanSetQty(items, items(1), 0D, 130D))
+    End Sub
+
+    <TestMethod>
     Public Sub LineTotal_Box()
         Dim items As New List(Of CartItem)()
         PosCart.Add(items, Rod(2D), True, 500D)

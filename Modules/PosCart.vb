@@ -11,8 +11,28 @@ Imports System.Globalization
 ''' </summary>
 Public Module PosCart
 
+    ''' <summary>Shown when a number of boxes has a fraction (boxes are sold whole).</summary>
+    Public Const WholeBoxesMessage As String = "Boxes are sold whole. Type a whole number of boxes."
+
     Private Function Num(v As Decimal) As String
         Return v.ToString("0.###", CultureInfo.InvariantCulture)
+    End Function
+
+    Private Function IsWhole(v As Decimal) As Boolean
+        Return v = Decimal.Truncate(v)
+    End Function
+
+    ''' <summary>"1 box" / "2 boxes".</summary>
+    Public Function BoxCountText(boxes As Decimal) As String
+        Return Units.Number(boxes) & If(boxes = 1D, " box", " boxes")
+    End Function
+
+    ''' <summary>The tag on a cart line: "BOX of 50" on a box line, "PIECE" on a piece line of an item sold by the box.</summary>
+    Public Function LineTag(line As CartItem) As String
+        If line Is Nothing Then Return ""
+        If line.IsBox Then Return "BOX of " & Units.Number(line.BoxSize)
+        If line.BoxSize >= 2D AndAlso Not Units.IsKilo(line.Unit) Then Return "PIECE"
+        Return ""
     End Function
 
     ''' <summary>"" when the box line is usable; otherwise why it cannot be sold.</summary>
@@ -21,6 +41,7 @@ Public Module PosCart
         If line.BoxSize < 2D OrElse line.BoxPrice <= 0D OrElse line.Qty <= 0D Then
             Return "The box line for " & line.Name & " has no box size or box price. Remove it and add it again."
         End If
+        If Not IsWhole(line.Qty) Then Return WholeBoxesMessage
         Return ""
     End Function
 
@@ -90,19 +111,28 @@ Public Module PosCart
         Dim p As String = ProductProblem(items, template.ProductId)
         If p.Length > 0 Then Return p
 
-        Dim added As Decimal = template.Qty
         If asBox Then
             Dim refusal As String = BoxRefusalOf(template)
             If refusal.Length > 0 Then Return refusal
-            added = template.Qty * template.BoxSize
+            If Not IsWhole(template.Qty) Then Return WholeBoxesMessage
         End If
 
-        Dim msg As String = StockMessage(PiecesInCart(items, template.ProductId) + added, stock, asBox, template.BoxSize, template.Unit)
+        ' pieces after the add, counted with the box size just read (the line may still hold an older one)
+        Dim existing As CartItem = FindLine(items, template.ProductId, asBox)
+        Dim lineQty As Decimal = template.Qty + If(existing Is Nothing, 0D, existing.Qty)
+        Dim others As Decimal = PiecesInCart(items, template.ProductId) - If(existing Is Nothing, 0D, existing.Pieces)
+        Dim after As Decimal = others + If(asBox, lineQty * template.BoxSize, lineQty)
+        Dim msg As String = StockMessage(after, stock, asBox, template.BoxSize, template.Unit)
         If msg.Length > 0 Then Return msg
 
-        Dim existing As CartItem = FindLine(items, template.ProductId, asBox)
         If existing IsNot Nothing Then
-            existing.Qty += template.Qty
+            ' the line takes the prices just read, so it is never sold at an older price
+            existing.Qty = lineQty
+            existing.BoxSize = template.BoxSize
+            existing.BoxPrice = template.BoxPrice
+            existing.PiecePrice = template.PiecePrice
+            existing.CostPrice = template.CostPrice
+            existing.UnitPrice = If(asBox, template.BoxPrice, template.UnitPrice)
             existing.Stock = stock
             Return ""
         End If
@@ -146,11 +176,37 @@ Public Module PosCart
 
     ''' <summary>"" when the line may change by delta (boxes on a box line); reducing is always allowed.</summary>
     Public Function CanStep(items As IList(Of CartItem), line As CartItem, delta As Decimal, stock As Decimal) As String
+        If line.IsBox AndAlso Not IsWhole(delta) Then Return WholeBoxesMessage
         If delta <= 0D Then Return ""
         Dim p As String = ProductProblem(items, line.ProductId)
         If p.Length > 0 Then Return p
         Dim added As Decimal = If(line.IsBox, delta * line.BoxSize, delta)
         Return StockMessage(PiecesInCart(items, line.ProductId) + added, stock, line.IsBox, line.BoxSize, line.Unit)
+    End Function
+
+    ''' <summary>
+    ''' The most this line can hold with the item's other lines as they are: pieces (or kilos), or whole boxes
+    ''' on a box line. 0 when nothing fits.
+    ''' </summary>
+    Public Function MaxQty(items As IList(Of CartItem), line As CartItem, stock As Decimal) As Decimal
+        Dim room As Decimal = stock - (PiecesInCart(items, line.ProductId) - line.Pieces)
+        If room <= 0D Then Return 0D
+        If line.IsBox Then
+            If line.BoxSize <= 0D Then Return 0D
+            Return Decimal.Floor(room / line.BoxSize)
+        End If
+        If Units.IsKilo(line.Unit) Then Return room
+        Return Decimal.Floor(room)
+    End Function
+
+    ''' <summary>"" when the line may be set to qty (boxes on a box line); otherwise the message.</summary>
+    Public Function CanSetQty(items As IList(Of CartItem), line As CartItem, qty As Decimal, stock As Decimal) As String
+        If qty <= 0D Then Return "Type a quantity above zero."
+        If line.IsBox AndAlso Not IsWhole(qty) Then Return WholeBoxesMessage
+        Dim p As String = ProductProblem(items, line.ProductId)
+        If p.Length > 0 Then Return p
+        Dim after As Decimal = PiecesInCart(items, line.ProductId) - line.Pieces + If(line.IsBox, qty * line.BoxSize, qty)
+        Return StockMessage(after, stock, line.IsBox, line.BoxSize, line.Unit)
     End Function
 
 End Module

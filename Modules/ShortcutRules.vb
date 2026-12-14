@@ -4,7 +4,7 @@ Option Explicit On
 Imports System.Collections.Generic
 Imports System.Windows.Forms
 
-''' <summary>One thing a shortcut key can do: open Home or open one module screen.</summary>
+''' <summary>One thing a shortcut key can do: open Home, open one module screen, or a key used inside the POS.</summary>
 Public Class ShortcutAction
     Public ReadOnly Property Key As String
     Public ReadOnly Property Group As String
@@ -31,7 +31,10 @@ Public Module ShortcutRules
     ''' <summary>Stored for an action whose key the person removed (so the factory key does not come back).</summary>
     Public Const NoKeyText As String = "none"
 
-    ''' <summary>Home first, then every module screen in menu order. The factory keys are the ones the system always had.</summary>
+    ''' <summary>The POS key that sells the next item scanned or tapped by the box.</summary>
+    Public Const PosBoxKey As String = "pos_box"
+
+    ''' <summary>Home first, then every module screen in menu order, then the keys used inside the POS. The factory keys are the ones the system always had.</summary>
     Public Function Actions() As List(Of ShortcutAction)
         Dim l As New List(Of ShortcutAction)()
         l.Add(New ShortcutAction(HomeKey, "Home", "Home", Keys.Alt Or Keys.H))
@@ -40,6 +43,8 @@ Public Module ShortcutRules
                 If m.Group = g Then l.Add(New ShortcutAction(m.Key, m.Group, m.Title, m.DefaultShortcut))
             Next
         Next
+        ' works only while the POS is open (the module keys are off there)
+        l.Add(New ShortcutAction(PosBoxKey, "POS", "POS: sell the next item by the box", Keys.F4))
         Return l
     End Function
 
