@@ -19,7 +19,7 @@ Public Class ProductEditForm
     Private ReadOnly _size As New InputField("Size / measurement", InputKind.Measurement, 233, True)
     Private ReadOnly _barcode As New InputField("Barcode", InputKind.Barcode, 233, False)
     Private ReadOnly _unit As New ChoiceField("Sold by", 233)
-    Private ReadOnly _boxSize As New InputField("Pieces in 1 box (leave empty if not sold by the box)", InputKind.WholeNumber, 480, False)
+    Private ReadOnly _boxSize As New InputField("Pieces in 1 box (empty = not sold by box)", InputKind.WholeNumber, 480, False)
     Private _unitLocked As Boolean
     Private _oldBoxSize As Decimal?
     Private ReadOnly _hint As New Label()
@@ -93,13 +93,13 @@ Public Class ProductEditForm
         AddHandler _barcode.EnterPressed, AddressOf OnBarcodeEnter
 
         _hint.AutoSize = False
-        _hint.Size = New Size(Theme.S(480), Theme.S(38))
+        _hint.Size = New Size(Theme.S(480), Theme.S(42))
         _hint.Location = New Point(Theme.S(40), Theme.S(406))
         _hint.Font = Theme.FontSmall
         _hint.ForeColor = Theme.TextMuted
         _hint.Text = If(_isEdit,
-            "Changing the barcode means new labels must be printed.",
-            "Leave the barcode empty and the system makes one for you. Per kilo: priced, stocked and sold by weight (e.g. nails, 0.5 kg).")
+            "Changing the barcode means new labels must be printed. The box price is set in Inventory: double-click the BOX PRICE cell.",
+            "Leave the barcode empty and the system makes one for you. Per kilo: priced, stocked and sold by weight. The box price is set in Inventory.")
 
         Message.Location = New Point(Theme.S(40), Theme.S(450))
         Message.Size = New Size(Theme.S(480), Theme.S(34))
