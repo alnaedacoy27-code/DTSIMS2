@@ -165,7 +165,6 @@ Public Module ReportPeriods
 
     ''' <summary>Gives a trend graph the full name of each bar, for the text on hover.</summary>
     Public Sub NameBars(ch As ReportChart, p As ReportPeriod, keys As IEnumerable(Of String))
-        ch.BarWord = If(p = ReportPeriod.Daily, "hour", If(p = ReportPeriod.Yearly, "month", "day"))
         ch.FullLabels.Clear()
         For Each k As String In keys
             ch.FullLabels.Add(FullBarName(p, k))
@@ -285,12 +284,6 @@ Public Class ReportChart
     Public Property IsHours As Boolean
 
     ' ---- shown when the mouse is on a bar (see ChartHover); none of it is needed to draw the graph
-    ''' <summary>What the graph counts, in a sentence or two.</summary>
-    Public Property About As String = ""
-    ''' <summary>What one upright bar is: "hour", "day" or "month".</summary>
-    Public Property BarWord As String = "bar"
-    ''' <summary>False when the bars cannot be added together (the same person is in several hours).</summary>
-    Public Property AddsUp As Boolean = True
     ''' <summary>The word after a count: "action" / "actions". Empty for units.</summary>
     Public Property UnitOne As String = ""
     Public Property UnitMany As String = ""

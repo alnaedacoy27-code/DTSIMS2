@@ -384,7 +384,7 @@ Public Class BarChart
             End If
             Dim h As Integer = TextRenderer.MeasureText(g, line.Text, HoverFont(line.Kind), New Size(w - dot, Integer.MaxValue), HoverFlags).Height
             TextRenderer.DrawText(g, line.Text, HoverFont(line.Kind), New Rectangle(x + dot, y, w - dot, h),
-                                  If(line.Kind = HoverKind.About, Theme.TextMuted, Theme.TextDark), HoverFlags)
+                                  Theme.TextDark, HoverFlags)
             y += h
         Next
     End Sub

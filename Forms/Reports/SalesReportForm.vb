@@ -77,7 +77,7 @@ Public Class SalesReportForm
     End Function
 
     ''' <summary>Prints a copy of the selected sale's receipt straight away (on the receipt printer), stamped REPRINT / COPY.</summary>
-    Protected Overrides Sub OnRowAction2(view As Integer, row As DataRowView)
+    Protected Overrides Async Sub OnRowAction2(view As Integer, row As DataRowView)
         Dim saleId As Integer = Convert.ToInt32(row("id"))
         Dim receiptNo As String = Convert.ToString(row("receipt_no"))
         If Not Confirm(Me, "Print receipt copy", "Print a copy of receipt " & receiptNo & " on the receipt printer?", MessageBoxIcon.Question) Then Return
@@ -89,7 +89,7 @@ Public Class SalesReportForm
                 Return
             End If
             model.IsReprint = True
-            ReceiptRenderer.PrintReceipt(model)
+            Await System.Threading.Tasks.Task.Run(Sub() ReceiptRenderer.PrintReceipt(model))
         Catch ex As Exception
             MessageBox.Show(OwnerOf(Me), "The receipt could not be printed." & vbCrLf & vbCrLf & ex.Message & vbCrLf & vbCrLf &
                             "Check the receipt printer in Utilities > Devices.", "Sales Report", MessageBoxButtons.OK, MessageBoxIcon.Warning)

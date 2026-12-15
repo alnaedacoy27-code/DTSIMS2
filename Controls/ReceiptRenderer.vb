@@ -237,6 +237,11 @@ Public Module ReceiptRenderer
             End Using
         End Using
 
+        If BluetoothPrinter.IsBluetooth(LocalDevices.ReceiptPrinter) Then
+            BluetoothPrinter.Send(SlipBytes.FromDrawing(height, Sub(g) Render(g, m, PaperWidth, True)), True)
+            Return
+        End If
+
         Using doc As New PrintDocument()
             doc.DocumentName = m.ReceiptNo
             doc.PrintController = New StandardPrintController()

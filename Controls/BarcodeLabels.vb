@@ -1,6 +1,7 @@
 Option Strict On
 Option Explicit On
 
+Imports System.Collections.Generic
 Imports System.Drawing
 Imports System.Drawing.Drawing2D
 Imports System.Drawing.Printing
@@ -95,6 +96,16 @@ Public Module BarcodeLabels
                 labelH = RenderLabel(g, name, size, code, ReceiptRenderer.PaperWidth, False)
             End Using
         End Using
+
+        If BluetoothPrinter.IsBluetooth(LocalDevices.ReceiptPrinter) Then
+            Dim one As Byte() = SlipBytes.FromDrawing(labelH, Sub(g) RenderLabel(g, name, size, code, ReceiptRenderer.PaperWidth, True))
+            Dim all As New List(Of Byte)(one.Length * copies)
+            For i As Integer = 1 To copies
+                all.AddRange(one)
+            Next
+            BluetoothPrinter.Send(all.ToArray(), True)
+            Return
+        End If
 
         Dim perPage As Integer = Math.Max(1, CInt(Math.Floor(560.0F / labelH)))
         Dim printed As Integer = 0

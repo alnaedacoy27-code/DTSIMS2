@@ -153,6 +153,8 @@
     <Compile Include="Modules\DeviceRules.vb" />
     <Compile Include="Modules\DuplicateRules.vb" />
     <Compile Include="Modules\PaperSensor.vb" />
+    <Compile Include="Modules\BluetoothPrinter.vb" />
+    <Compile Include="Modules\SlipBytes.vb" />
     <Compile Include="Modules\VatRules.vb" />
     <Compile Include="Modules\ChartHover.vb" />
     <Compile Include="Modules\DeviceHistoryData.vb" />

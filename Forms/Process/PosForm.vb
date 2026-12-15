@@ -1782,16 +1782,21 @@ Public Class PosForm
         _slide.SlideIn(_receiptPanel, _right)
     End Sub
 
-    Private Sub OnPrintClicked(sender As Object, e As EventArgs)
+    Private Async Sub OnPrintClicked(sender As Object, e As EventArgs)
         If _lastReceipt Is Nothing Then Return
-        _lblRecMsg.Text = ""
+        Dim receipt As ReceiptModel = _lastReceipt
+        _btnPrint.Enabled = False
+        _lblRecMsg.ForeColor = Theme.TextMuted
+        _lblRecMsg.Text = "Printing..."
         Try
-            ReceiptRenderer.PrintReceipt(_lastReceipt)
+            Await Task.Run(Sub() ReceiptRenderer.PrintReceipt(receipt))          ' a Bluetooth printer takes a few seconds
             _lblRecMsg.ForeColor = Color.FromArgb(22, 130, 60)
             _lblRecMsg.Text = "Sent to the printer."
         Catch ex As Exception
             _lblRecMsg.ForeColor = Theme.AlertRed
             _lblRecMsg.Text = "Could not print: " & ex.Message
+        Finally
+            _btnPrint.Enabled = True
         End Try
     End Sub
 

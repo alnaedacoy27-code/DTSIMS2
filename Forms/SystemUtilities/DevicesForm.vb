@@ -294,6 +294,7 @@ Public Class DevicesForm
     Private ReadOnly _printer As New ChoiceField("Printer", 420)
     Private ReadOnly _prnInfo As New Label()
     Private ReadOnly _btnRefresh As New MaroonButton()
+    Private ReadOnly _btnFindBt As New MaroonButton()
     Private ReadOnly _btnPrintTest As New MaroonButton()
     Private ReadOnly _btnUsePrinter As New MaroonButton()
     Private ReadOnly _printers As New List(Of PrinterInfo)()
@@ -489,6 +490,7 @@ Public Class DevicesForm
             _stepPrn1.Location = New Point(p, _prn.ContentTop)
             _printer.Location = New Point(indent, _stepPrn1.Bottom + Theme.S(4))
             _btnRefresh.Location = New Point(_printer.Right + Theme.S(10), _printer.Bottom - _btnRefresh.Height - Theme.S(2))
+            _btnFindBt.Location = New Point(_btnRefresh.Right + Theme.S(8), _btnRefresh.Top)
             _prnInfo.SetBounds(indent, _printer.Bottom + Theme.S(8), stepInner, TextHeight(_prnInfo, stepInner))
             _stepPrn2.Location = New Point(p, _prnInfo.Bottom + stepGap)
             _btnPrintTest.Location = New Point(indent, _stepPrn2.Bottom + Theme.S(8))
@@ -925,6 +927,11 @@ Public Class DevicesForm
         _btnRefresh.Location = New Point(Theme.S(20), Theme.S(226))
         AddHandler _btnRefresh.Click, AddressOf OnRefreshPrinters
 
+        _btnFindBt.Text = "Find Bluetooth printer"
+        _btnFindBt.MakeSecondary()
+        RecordHeader.StyleSmall(_btnFindBt)
+        AddHandler _btnFindBt.Click, AddressOf OnFindBluetooth
+
         _btnPrintTest.Text = "Print test slip"
         RecordHeader.StyleSmall(_btnPrintTest)
         _btnPrintTest.Location = New Point(Theme.S(182), Theme.S(226))
@@ -942,6 +949,7 @@ Public Class DevicesForm
         _prn.Controls.Add(_printer)
         _prn.Controls.Add(_prnInfo)
         _prn.Controls.Add(_btnRefresh)
+        _prn.Controls.Add(_btnFindBt)
         _prn.Controls.Add(_btnPrintTest)
         _prn.Controls.Add(_btnUsePrinter)
 
@@ -953,9 +961,11 @@ Public Class DevicesForm
     Private Sub OnPrinterWatch(sender As Object, e As EventArgs)
         If _printerAsking OrElse Not Visible OrElse _cards(_open) IsNot _prn OrElse _printers.Count = 0 OrElse
            Not _btnRefresh.Enabled OrElse Not _btnPrintTest.Enabled Then Return
+        Dim now As PrinterInfo = PickedPrinter()
+        Dim askBluetooth As Boolean = now IsNot Nothing AndAlso now.IsBluetooth          ' only while it is the one on the screen
         _printerAsking = True
         RunAsync(Of List(Of PrinterInfo))(
-            Function() PrinterTools.ListPrinters(),
+            Function() PrinterTools.ListPrinters(askBluetooth),
             Sub(list)
                 _printerAsking = False
                 If list Is Nothing OrElse Not _btnRefresh.Enabled OrElse Not _btnPrintTest.Enabled Then Return
@@ -1015,6 +1025,37 @@ Public Class DevicesForm
         ShowPrinter()
     End Sub
 
+    ''' <summary>Looks for a Bluetooth receipt printer nearby; it is then in the list and used straight away, without a Windows driver.</summary>
+    Private Sub OnFindBluetooth(sender As Object, e As EventArgs)
+        _btnFindBt.Enabled = False
+        _btnRefresh.Enabled = False
+        _prn.SetStatus("Searching...", "idle")
+        _prnInfo.Text = "Looking for a Bluetooth printer nearby (about 10 seconds). It must be switched on."
+        RunAsync(Of List(Of BluetoothDevice))(Function() BluetoothPrinter.Search(), AddressOf OnBluetoothFound)
+    End Sub
+
+    Private Sub OnBluetoothFound(found As List(Of BluetoothDevice))
+        _btnFindBt.Enabled = True
+        _btnRefresh.Enabled = True
+        If found Is Nothing OrElse found.Count = 0 Then
+            If _printers.Count > 0 Then ShowPrinter() Else _prnInfo.Text = ""
+            Notify(Me, "Devices", "No Bluetooth printer was found." & Environment.NewLine & "Switch the printer on, turn on Bluetooth on this laptop, and try again.", MessageBoxIcon.Information)
+            Return
+        End If
+        For Each d As BluetoothDevice In found
+            If found.Count > 1 AndAlso Not Confirm(Me, "Devices", "Use '" & d.Name & "'?" & Environment.NewLine & "Its address ends in " & d.Address.ToString("X12").Substring(8) & ".", MessageBoxIcon.Question) Then Continue For
+            Try
+                BluetoothPrinter.Saved = d
+                LocalDevices.ReceiptPrinter = BluetoothPrinter.ListName(d)
+                AuditLog.Write("EDIT", "Devices", "This laptop prints receipts and labels on '" & BluetoothPrinter.ListName(d) & "'")
+            Catch ex As Exception
+                Notify(Me, "Devices", "Could not save: " & ex.Message, MessageBoxIcon.Warning)
+            End Try
+            Exit For
+        Next
+        OnRefreshPrinters(Nothing, EventArgs.Empty)
+    End Sub
+
     Private Sub ShowPrinter()
         Dim p As PrinterInfo = PickedPrinter()
         If p Is Nothing Then Return
@@ -1029,7 +1070,7 @@ Public Class DevicesForm
         _prnInfo.Text = "Status:   " & p.StatusText & Environment.NewLine &
                         If(advice.Length > 0, "To do:    " & advice & Environment.NewLine, "") &
                         If(p.Paper = "Paper is in", "Paper:    in the printer" & Environment.NewLine, "") &
-                        "Waiting:  " & DeviceRules.JobsText(p.Jobs, p.IsStuck) & Environment.NewLine &
+                        If(p.IsBluetooth, "", "Waiting:  " & DeviceRules.JobsText(p.Jobs, p.IsStuck) & Environment.NewLine) &
                         "Port:     " & If(p.Port.Length > 0, p.Port, "-") & "     Driver: " & If(p.Driver.Length > 0, p.Driver, "-") & Environment.NewLine &
                         "Receipts and labels on this laptop print on: " & If(used.Length > 0, used, "the Windows default printer")
     End Sub

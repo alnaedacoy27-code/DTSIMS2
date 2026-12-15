@@ -1,5 +1,15 @@
 # Changes added to DTSIMS2
 
+## Bluetooth receipt printer without a driver, and shorter graph boxes
+
+- The app prints straight to a Bluetooth receipt printer by its own address: no driver, no pairing, no COM port
+  (`Modules/BluetoothPrinter.vb`, `Modules/SlipBytes.vb`). Before, Windows gave the printer a new COM port at each
+  pairing and the Windows printer kept pointing at the old one, so it stopped working every time.
+- Devices > Receipt printer > **Find Bluetooth printer** finds it and uses it for receipts, labels and the cash drawer.
+  It also says if the paper is out. A print that cannot go out says why; nothing waits in a queue.
+- Printing no longer freezes the screen while the slip is sent.
+- Pointing at a bar in a graph shows only the name, the value and what it is made of.
+
 ## Safer accounts, clearer graphs, a VAT limit that can be raised, and a paper check
 
 - Two users can no longer have the same mobile number or email, and two customers can no longer have the same number.
@@ -10,13 +20,12 @@
 - Inventory Report: the Damaged / returned tile is gone, and so are the "?" texts that mentioned it. Old records of that
   kind are counted under Adjustments, so the net stays right.
 - Time logged in shows as "9 h 29 min" instead of 9.48. The graph per day adds up every user; its title says so.
-- Pointing at a bar in any graph shows the full date or name, the exact value, what it is made of, how it compares with
-  the rest, and what the graph counts.
+- Pointing at a bar in any graph shows the full date or name, the exact value and what it is made of.
 - VAT page is centred, with an example of what the rate does. **Unlock a higher limit** raises the 12% maximum (up to
   30%) with the Superadmin's password; typing 12 locks it again. Every change is in the audit trail.
 - Receipt printer: the advice is one short sentence. The app now asks a USB receipt printer itself if it has paper,
   because Windows does not know (`Modules/PaperSensor.vb`). Devices asks every 5 seconds while its printer page is open.
-  Receipts and labels are not sent when the printer says it is empty or open. Bluetooth printers cannot be asked.
+  Receipts and labels are not sent when the printer says it is empty or open.
 - Fixed the dark lines between cells in the Users table and the other tables with badges.
 
 ## Devices: plainer modem status, and the texts that wait

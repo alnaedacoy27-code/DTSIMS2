@@ -103,26 +103,18 @@ Public Class AccountAndChartRulesTests
     Public Sub Hover_ExplainsTheBar()
         Dim ch As ReportChart = Chart(0D, 4D, 12D)
         ch.IsHours = True
-        ch.BarWord = "day"
-        ch.About = "Everyone added up."
         ReportPeriods.NameBars(ch, ReportPeriod.Weekly, {"2026-12-14", "2026-12-15", "2026-12-16"})
         ch.Details.AddRange({"", "Ana: 4 h 0 min", "Ana: 8 h 0 min" & vbLf & "Ben: 4 h 0 min"})
         Assert.AreEqual("Wed, Dec 16, 2026", Hover(ch, 2, HoverKind.Title))
         Assert.AreEqual("12 h 0 min", Hover(ch, 2, HoverKind.Value))
         Assert.AreEqual("Ana: 8 h 0 min|Ben: 4 h 0 min", Hover(ch, 2, HoverKind.Detail))
-        Dim compare As String = Hover(ch, 2, HoverKind.Compare)
-        StringAssert.Contains(compare, "he highest day")
-        StringAssert.Contains(compare, "50% above the average day (8 h 0 min)")       ' the empty day does not count
-        StringAssert.Contains(compare, "75% of the whole graph")
-        Assert.AreEqual("Everyone added up.", Hover(ch, 2, HoverKind.About))
+        Assert.AreEqual(4, ChartHover.Lines(ch, 2).Count)          ' the name, the value and what it is made of; nothing else
         Assert.AreEqual("Nothing was recorded here.", Hover(ch, 0, HoverKind.Detail))
         Assert.AreEqual("", Hover(ch, 0, HoverKind.Value))
     End Sub
 
     <TestMethod>
-    Public Sub Hover_IsSafe_WithOneBar_ALoss_OrABarThatIsNotThere()
-        Assert.AreEqual("", Hover(Chart(5D), 0, HoverKind.Compare))
-        Assert.AreEqual("", Hover(Chart(5D, -2D), 0, HoverKind.Compare))
+    Public Sub Hover_IsSafe_WithABarThatIsNotThere()
         Assert.AreEqual(0, ChartHover.Lines(Chart(5D), 3).Count)
         Assert.AreEqual(0, ChartHover.Lines(Nothing, 0).Count)
     End Sub

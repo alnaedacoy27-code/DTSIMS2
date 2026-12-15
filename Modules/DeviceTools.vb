@@ -15,6 +15,8 @@ Public Class PrinterInfo
     Public Property IsDefault As Boolean
     Public Property StatusText As String = "Unknown"
     Public Property IsReady As Boolean
+    ''' <summary>Printed to straight over Bluetooth, without Windows in between (see BluetoothPrinter).</summary>
+    Public Property IsBluetooth As Boolean
     Public Property Port As String = ""
     Public Property Driver As String = ""
     ''' <summary>What the printer itself says about its paper ("Paper is in", "Out of paper"...); "" when it cannot say.</summary>
@@ -124,7 +126,7 @@ Public Module PrinterTools
     End Function
 
     ''' <summary>Every printer Windows knows, with its state (ready / offline / out of paper) when Windows can tell.</summary>
-    Public Function ListPrinters() As List(Of PrinterInfo)
+    Public Function ListPrinters(Optional askBluetooth As Boolean = True) As List(Of PrinterInfo)
         Dim result As New List(Of PrinterInfo)()
         Dim defaultName As String = ""
         Try
@@ -162,8 +164,10 @@ Public Module PrinterTools
         Catch
             ' Windows would not say: the status stays "Unknown" and the test print is the real check
         End Try
+        AddBluetooth(result, askBluetooth)
         CountJobs(result)
         For Each p As PrinterInfo In result
+            If p.IsBluetooth Then Continue For
             If p.StatusText.StartsWith("Offline", StringComparison.Ordinal) OrElse Not DeviceRules.MayAskAboutPaper(p.Jobs, p.OldestJobMinutes) Then Continue For
             p.Paper = PaperSensor.Ask(p.Name, p.Port, p.Driver)
             If p.Paper = "Out of paper" OrElse p.Paper = "Cover is open" OrElse p.Paper = "Paper is low" Then
@@ -174,6 +178,18 @@ Public Module PrinterTools
         Next
         Return result
     End Function
+
+    ''' <summary>The Bluetooth printer found on this laptop, after the Windows ones.</summary>
+    Private Sub AddBluetooth(list As List(Of PrinterInfo), ask As Boolean)
+        Dim d As BluetoothDevice = BluetoothPrinter.Saved
+        If d Is Nothing Then Return
+        Dim p As New PrinterInfo() With {.Name = BluetoothPrinter.ListName(d), .IsBluetooth = True, .Port = "Bluetooth", .Driver = "not needed"}
+        If ask Then
+            p.StatusText = BluetoothPrinter.State(d, p.Paper)
+            p.IsReady = (p.StatusText = "Ready" OrElse p.StatusText = "Paper is low")
+        End If
+        list.Add(p)
+    End Sub
 
     ''' <summary>
     ''' Stops a receipt or label before it is sent when the printer says it has no paper or its cover is open: otherwise it
@@ -225,6 +241,10 @@ Public Module PrinterTools
 
     ''' <summary>Prints a short test slip on the chosen printer (58 mm roll). Throws when it cannot print.</summary>
     Public Sub PrintTestSlip(printerName As String, shopName As String)
+        If BluetoothPrinter.IsBluetooth(printerName) Then
+            BluetoothPrinter.Send(SlipBytes.FromDrawing(364.0F, Sub(g) DrawTestSlip(g, shopName, printerName)), True)
+            Return
+        End If
         Using doc As New PrintDocument()
             doc.PrinterSettings.PrinterName = printerName
             If Not doc.PrinterSettings.IsValid Then Throw New InvalidOperationException("Windows does not know a printer named '" & printerName & "'.")
@@ -380,7 +400,11 @@ Public Module CashDrawer
                     End Try
                 End If
                 If printer.Length = 0 Then Throw New InvalidOperationException("No receipt printer is chosen on this laptop. Pick one under Receipt printer first.")
-                RawPrinter.Send(printer, bytes)
+                If BluetoothPrinter.IsBluetooth(printer) Then
+                    BluetoothPrinter.Send(bytes, False)
+                Else
+                    RawPrinter.Send(printer, bytes)
+                End If
             Case CashDrawerRules.ViaSerial
                 If String.IsNullOrWhiteSpace(port) Then Throw New InvalidOperationException("Pick the drawer's COM port first.")
                 Using sp As New System.IO.Ports.SerialPort(port.Trim(), 9600, Parity.None, 8, StopBits.One)

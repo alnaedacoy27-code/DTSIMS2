@@ -205,7 +205,6 @@ Public Module AuditData
         trend.Title = "Actions " & ReportPeriods.PerName(p)
         trend.UnitOne = "action"
         trend.UnitMany = "actions"
-        trend.About = "Everything people did in the system then that the audit trail keeps: log-ins, sales, changes, screens opened."
         ReportPeriods.NameBars(trend, p, bucketKeys)
         Dim ts As New ChartSeries("Actions", Theme.Maroon)
         For i As Integer = 0 To bucketKeys.Count - 1
@@ -310,7 +309,6 @@ Public Module AuditData
         ch.Horizontal = True
         ch.UnitOne = "action"
         ch.UnitMany = "actions"
-        ch.About = "Everything this person did in the period that the audit trail keeps."
         Dim s As New ChartSeries("Actions", Theme.Maroon)
         Dim shown As Integer = 0
         For Each row As DataRow In dt.Rows

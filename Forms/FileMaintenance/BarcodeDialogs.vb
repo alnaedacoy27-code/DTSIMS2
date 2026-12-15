@@ -81,7 +81,7 @@ Public Class PrintBarcodeDialog
         DialogResult = DialogResult.Cancel
     End Sub
 
-    Private Sub OnPrint2(sender As Object, e As EventArgs)
+    Private Async Sub OnPrint2(sender As Object, e As EventArgs)
         ShowMessage("", False)
         Dim problem As String = InputField.CheckAll(_copies)
         If problem.Length > 0 Then
@@ -93,7 +93,7 @@ Public Class PrintBarcodeDialog
         _print.Enabled = False
         Cursor = Cursors.WaitCursor
         Try
-            BarcodeLabels.PrintLabels(_name, _size, _code, n)
+            Await System.Threading.Tasks.Task.Run(Sub() BarcodeLabels.PrintLabels(_name, _size, _code, n))
             AuditLog.Write("PRINT_BARCODE", "Products", "Printed " & n.ToString() & " barcode label(s): " & (_name & " " & _size).Trim() & " (" & _code & ")")
             ShowMessage("Sent " & n.ToString() & " label(s) to the printer.", False)
         Catch ex As Exception

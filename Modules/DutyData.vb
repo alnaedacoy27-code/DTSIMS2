@@ -287,7 +287,6 @@ Public Module DutyData
         ch.Title = "Time logged in per person"
         ch.Horizontal = True
         ch.IsHours = True
-        ch.About = "All of this person's time from log-in to log-out in the period. Two computers at the same moment count once."
         Dim s As New ChartSeries("Hours", Theme.Maroon)
         For i As Integer = 0 To Math.Min(9, ids.Count - 1)
             ch.Labels.Add(names(ids(i)))
@@ -311,8 +310,6 @@ Public Module DutyData
             Next
             ch.UnitOne = "person"
             ch.UnitMany = "people"
-            ch.AddsUp = False
-            ch.About = "How many different people were logged in at any moment of that hour."
             Dim hourKeys As New List(Of String)()
             Dim s As New ChartSeries("People", Theme.Maroon)
             For h As Integer = lo To hi
@@ -337,7 +334,6 @@ Public Module DutyData
         Else
             ch.Title = "Time logged in " & ReportPeriods.PerName(p) & ", everyone added up"
             ch.IsHours = True
-            ch.About = "The time of every user added together, from log-in to log-out. Two people for 8 hours each make 16 h."
             Dim keyFormat As String = If(p = ReportPeriod.Yearly, "yyyy-MM", "yyyy-MM-dd")
             Dim perBar As New Dictionary(Of String, Long)()
             Dim perPerson As New Dictionary(Of String, Dictionary(Of Integer, Long))()      ' bar -> user -> seconds

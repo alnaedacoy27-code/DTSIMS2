@@ -146,13 +146,19 @@ Public Class ReceiptCopyDialog
         Close()
     End Sub
 
-    Private Sub OnPrintClick(sender As Object, e As EventArgs)
+    Private Async Sub OnPrintClick(sender As Object, e As EventArgs)
+        _btnPrint.Enabled = False
+        _status.Text = "Printing..."
         Try
-            ReceiptRenderer.PrintReceipt(_model)
+            Await System.Threading.Tasks.Task.Run(Sub() ReceiptRenderer.PrintReceipt(_model))
         Catch ex As Exception
+            If IsDisposed Then Return          ' the window was closed while it was printing
+            _status.Text = ""
             MessageBox.Show(Me, "The receipt could not be printed." & vbCrLf & vbCrLf & ex.Message & vbCrLf & vbCrLf &
                             "Check the receipt printer in Utilities > Devices.", "Receipt copy", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Return
+        Finally
+            _btnPrint.Enabled = True
         End Try
         Try
             AuditLog.Write("REPRINT", "Sales Report", "Receipt copy printed: " & _model.ReceiptNo)

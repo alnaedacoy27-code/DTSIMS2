@@ -191,8 +191,6 @@ Public Module DashboardData
         m.Week = New ReportChart()
         m.Week.Title = If(m.OwnSalesOnly, "My sales, last 7 days", "Sales, last 7 days")
         m.Week.IsMoney = True
-        m.Week.BarWord = "day"
-        m.Week.About = If(m.OwnSalesOnly, "The totals of the receipts you made that day.", "Sales: the totals of that day's receipts, after discounts.")
         ' gross profit per day = what was paid minus what the pieces cost (only for people who see costs)
         Dim costPerDay As New Dictionary(Of String, Decimal)()
         If m.ShowCosts AndAlso Not m.OwnSalesOnly Then
@@ -223,7 +221,6 @@ Public Module DashboardData
         If m.ShowCosts AndAlso Not m.OwnSalesOnly Then
             m.Week.Title = "Sales and gross profit, last 7 days"
             m.Week.Series.Add(profit)
-            m.Week.About &= " Gross profit: sales minus what those items cost the shop."
             For i As Integer = 0 To 6
                 Dim s As Decimal = series.Values(i)
                 m.Week.Details.Add(If(s <= 0D, "", If(profit.Values(i) < 0D, "The items cost more than they sold for.",
@@ -236,7 +233,6 @@ Public Module DashboardData
         m.TopProducts.Title = "Top products, last 7 days (sales)"
         m.TopProducts.Horizontal = True
         m.TopProducts.IsMoney = True
-        m.TopProducts.About = "What customers paid for this product in the last 7 days, after discounts."
         Dim top As New ChartSeries("Sales", Theme.Maroon)
         For Each p As DataRow In Db.Table(
                 "SELECT p.name AS n, p.measurement AS sz, SUM(x.net) AS q, SUM(x.qty) AS units, IF(p.unit = 'kilo', 'kg', 'pcs') AS unit_txt " &

@@ -70,7 +70,7 @@ Public Module DeviceRules
         Dim stateKnown As Boolean = state >= 0 AndAlso (state And &H93) = &H12
         If (paper And &H60) <> 0 OrElse (stateKnown AndAlso (state And &H20) <> 0) Then Return "Out of paper"
         If stateKnown AndAlso (state And &H4) <> 0 Then Return "Cover is open"
-        If (paper And &HC) <> 0 Then Return "Paper is low"
+        If (paper And &HC) = &HC Then Return "Paper is low"
         Return "Paper is in"
     End Function
 
@@ -79,6 +79,7 @@ Public Module DeviceRules
         Dim s As String = If(statusText, "")
         If s.StartsWith("Offline", StringComparison.Ordinal) Then Return "Switch it on and check the cable."
         Select Case s
+            Case "Not connected" : Return "Switch it on and bring it closer. Bluetooth must be on."
             Case "Out of paper" : Return "Put in a new paper roll."
             Case "Paper is low" : Return "Keep a new paper roll ready."
             Case "Cover is open" : Return "Close the cover."

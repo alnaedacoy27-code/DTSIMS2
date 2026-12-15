@@ -10,10 +10,6 @@ Public Enum HoverKind
     Value
     ''' <summary>What the bar is made of.</summary>
     Detail
-    ''' <summary>The bar next to the others: highest, above the average, share.</summary>
-    Compare
-    ''' <summary>What the graph counts, in one or two sentences.</summary>
-    About
 End Enum
 
 Public Class HoverLine
@@ -46,11 +42,7 @@ Public Module ChartHover
                     Add(l, HoverKind.Detail, part.Trim())
                 Next
             End If
-            For Each part As String In Comparison(ch, index)
-                Add(l, HoverKind.Compare, part)
-            Next
         End If
-        Add(l, HoverKind.About, ch.About)
         Return l
     End Function
 
@@ -65,48 +57,6 @@ Public Module ChartHover
         If ch.IsHours Then Return ReportFormat.HoursText(v)
         If ch.UnitOne.Length = 0 Then Return ReportFormat.Whole(v)
         Return ReportFormat.Whole(v) & " " & If(v = 1D, ch.UnitOne, ch.UnitMany)
-    End Function
-
-    ''' <summary>How this bar compares with the others (the first series when there are two).</summary>
-    Private Function Comparison(ch As ReportChart, index As Integer) As List(Of String)
-        Dim l As New List(Of String)()
-        Dim values As List(Of Decimal) = ch.Series(0).Values
-        Dim v As Decimal = values(index)
-        Dim sum As Decimal = 0D
-        Dim highest As Decimal = Decimal.MinValue
-        Dim count As Integer = 0
-        Dim sameAsHighest As Integer = 0
-        Dim anyLoss As Boolean = False
-        For Each x As Decimal In values
-            If x < 0D Then anyLoss = True
-            If x <> 0D Then
-                count += 1
-                sum += x
-            End If
-            If x > highest Then
-                highest = x
-                sameAsHighest = 1
-            ElseIf x = highest Then
-                sameAsHighest += 1
-            End If
-        Next
-        If v = 0D OrElse count < 2 OrElse anyLoss Then Return l
-
-        Dim share As String = Math.Round(v / sum * 100D, 1, MidpointRounding.AwayFromZero).ToString("0.#", Globalization.CultureInfo.InvariantCulture) & "%"
-        If ch.Horizontal Then
-            l.Add("No. " & (index + 1) & " of " & values.Count & " here, with " & share & " of their total.")
-            Return l
-        End If
-
-        Dim prefix As String = If(ch.Series.Count > 1, ch.Series(0).Name & ": ", "")
-        If v = highest AndAlso sameAsHighest = 1 Then l.Add(prefix & If(prefix.Length > 0, "the", "The") & " highest " & ch.BarWord & " in this graph.")
-        Dim average As Decimal = sum / count
-        Dim shownAverage As Decimal = If(ch.IsMoney OrElse ch.IsHours, average, Math.Round(average, 1, MidpointRounding.AwayFromZero))
-        Dim diff As Decimal = Math.Round((v - average) / average * 100D, 0, MidpointRounding.AwayFromZero)
-        l.Add(prefix & If(diff = 0D, If(prefix.Length > 0, "about", "About") & " the same as", Math.Abs(diff).ToString("0", Globalization.CultureInfo.InvariantCulture) & "% " & If(diff > 0D, "above", "below")) &
-              " the average " & ch.BarWord & " (" & ValueText(ch, shownAverage) & "). Empty " & ch.BarWord & "s are not counted.")
-        If ch.AddsUp Then l.Add(prefix & share & " of the whole graph.")
-        Return l
     End Function
 
     ''' <summary>"Ana Cruz: 9 h 29 min" lines, the first few, then "and 3 more".</summary>
