@@ -249,6 +249,7 @@ Public Module ReceiptRenderer
                     Render(e.Graphics, m, PaperWidth, True)
                     e.HasMorePages = False
                 End Sub
+            PrinterTools.StopIfNoPaper(doc.PrinterSettings.PrinterName)
             doc.Print()
         End Using
     End Sub

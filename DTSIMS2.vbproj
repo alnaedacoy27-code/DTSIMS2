@@ -151,6 +151,10 @@
     <Compile Include="Forms\SystemUtilities\EmailSettingsDialog.vb" />
     <Compile Include="Forms\SystemUtilities\WaitingTextsDialog.vb" />
     <Compile Include="Modules\DeviceRules.vb" />
+    <Compile Include="Modules\DuplicateRules.vb" />
+    <Compile Include="Modules\PaperSensor.vb" />
+    <Compile Include="Modules\VatRules.vb" />
+    <Compile Include="Modules\ChartHover.vb" />
     <Compile Include="Modules\DeviceHistoryData.vb" />
     <Compile Include="Forms\System\SetupSuperadminForm.vb" />
     <Compile Include="Controls\UiKit.vb">

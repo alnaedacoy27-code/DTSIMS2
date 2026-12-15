@@ -297,6 +297,9 @@ Public Class DevicesForm
     Private ReadOnly _btnPrintTest As New MaroonButton()
     Private ReadOnly _btnUsePrinter As New MaroonButton()
     Private ReadOnly _printers As New List(Of PrinterInfo)()
+    ' while the printer page is open its state is asked again every few seconds (paper taken out, cover closed...)
+    Private ReadOnly _printerWatch As New Timer()
+    Private _printerAsking As Boolean
 
     ' ---- barcode scanner
     Private ReadOnly _scn As New DeviceCard("Barcode scanner", "reads product barcodes and loyalty cards at the till, so nobody has to type them.")
@@ -772,6 +775,7 @@ Public Class DevicesForm
 
     Protected Overrides Sub Dispose(disposing As Boolean)
         If disposing Then RemoveHandler SmsService.ModemChanged, AddressOf OnModemChanged
+        If disposing Then _printerWatch.Dispose()
         MyBase.Dispose(disposing)
     End Sub
 
@@ -940,6 +944,29 @@ Public Class DevicesForm
         _prn.Controls.Add(_btnRefresh)
         _prn.Controls.Add(_btnPrintTest)
         _prn.Controls.Add(_btnUsePrinter)
+
+        _printerWatch.Interval = 5000
+        AddHandler _printerWatch.Tick, AddressOf OnPrinterWatch
+        _printerWatch.Start()
+    End Sub
+
+    Private Sub OnPrinterWatch(sender As Object, e As EventArgs)
+        If _printerAsking OrElse Not Visible OrElse _cards(_open) IsNot _prn OrElse _printers.Count = 0 OrElse
+           Not _btnRefresh.Enabled OrElse Not _btnPrintTest.Enabled Then Return
+        _printerAsking = True
+        RunAsync(Of List(Of PrinterInfo))(
+            Function() PrinterTools.ListPrinters(),
+            Sub(list)
+                _printerAsking = False
+                If list Is Nothing OrElse Not _btnRefresh.Enabled OrElse Not _btnPrintTest.Enabled Then Return
+                If String.Join("|", list.ConvertAll(AddressOf PrinterLabel)) <> String.Join("|", _printers.ConvertAll(AddressOf PrinterLabel)) Then
+                    OnPrintersListed(list)          ' a printer was added or removed
+                    Return
+                End If
+                _printers.Clear()
+                _printers.AddRange(list)
+                ShowPrinter()
+            End Sub)
     End Sub
 
     Private Function PickedPrinter() As PrinterInfo
@@ -1001,6 +1028,7 @@ Public Class DevicesForm
         Dim advice As String = DeviceRules.PrinterAdvice(p.StatusText, p.IsStuck)
         _prnInfo.Text = "Status:   " & p.StatusText & Environment.NewLine &
                         If(advice.Length > 0, "To do:    " & advice & Environment.NewLine, "") &
+                        If(p.Paper = "Paper is in", "Paper:    in the printer" & Environment.NewLine, "") &
                         "Waiting:  " & DeviceRules.JobsText(p.Jobs, p.IsStuck) & Environment.NewLine &
                         "Port:     " & If(p.Port.Length > 0, p.Port, "-") & "     Driver: " & If(p.Driver.Length > 0, p.Driver, "-") & Environment.NewLine &
                         "Receipts and labels on this laptop print on: " & If(used.Length > 0, used, "the Windows default printer")

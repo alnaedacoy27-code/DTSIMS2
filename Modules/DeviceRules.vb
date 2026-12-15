@@ -47,21 +47,47 @@ Public Module DeviceRules
         Return jobs.ToString() & If(jobs = 1, " print is ", " prints are ") & If(stuck, "stuck", "waiting")
     End Function
 
-    ''' <summary>What to do about the printer's state; "" when there is nothing to do.</summary>
+    ''' <summary>Only receipt printers understand the paper question; an office printer is never asked.</summary>
+    Public Function LooksLikeReceiptPrinter(name As String, driver As String) As Boolean
+        Dim s As String = (If(name, "") & " " & If(driver, "")).ToUpperInvariant()
+        Return s.Contains("POS") OrElse s.Contains("RECEIPT") OrElse s.Contains("THERMAL") OrElse s.Contains("ESC/P")
+    End Function
+
+    ''' <summary>
+    ''' Not while a print is going out: the question could land in the middle of it. A print that already waits longer
+    ''' than 12 seconds is not moving, and then the paper is exactly what we want to know.
+    ''' </summary>
+    Public Function MayAskAboutPaper(jobs As Integer, oldestMinutes As Double) As Boolean
+        Return jobs = 0 OrElse oldestMinutes > 0.2R
+    End Function
+
+    ''' <summary>
+    ''' The printer's answers in words. paper: its answer about the roll (DLE EOT 4); state: about the cover (DLE EOT 2), -1 when none.
+    ''' "" when the answer is not a real status byte (bits 1 and 4 are always on, 0 and 7 always off).
+    ''' </summary>
+    Public Function PaperFromReplies(paper As Integer, state As Integer) As String
+        If paper < 0 OrElse (paper And &H93) <> &H12 Then Return ""
+        Dim stateKnown As Boolean = state >= 0 AndAlso (state And &H93) = &H12
+        If (paper And &H60) <> 0 OrElse (stateKnown AndAlso (state And &H20) <> 0) Then Return "Out of paper"
+        If stateKnown AndAlso (state And &H4) <> 0 Then Return "Cover is open"
+        If (paper And &HC) <> 0 Then Return "Paper is low"
+        Return "Paper is in"
+    End Function
+
+    ''' <summary>What to do about the printer's state, in one short sentence; "" when there is nothing to do.</summary>
     Public Function PrinterAdvice(statusText As String, stuck As Boolean) As String
         Dim s As String = If(statusText, "")
-        Dim after As String = If(stuck, " The stuck prints then come out. If you no longer need them, cancel them first in Windows Settings > Printers & scanners.", "")
-        If s.StartsWith("Offline", StringComparison.Ordinal) Then Return "Check that the printer is switched on and its cable is plugged in." & after
+        If s.StartsWith("Offline", StringComparison.Ordinal) Then Return "Switch it on and check the cable."
         Select Case s
-            Case "Out of paper" : Return "Put in a new paper roll and close the cover." & after
+            Case "Out of paper" : Return "Put in a new paper roll."
             Case "Paper is low" : Return "Keep a new paper roll ready."
-            Case "Cover is open" : Return "Close the printer's cover until it clicks." & after
-            Case "Paper jam" : Return "Switch the printer off, take out the stuck paper, then switch it on again." & after
-            Case "Stopped", "Needs service" : Return "Switch the printer off and on again. If it stays like this, have it checked."
-            Case "Output bin is full" : Return "Take the printed paper out of the printer." & after
+            Case "Cover is open" : Return "Close the cover."
+            Case "Paper jam" : Return "Switch it off and take out the stuck paper."
+            Case "Stopped", "Needs service" : Return "Switch it off and on again."
+            Case "Output bin is full" : Return "Take out the printed paper."
         End Select
-        If stuck Then Return "Check that the printer is on and connected, or switch it off and on again." & after
-        If s = "Unknown" Then Return "Windows cannot tell the printer's state. Print a test slip to be sure."
+        If stuck Then Return "Switch it off and on again."
+        If s = "Unknown" Then Return "Print a test slip to check it."
         Return ""
     End Function
 

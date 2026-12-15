@@ -41,10 +41,33 @@ Public Class DeviceRulesTests
     <TestMethod>
     Public Sub PrinterAdvice_SaysWhatToDo()
         Assert.AreEqual("", DeviceRules.PrinterAdvice("Ready", False))
-        StringAssert.StartsWith(DeviceRules.PrinterAdvice("Offline: switched off or unplugged", True), "Check that the printer is switched on")
+        Assert.AreEqual("Switch it on and check the cable.", DeviceRules.PrinterAdvice("Offline: switched off or unplugged", True))
         StringAssert.Contains(DeviceRules.PrinterAdvice("Out of paper", False), "paper roll")
-        StringAssert.Contains(DeviceRules.PrinterAdvice("Ready", True), "cancel them")
-        StringAssert.Contains(DeviceRules.PrinterAdvice("Unknown", True), "cancel them")
+        Assert.AreEqual("Switch it off and on again.", DeviceRules.PrinterAdvice("Ready", True))
+        For Each s As String In {"Offline", "Out of paper", "Cover is open", "Paper jam", "Stopped", "Unknown", "Ready"}
+            Assert.IsTrue(DeviceRules.PrinterAdvice(s, True).Length <= 50, s)          ' one short sentence, always
+        Next
+    End Sub
+
+    <TestMethod>
+    Public Sub PaperFromReplies_ReadsTheStatusBytes()
+        Assert.AreEqual("Paper is in", DeviceRules.PaperFromReplies(&H12, &H12))        ' what the shop's POS-58 answers with a roll in
+        Assert.AreEqual("Out of paper", DeviceRules.PaperFromReplies(&H72, &H12))
+        Assert.AreEqual("Out of paper", DeviceRules.PaperFromReplies(&H12, &H32))
+        Assert.AreEqual("Cover is open", DeviceRules.PaperFromReplies(&H12, &H16))
+        Assert.AreEqual("Paper is low", DeviceRules.PaperFromReplies(&H1E, -1))
+        Assert.AreEqual("", DeviceRules.PaperFromReplies(-1, -1))
+        Assert.AreEqual("", DeviceRules.PaperFromReplies(&HFF, &H12))
+        Assert.AreEqual("", DeviceRules.PaperFromReplies(0, 0))
+    End Sub
+
+    <TestMethod>
+    Public Sub Paper_IsAskedOnlyOnReceiptPrinters_AndNotDuringAPrint()
+        Assert.IsTrue(DeviceRules.LooksLikeReceiptPrinter("DARWIN-TRADING-POS-58", "POS-58 11.3.0.1"))
+        Assert.IsFalse(DeviceRules.LooksLikeReceiptPrinter("HP LaserJet", "HP Universal"))
+        Assert.IsTrue(DeviceRules.MayAskAboutPaper(0, 0R))
+        Assert.IsFalse(DeviceRules.MayAskAboutPaper(1, 0.05R))
+        Assert.IsTrue(DeviceRules.MayAskAboutPaper(1, 3.0R))
     End Sub
 
     <TestMethod>

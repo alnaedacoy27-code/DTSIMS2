@@ -488,7 +488,7 @@ Public Module ReportLayout
                 If v > maxV Then maxV = v
             Next
         Next
-        Dim stepV As Decimal = ReportFormat.NiceStep(maxV)
+        Dim stepV As Decimal = ReportFormat.ChartStep(ch, maxV)
         Dim top As Decimal = stepV * 4D
         Dim n As Integer = ch.Labels.Count
         If n = 0 Then Return
@@ -507,7 +507,7 @@ Public Module ReportLayout
                 Dim bw As Single = CSng(If(top > 0D, v / top, 0D)) * pw
                 Dim bh As Single = Math.Min(rowH * 0.62F, 12.0F)
                 If bw > 0.5F Then c.FillRect(px, ry + (rowH - bh) / 2.0F, bw, bh, ch.Series(0).Color)
-                c.Text(px + bw + 3.0F, ry + rowH / 2.0F - 5.0F, 60.0F, ReportFormat.AxisLabel(v), 7.0F, False, Muted)
+                c.Text(px + bw + 3.0F, ry + rowH / 2.0F - 5.0F, 60.0F, ReportFormat.ChartLabel(ch, v), 7.0F, False, Muted)
             Next
         Else
             Dim px As Single = x + 36.0F
@@ -521,7 +521,7 @@ Public Module ReportLayout
             For g As Integer = 0 To up + down
                 Dim gy As Single = py + ph - ph * g / CSng(up + down)
                 c.DrawLine(px, gy, px + pw, gy, If(down > 0 AndAlso g = down, Color.FromArgb(170, 170, 170), Color.FromArgb(232, 232, 232)), 0.4F)
-                c.Text(x + 2.0F, gy - 4.5F, 32.0F, ReportFormat.AxisLabel(stepV * (g - down)), 7.0F, False, Muted, 2)
+                c.Text(x + 2.0F, gy - 4.5F, 32.0F, ReportFormat.ChartLabel(ch, stepV * (g - down)), 7.0F, False, Muted, 2)
             Next
             Dim groupW As Single = pw / n
             Dim sc As Integer = ch.Series.Count

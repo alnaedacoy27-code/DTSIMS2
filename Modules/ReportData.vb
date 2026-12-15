@@ -83,8 +83,11 @@ Public Module ReportData
         Return l
     End Function
 
-    Private Function TopChart(title As String, t As DataTable, labelCol As String, sizeCol As String, valueCol As String, isMoney As Boolean) As ReportChart
+    ''' <summary>about: what the graph counts; detail: what one bar is made of (both show on hover).</summary>
+    Private Function TopChart(title As String, t As DataTable, labelCol As String, sizeCol As String, valueCol As String, isMoney As Boolean,
+                              about As String, detail As Func(Of DataRow, String)) As ReportChart
         Dim ch As New ReportChart()
+        ch.About = about
         ch.Title = title
         ch.Horizontal = True
         ch.IsMoney = isMoney
@@ -93,6 +96,7 @@ Public Module ReportData
         For Each row As DataRow In t.Rows
             If count >= 10 Then Exit For
             ch.Labels.Add(SizedName(Txt(row(labelCol)), If(sizeCol.Length > 0, Txt(row(sizeCol)), "")))
+            ch.Details.Add(detail(row))
             s.Values.Add(Dec(row(valueCol)))
             count += 1
         Next
@@ -228,18 +232,24 @@ Public Module ReportData
         If cashierId > 0 Then doc.Note = ("Your sales only. " & doc.Note).Trim()
 
         ' trend chart
-        Dim tr As DataTable = Db.Table("SELECT " & ReportPeriods.TrendSql(p, "s.created_at") & " AS k, SUM(s.total) AS v FROM sales s WHERE " & SalesWhere & " GROUP BY 1", prm)
+        Dim tr As DataTable = Db.Table("SELECT " & ReportPeriods.TrendSql(p, "s.created_at") & " AS k, SUM(s.total) AS v, COUNT(*) AS n FROM sales s WHERE " & SalesWhere & " GROUP BY 1", prm)
         Dim lookup As Dictionary(Of String, Decimal) = ToLookup(tr, "k", "v")
+        Dim receiptsPerBar As Dictionary(Of String, Decimal) = ToLookup(tr, "k", "n")
         Dim b As Buckets = MakeBuckets(p, r, Keys(tr, "k"))
         Dim trend As New ReportChart()
         trend.Title = "Sales " & ReportPeriods.PerName(p)
         trend.IsMoney = True
+        trend.About = "The totals of the receipts made then, added up (after discounts, VAT included)."
+        ReportPeriods.NameBars(trend, p, b.Keys)
         Dim ts As New ChartSeries("Sales", Theme.Maroon)
         For i As Integer = 0 To b.Keys.Count - 1
             trend.Labels.Add(b.Labels(i))
             Dim v As Decimal = 0D
             lookup.TryGetValue(b.Keys(i), v)
             ts.Values.Add(v)
+            Dim made As Decimal = 0D
+            receiptsPerBar.TryGetValue(b.Keys(i), made)
+            trend.Details.Add(If(made = 0D, "", ReportCalc.Count(made, "receipt", "receipts") & ", " & ReportFormat.Peso(PosMath.Round2(v / made)) & " each on average"))
         Next
         trend.Series.Add(ts)
         doc.Charts.Add(trend)
@@ -258,7 +268,9 @@ Public Module ReportData
             top.Rows(i)("share") = Pct(Dec(top.Rows(i)("sales")), sales)
             top.Rows(i)("boxes_txt") = BoxRules.BoxesCell(Dec(top.Rows(i)("boxes")))
         Next
-        doc.Charts.Add(TopChart("Top 10 products by sales", top, "product", "size", "sales", True))
+        doc.Charts.Add(TopChart("Top 10 products by sales", top, "product", "size", "sales", True,
+                                "What customers paid for this product in the period, after discounts.",
+                                Function(x) ReportFormat.Whole(Dec(x("qty"))) & " " & Txt(x("unit_txt")) & " sold, " & ReportCalc.Pct(Dec(x("sales")), sales) & " of all sales"))
 
         doc.TableTitle = "Top 10 products"
         doc.Columns.Add(New ReportColumn("#", "rank", ColKind.Number, 4, 50))
@@ -378,7 +390,9 @@ Public Module ReportData
                 ReportCalc.P(best) & " / " & ReportCalc.P(total) & " x 100 = " & ReportCalc.Pct(best, total))))
         End If
 
-        doc.Charts.Add(TopChart("Sales by category", dt, "category", "", "sales", True))
+        doc.Charts.Add(TopChart("Sales by category", dt, "category", "", "sales", True,
+                                "What customers paid for the products of this category, after discounts.",
+                                Function(x) ReportFormat.PiecesAndKilos(Dec(x("pieces")), Dec(x("kilos"))) & " sold"))
         doc.TableTitle = "Sales by category"
         doc.Columns.Add(New ReportColumn("CATEGORY", "category", ColKind.Text, 30, 180))
         doc.Columns.Add(New ReportColumn("PIECES SOLD", "pieces", ColKind.Number, 13, 100))
@@ -424,7 +438,7 @@ Public Module ReportData
                                       "COALESCE(SUM(IF(p.unit = 'kilo', m.qty_change, 0)), 0) AS kgs " &
                                       "FROM inventory_movements m JOIN products p ON p.id = m.product_id WHERE " & MoveWhere & " GROUP BY m.movement_type", MoveParams(r))
         ' (0) = pieces, (1) = kilos
-        Dim received(1) As Decimal, sold(1) As Decimal, adj(1) As Decimal, damaged(1) As Decimal, net(1) As Decimal
+        Dim received(1) As Decimal, sold(1) As Decimal, adj(1) As Decimal, net(1) As Decimal
         For Each row As DataRow In t.Rows
             For i As Integer = 0 To 1
                 Dim q As Decimal = Dec(row(If(i = 0, "pcs", "kgs")))
@@ -434,24 +448,21 @@ Public Module ReportData
                         received(i) += q
                     Case "sale_out"
                         sold(i) -= q
-                    Case "adjustment"
+                    Case Else                       ' adjustments, and the older kinds of movement that are no longer made
                         adj(i) += q
-                    Case Else                       ' damaged / rusted, lost, and back from the supplier
-                        damaged(i) += q
                 End Select
             Next
         Next
         Dim line As Func(Of Integer, String) =
             Function(i As Integer) If(i = 0, "Pieces: ", "Kilos: ") & ReportCalc.N(received(i)) & " - " & ReportCalc.N(sold(i)) & " + (" &
-                                   ReportCalc.N(damaged(i)) & ") + (" & ReportCalc.N(adj(i)) & ") = " & ReportCalc.N(net(i))
-        Dim hasKilos As Boolean = received(1) <> 0D OrElse sold(1) <> 0D OrElse damaged(1) <> 0D OrElse adj(1) <> 0D
+                                   ReportCalc.N(adj(i)) & ") = " & ReportCalc.N(net(i))
+        Dim hasKilos As Boolean = received(1) <> 0D OrElse sold(1) <> 0D OrElse adj(1) <> 0D
         Dim moved As Decimal = Dec(Db.Scalar("SELECT COUNT(DISTINCT m.product_id) FROM inventory_movements m WHERE " & MoveWhere, MoveParams(r)))
         doc.Kpis.Add(New ReportKpi("Stock received", ReportFormat.NetPiecesAndKilos(received(0), received(1))))
         doc.Kpis.Add(New ReportKpi("Units sold", ReportFormat.NetPiecesAndKilos(sold(0), sold(1))))
-        doc.Kpis.Add(New ReportKpi("Damaged / returned", ReportFormat.NetPiecesAndKilos(damaged(0), damaged(1))))
         doc.Kpis.Add(New ReportKpi("Adjustments (net)", ReportFormat.NetPiecesAndKilos(adj(0), adj(1))))
         doc.Kpis.Add(New ReportKpi("Net stock change", ReportFormat.NetPiecesAndKilos(net(0), net(1))).WithCalc(ReportCalc.Lines(
-            "Net stock change = received - sold + damaged / returned + adjustments",
+            "Net stock change = received - sold + adjustments",
             line(0), If(hasKilos, line(1), ""))))
         doc.Kpis.Add(New ReportKpi("Products moved", ReportFormat.Whole(moved)))
     End Sub
@@ -471,6 +482,8 @@ Public Module ReportData
         Dim b As Buckets = MakeBuckets(p, r, Keys(tr, "k"))
         Dim ch As New ReportChart()
         ch.Title = "Stock in and out " & ReportPeriods.PerName(p) & " (units)"
+        ch.About = "Stock in: deliveries and corrections that added stock. Stock out: sales and corrections that took stock away. Pieces and kilos are counted together."
+        ReportPeriods.NameBars(ch, p, b.Keys)
         Dim sIn As New ChartSeries("Stock in", PaleBar)
         Dim sOut As New ChartSeries("Stock out", Theme.Maroon)
         For i As Integer = 0 To b.Keys.Count - 1
@@ -481,6 +494,7 @@ Public Module ReportData
             lout.TryGetValue(b.Keys(i), c)
             sIn.Values.Add(a)
             sOut.Values.Add(c)
+            ch.Details.Add("The stock went " & If(a = c, "neither up nor down", If(a > c, "up", "down") & " by " & ReportFormat.Whole(Math.Abs(a - c))))
         Next
         ch.Series.Add(sIn)
         ch.Series.Add(sOut)
@@ -499,12 +513,15 @@ Public Module ReportData
         Dim topOut As New ReportChart()
         topOut.Title = "Top 10 products moved out (units)"
         topOut.Horizontal = True
+        topOut.About = "How much of this product left the stock in the period, mostly through sales."
         Dim so As New ChartSeries("Units out", Theme.Maroon)
         Dim shown As Integer = 0
         For Each row As DataRow In dt.Rows
             If shown >= 10 OrElse Dec(row("qty_out")) <= 0D Then Exit For
             topOut.Labels.Add(SizedName(Txt(row("product")), Txt(row("size"))))
             so.Values.Add(Dec(row("qty_out")))
+            topOut.Details.Add("Came in: " & ReportFormat.Whole(Dec(row("qty_in"))) & " " & Txt(row("unit_txt")) & vbLf &
+                               "On hand now: " & ReportFormat.Whole(Dec(row("on_hand"))) & " " & Txt(row("unit_txt")))
             shown += 1
         Next
         topOut.Series.Add(so)
@@ -630,23 +647,31 @@ Public Module ReportData
             row("share") = Pct(Dec(row("cost")), total)
         Next
 
-        Dim bySupplier As ReportChart = TopChart("Cost by supplier", dt, "supplier", "", "cost", True)
+        Dim bySupplier As ReportChart = TopChart("Cost by supplier", dt, "supplier", "", "cost", True,
+                                                 "What the items delivered by this supplier cost the shop.",
+                                                 Function(x) ReportCalc.Count(Dec(x("deliveries")), "delivery", "deliveries") & ", " & ReportFormat.Whole(Dec(x("units"))) & " units")
         doc.Charts.Add(bySupplier)
 
         If p <> ReportPeriod.Daily Then
-            Dim tr As DataTable = Db.Table("SELECT " & ReportPeriods.TrendSql(p, "d.delivery_date") & " AS k, SUM(d.total_cost) AS v FROM deliveries d " &
+            Dim tr As DataTable = Db.Table("SELECT " & ReportPeriods.TrendSql(p, "d.delivery_date") & " AS k, SUM(d.total_cost) AS v, COUNT(*) AS n FROM deliveries d " &
                                            "WHERE d.status = 'sent' AND " & DelWhere & " GROUP BY 1", prm)
             Dim lookup As Dictionary(Of String, Decimal) = ToLookup(tr, "k", "v")
             Dim b As Buckets = MakeBuckets(p, r, Keys(tr, "k"))
             Dim trend As New ReportChart()
             trend.Title = "Delivery cost " & ReportPeriods.PerName(p)
             trend.IsMoney = True
+            trend.About = "What the deliveries received then cost the shop. Drafts are not counted."
+            ReportPeriods.NameBars(trend, p, b.Keys)
+            Dim counts As Dictionary(Of String, Decimal) = ToLookup(tr, "k", "n")
             Dim s As New ChartSeries("Cost", Theme.Maroon)
             For i As Integer = 0 To b.Keys.Count - 1
                 trend.Labels.Add(b.Labels(i))
                 Dim v As Decimal = 0D
                 lookup.TryGetValue(b.Keys(i), v)
                 s.Values.Add(v)
+                Dim n As Decimal = 0D
+                counts.TryGetValue(b.Keys(i), n)
+                trend.Details.Add(If(n = 0D, "", ReportCalc.Count(n, "delivery", "deliveries")))
             Next
             trend.Series.Add(s)
             doc.Charts.Add(trend)
@@ -823,8 +848,10 @@ Public Module LossData
         doc.Note = (note & " " & cmp).Trim()
     End Sub
 
-    Private Function TypeChart(title As String, t As DataTable, labelCol As String, valueCol As String) As ReportChart
+    Private Function TypeChart(title As String, t As DataTable, labelCol As String, valueCol As String,
+                               about As String, detail As Func(Of DataRow, String)) As ReportChart
         Dim ch As New ReportChart()
+        ch.About = about
         ch.Title = title
         ch.Horizontal = True
         ch.IsMoney = True
@@ -833,6 +860,7 @@ Public Module LossData
         For Each row As DataRow In t.Rows
             If count >= 10 Then Exit For
             ch.Labels.Add(Txt(row(labelCol)))
+            ch.Details.Add(detail(row))
             s.Values.Add(Dec(row(valueCol)))
             count += 1
         Next
@@ -848,16 +876,18 @@ Public Module LossData
 
         ' Discounts and approved special prices per hour / day
         Dim expr As String = ReportPeriods.TrendSql(p, "s.created_at")
-        Dim tr As DataTable = Db.Table("SELECT " & expr & " AS k, SUM(s.discount_amount) AS d, SUM(s.special_discount_amount) AS sp " &
+        Dim tr As DataTable = Db.Table("SELECT " & expr & " AS k, SUM(s.discount_amount) AS d, SUM(s.special_discount_amount) AS sp, COUNT(*) AS n " &
                                        "FROM sales s WHERE " & InRange & " AND " & AnyConcession & " GROUP BY 1", q)
         Dim ld As New Dictionary(Of String, Decimal)()
         Dim ls As New Dictionary(Of String, Decimal)()
+        Dim ln As New Dictionary(Of String, Decimal)()
         Dim keys As New List(Of String)()
         For Each row As DataRow In tr.Rows
             Dim k As String = Txt(row("k"))
             keys.Add(k)
             ld(k) = Dec(row("d"))
             ls(k) = Dec(row("sp"))
+            ln(k) = Dec(row("n"))
         Next
         Dim labels As New List(Of String)()
         Dim bucketKeys As New List(Of String)()
@@ -865,6 +895,8 @@ Public Module LossData
         Dim trend As New ReportChart()
         trend.Title = "Promotions given " & ReportPeriods.PerName(p)
         trend.IsMoney = True
+        trend.About = "How much less customers paid because of a discount or a special price approved by an Admin."
+        ReportPeriods.NameBars(trend, p, bucketKeys)
         Dim sd As New ChartSeries("Discounts", Theme.Maroon)
         Dim ss As New ChartSeries("Special prices", PaleBar)
         For i As Integer = 0 To bucketKeys.Count - 1
@@ -875,6 +907,9 @@ Public Module LossData
             ls.TryGetValue(bucketKeys(i), b)
             sd.Values.Add(a)
             ss.Values.Add(b)
+            Dim n As Decimal = 0D
+            ln.TryGetValue(bucketKeys(i), n)
+            trend.Details.Add(If(n = 0D, "", ReportFormat.Peso(a + b) & " less in all, on " & ReportCalc.Count(n, "sale", "sales")))
         Next
         trend.Series.Add(sd)
         trend.Series.Add(ss)
@@ -906,7 +941,9 @@ Public Module LossData
         dt.DefaultView.Sort = "amount DESC"
         Dim sorted As DataTable = dt.DefaultView.ToTable()
 
-        doc.Charts.Add(TypeChart("Promotions by type", sorted, "type", "amount"))
+        doc.Charts.Add(TypeChart("Promotions by type", sorted, "type", "amount",
+                                 "How much less customers paid because of this promotion.",
+                                 Function(x) "Used " & ReportCalc.Count(Dec(x("times")), "time", "times")))
         doc.TableTitle = "Where it came from"
         doc.Columns.Add(New ReportColumn("TYPE", "type", ColKind.Text, 32, 200))
         doc.Columns.Add(New ReportColumn("KIND", "kind", ColKind.Text, 14, 110))
@@ -966,12 +1003,16 @@ Public Module LossData
             row("rate") = Pct(Dec(row("given_up")), Dec(row("full_price")))
         Next
 
-        doc.Charts.Add(TypeChart("Promotions by cashier", dt, "cashier", "given_up"))
+        doc.Charts.Add(TypeChart("Promotions by cashier", dt, "cashier", "given_up",
+                                 "Discounts and special prices on the sales this cashier made.",
+                                 Function(x) ReportFormat.Whole(Dec(x("with_concession"))) & " of " & ReportCalc.Count(Dec(x("sales_count")), "sale", "sales") & " had a promotion"))
 
-        Dim ap As DataTable = Db.Table("SELECT COALESCE(s.special_approved_name, '(unknown)') AS approver, SUM(s.special_discount_amount) AS amt " &
+        Dim ap As DataTable = Db.Table("SELECT COALESCE(s.special_approved_name, '(unknown)') AS approver, SUM(s.special_discount_amount) AS amt, COUNT(*) AS n " &
                                        "FROM sales s WHERE " & InRange & " AND s.special_discount_amount > 0 " &
                                        "GROUP BY s.special_approved_by, s.special_approved_name ORDER BY amt DESC", q)
-        If ap.Rows.Count > 0 Then doc.Charts.Add(TypeChart("Special prices approved by", ap, "approver", "amt"))
+        If ap.Rows.Count > 0 Then doc.Charts.Add(TypeChart("Special prices approved by", ap, "approver", "amt",
+                                                           "How much was taken off by the special prices this person approved.",
+                                                           Function(x) "Approved " & ReportCalc.Count(Dec(x("n")), "time", "times")))
 
         doc.TableTitle = "Promotions by cashier"
         doc.Columns.Add(New ReportColumn("CASHIER", "cashier", ColKind.Text, 20, 140))

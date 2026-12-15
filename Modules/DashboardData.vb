@@ -191,6 +191,8 @@ Public Module DashboardData
         m.Week = New ReportChart()
         m.Week.Title = If(m.OwnSalesOnly, "My sales, last 7 days", "Sales, last 7 days")
         m.Week.IsMoney = True
+        m.Week.BarWord = "day"
+        m.Week.About = If(m.OwnSalesOnly, "The totals of the receipts you made that day.", "Sales: the totals of that day's receipts, after discounts.")
         ' gross profit per day = what was paid minus what the pieces cost (only for people who see costs)
         Dim costPerDay As New Dictionary(Of String, Decimal)()
         If m.ShowCosts AndAlso Not m.OwnSalesOnly Then
@@ -209,6 +211,7 @@ Public Module DashboardData
             Dim day As DateTime = week.AddDays(i)
             Dim key As String = day.ToString("yyyy-MM-dd", Inv)
             m.Week.Labels.Add(If(i = 6, "Today", day.ToString("ddd d", Inv)))
+            m.Week.FullLabels.Add(If(i = 6, "Today, " & day.ToString("MMM d, yyyy", Inv), day.ToString("ddd, MMM d, yyyy", Inv)))
             Dim v As Decimal = 0D
             perDay.TryGetValue(key, v)
             series.Values.Add(v)
@@ -220,6 +223,12 @@ Public Module DashboardData
         If m.ShowCosts AndAlso Not m.OwnSalesOnly Then
             m.Week.Title = "Sales and gross profit, last 7 days"
             m.Week.Series.Add(profit)
+            m.Week.About &= " Gross profit: sales minus what those items cost the shop."
+            For i As Integer = 0 To 6
+                Dim s As Decimal = series.Values(i)
+                m.Week.Details.Add(If(s <= 0D, "", If(profit.Values(i) < 0D, "The items cost more than they sold for.",
+                                                      ReportCalc.Pct(profit.Values(i), s) & " of the sales is gross profit")))
+            Next
         End If
 
         m.TopProducts = New ReportChart()
@@ -227,14 +236,16 @@ Public Module DashboardData
         m.TopProducts.Title = "Top products, last 7 days (sales)"
         m.TopProducts.Horizontal = True
         m.TopProducts.IsMoney = True
+        m.TopProducts.About = "What customers paid for this product in the last 7 days, after discounts."
         Dim top As New ChartSeries("Sales", Theme.Maroon)
         For Each p As DataRow In Db.Table(
-                "SELECT p.name AS n, p.measurement AS sz, SUM(x.net) AS q " &
+                "SELECT p.name AS n, p.measurement AS sz, SUM(x.net) AS q, SUM(x.qty) AS units, IF(p.unit = 'kilo', 'kg', 'pcs') AS unit_txt " &
                 "FROM " & ReportData.SoldItemsSql("s.created_at >= @week" & own) & " x JOIN products p ON p.id = x.product_id" &
-                " GROUP BY p.id, p.name, p.measurement ORDER BY q DESC LIMIT 5", prm).Rows
+                " GROUP BY p.id, p.name, p.measurement, p.unit ORDER BY q DESC LIMIT 5", prm).Rows
             Dim sz As String = p("sz").ToString()
             m.TopProducts.Labels.Add(p("n").ToString() & If(sz.Length > 0 AndAlso sz <> "-", " " & sz, ""))
             top.Values.Add(Dec(p("q")))
+            m.TopProducts.Details.Add(ReportFormat.Whole(Dec(p("units"))) & " " & p("unit_txt").ToString() & " sold")
         Next
         m.TopProducts.Series.Add(top)
 

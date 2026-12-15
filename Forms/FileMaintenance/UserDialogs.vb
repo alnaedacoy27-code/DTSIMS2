@@ -608,12 +608,13 @@ Public Class UserEditForm
         Cursor = Cursors.WaitCursor
         Try
             Dim result As UserSaveResult
+            Dim usedBy As String = ""
             If _isEdit Then
                 result = UserRepository.UpdateUser(_userId, fullName, username, _contact.Value, _email.Value, _address.Value,
-                                                   role, _photoBytes, _photoChanged)
+                                                   role, _photoBytes, _photoChanged, usedBy)
             Else
                 result = UserRepository.CreateUser(fullName, username, _contact.Value, _email.Value, _address.Value,
-                                                   role, _password.Value, _photoBytes)
+                                                   role, _password.Value, _photoBytes, usedBy)
             End If
 
             Select Case result
@@ -629,6 +630,12 @@ Public Class UserEditForm
                 Case UserSaveResult.UsernameTaken
                     ShowMessage("That username is already taken.", True)
                     _username.FocusInput()
+                Case UserSaveResult.MobileTaken
+                    ShowMessage("This contact number is already used by " & If(usedBy.Length > 0, usedBy, "another user") & ". Each user needs their own.", True)
+                    _contact.FocusInput()
+                Case UserSaveResult.EmailTaken
+                    ShowMessage("This email is already used by " & If(usedBy.Length > 0, usedBy, "another user") & ". Each user needs their own.", True)
+                    _email.FocusInput()
                 Case UserSaveResult.LimitReached
                     ShowMessage("The limit of " & UserRules.LimitFor(role) & " " & Permissions.RoleDisplay(role) &
                                 " accounts has been reached.", True)

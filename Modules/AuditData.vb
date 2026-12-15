@@ -70,6 +70,28 @@ Public Module AuditData
         Return "Other"
     End Function
 
+    ''' <summary>What a type covers, after its name on hover: "Access (log-ins, passwords, permissions)".</summary>
+    Private Function GroupMeaning(group As String) As String
+        Select Case group
+            Case "Access"
+                Return " (log-ins, passwords, permissions)"
+            Case "Sales"
+                Return " (receipts, points, loyalty cards)"
+            Case "Prices"
+                Return " (special prices and price changes)"
+            Case "Changes"
+                Return " (records added, edited or deleted)"
+            Case "Screens"
+                Return " (screens that were opened)"
+            Case "Reports"
+                Return " (reports and barcodes printed or exported)"
+            Case "System"
+                Return " (backups, restores, device tests)"
+            Case Else
+                Return ""
+        End Select
+    End Function
+
     Private Function RoleText(role As String) As String
         Dim r As String = Permissions.NormalizeRole(role)
         If r.Length = 0 Then Return ""
@@ -162,24 +184,36 @@ Public Module AuditData
 
         ' activity per hour / per day
         Dim expr As String = ReportPeriods.TrendSql(p, "a.created_at")
-        Dim tr As DataTable = Db.Table("SELECT " & expr & " AS k, COUNT(*) AS v FROM audit_trail a WHERE " & InRange & " GROUP BY 1", q)
+        Dim tr As DataTable = Db.Table("SELECT " & expr & " AS k, " & ActionSql & " AS act, COUNT(*) AS v FROM audit_trail a WHERE " & InRange & " GROUP BY 1, 2 ORDER BY v DESC", q)
         Dim counts As New Dictionary(Of String, Decimal)()
+        Dim made As New Dictionary(Of String, List(Of String))()        ' bar -> "Logged in: 5", the most frequent first
         Dim keys As New List(Of String)()
         For Each row As DataRow In tr.Rows
-            counts(Txt(row("k"))) = Dec(row("v"))
-            keys.Add(Txt(row("k")))
+            Dim k As String = Txt(row("k"))
+            Dim sofar As Decimal = 0D
+            If Not counts.TryGetValue(k, sofar) Then
+                keys.Add(k)
+                made(k) = New List(Of String)()
+            End If
+            counts(k) = sofar + Dec(row("v"))
+            made(k).Add(ActionLabel(Txt(row("act"))) & ": " & ReportFormat.Whole(Dec(row("v"))))
         Next
         Dim labels As New List(Of String)()
         Dim bucketKeys As New List(Of String)()
         ReportPeriods.TrendBuckets(p, r, keys, bucketKeys, labels)
         Dim trend As New ReportChart()
         trend.Title = "Actions " & ReportPeriods.PerName(p)
+        trend.UnitOne = "action"
+        trend.UnitMany = "actions"
+        trend.About = "Everything people did in the system then that the audit trail keeps: log-ins, sales, changes, screens opened."
+        ReportPeriods.NameBars(trend, p, bucketKeys)
         Dim ts As New ChartSeries("Actions", Theme.Maroon)
         For i As Integer = 0 To bucketKeys.Count - 1
             trend.Labels.Add(labels(i))
             Dim v As Decimal = 0D
             counts.TryGetValue(bucketKeys(i), v)
             ts.Values.Add(v)
+            trend.Details.Add(If(v = 0D, "", ChartHover.FirstFew(made(bucketKeys(i)), 4)))
         Next
         trend.Series.Add(ts)
         doc.Charts.Add(trend)
@@ -211,10 +245,25 @@ Public Module AuditData
         Dim gc As New ReportChart()
         gc.Title = "Actions by type"
         gc.Horizontal = True
+        gc.UnitOne = "action"
+        gc.UnitMany = "actions"
+        Dim inGroup As New Dictionary(Of String, SortedDictionary(Of String, Decimal))()
+        For Each row As DataRow In dt.Rows
+            Dim g As String = Txt(row("category"))
+            If Not inGroup.ContainsKey(g) Then inGroup(g) = New SortedDictionary(Of String, Decimal)()
+            Dim sofar As Decimal = 0D
+            inGroup(g).TryGetValue(Txt(row("label")), sofar)
+            inGroup(g)(Txt(row("label"))) = sofar + Dec(row("n"))
+        Next
         Dim gs As New ChartSeries("Actions", Theme.Maroon)
         For Each n As String In names
             gc.Labels.Add(n)
+            gc.FullLabels.Add(n & GroupMeaning(n))
             gs.Values.Add(byGroup(n))
+            Dim labelsHere As New List(Of String)(inGroup(n).Keys)
+            Dim sums As SortedDictionary(Of String, Decimal) = inGroup(n)
+            labelsHere.Sort(Function(a, b) sums(b).CompareTo(sums(a)))
+            gc.Details.Add(ChartHover.FirstFew(labelsHere.ConvertAll(Function(x) x & ": " & ReportFormat.Whole(sums(x)))))
         Next
         gc.Series.Add(gs)
         doc.Charts.Add(gc)
@@ -259,12 +308,18 @@ Public Module AuditData
         Dim ch As New ReportChart()
         ch.Title = "Most active people (actions)"
         ch.Horizontal = True
+        ch.UnitOne = "action"
+        ch.UnitMany = "actions"
+        ch.About = "Everything this person did in the period that the audit trail keeps."
         Dim s As New ChartSeries("Actions", Theme.Maroon)
         Dim shown As Integer = 0
         For Each row As DataRow In dt.Rows
             If shown >= 10 Then Exit For
             ch.Labels.Add(Txt(row("person")))
             s.Values.Add(Dec(row("n")))
+            ch.Details.Add("Log-ins: " & ReportFormat.Whole(Dec(row("logins"))) & ", sales: " & ReportFormat.Whole(Dec(row("sales"))) & vbLf &
+                           "Records changed: " & ReportFormat.Whole(Dec(row("changes"))) &
+                           If(Dec(row("failed")) > 0D, vbLf & "Failed log-ins: " & ReportFormat.Whole(Dec(row("failed"))), ""))
             shown += 1
         Next
         ch.Series.Add(s)

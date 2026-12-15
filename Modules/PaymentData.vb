@@ -111,6 +111,14 @@ Public Module PaymentRepository
         Return ""
     End Function
 
+    ''' <summary>"" when the account that receives the money is complete, otherwise what is missing. Cash has no account.</summary>
+    Public Function AccountProblem(kind As String, accountName As String, accountNumber As String) As String
+        If kind = "cash" Then Return ""
+        If If(accountName, "").Trim().Length < 2 Then Return "Type the name of the account that will receive the money."
+        If If(accountNumber, "").Trim().Length = 0 Then Return "Type the number of the account that will receive the money."
+        Return AccountNumberProblem(accountNumber)
+    End Function
+
     ''' <summary>"" when the reference number is fine, otherwise why not (any 4 to 40 letters, numbers or dashes).</summary>
     Public Function ReferenceProblem(value As String) As String
         Dim v As String = If(value, "").Trim()
@@ -234,7 +242,7 @@ Public Module PaymentRepository
                          needsReference As Boolean, rule As RefRule, qr As Byte(), clearQr As Boolean) As SaveResult
         If String.IsNullOrWhiteSpace(name) OrElse name.Trim().Length > 60 Then Return SaveResult.Invalid
         If Array.IndexOf(KindCodes, kind) < 0 Then Return SaveResult.Invalid
-        If AccountNumberProblem(accountNumber).Length > 0 Then Return SaveResult.Invalid
+        If AccountProblem(kind, accountName, accountNumber).Length > 0 Then Return SaveResult.Invalid
         If rule Is Nothing Then rule = New RefRule()
         If rule.Problem().Length > 0 Then Return SaveResult.Invalid
         Try
@@ -262,8 +270,13 @@ Public Module PaymentRepository
         Return SaveResult.Ok
     End Function
 
-    ''' <summary>Cash is always available.</summary>
+    ''' <summary>Cash is always available. Invalid: a method without its account cannot be turned on.</summary>
     Public Function SetActive(id As Integer, active As Boolean) As SaveResult
+        If active Then
+            Dim row As DataRow = GetOne(id)
+            If row Is Nothing Then Return SaveResult.NotFound
+            If AccountProblem(row("kind").ToString(), row("account_name").ToString(), row("account_number").ToString()).Length > 0 Then Return SaveResult.Invalid
+        End If
         Dim n As Integer = Db.NonQuery("UPDATE payment_methods SET is_active = @a WHERE id = @id AND kind <> 'cash'",
                                        Db.Params("@a", If(active, 1, 0), "@id", id))
         If n = 0 Then Return SaveResult.NotFound

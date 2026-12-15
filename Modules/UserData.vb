@@ -21,6 +21,9 @@ End Class
 Public Enum UserSaveResult
     Ok
     UsernameTaken
+    ''' <summary>Another user already has this mobile number / this email.</summary>
+    MobileTaken
+    EmailTaken
     LimitReached
     NotAllowed
 End Enum
@@ -187,12 +190,45 @@ Public Module UserRepository
         Return PhotoHelper.FromBytes(TryCast(o, Byte()))
     End Function
 
+    ' ------------------------------------------------------------------ one number and one email per account
+    ''' <summary>
+    ''' MobileTaken or EmailTaken when another account (disabled ones too) already has this mobile number or email; otherwise Ok.
+    ''' usedBy is that person's name; it stays "" when the viewer may not see that account (the Superadmin).
+    ''' userId: the user being edited (0 when adding). A value that user already had is not checked again.
+    ''' </summary>
+    Public Function FindSameContact(userId As Integer, contact As String, email As String, ByRef usedBy As String) As UserSaveResult
+        usedBy = ""
+        Dim mobile As String = DuplicateRules.MobileKey(contact)
+        Dim mail As String = DuplicateRules.EmailKey(email)
+        If userId > 0 Then
+            Dim saved As DataRow = GetUserForEdit(userId)
+            If saved IsNot Nothing Then
+                mobile = DuplicateRules.KeyToCheck(mobile, DuplicateRules.MobileKey(saved("contact_number").ToString()))
+                mail = DuplicateRules.KeyToCheck(mail, DuplicateRules.EmailKey(saved("email").ToString()))
+            End If
+        End If
+        If mobile.Length > 0 AndAlso OtherUserHas(DuplicateRules.MobileSql("contact_number"), mobile, userId, usedBy) Then Return UserSaveResult.MobileTaken
+        If mail.Length > 0 AndAlso OtherUserHas("LOWER(TRIM(email))", mail, userId, usedBy) Then Return UserSaveResult.EmailTaken
+        Return UserSaveResult.Ok
+    End Function
+
+    Private Function OtherUserHas(column As String, key As String, userId As Integer, ByRef usedBy As String) As Boolean
+        Dim dt As DataTable = Db.Table("SELECT full_name, role FROM users WHERE id <> @id AND " & column & " = @k ORDER BY id LIMIT 1",
+                                       Db.Params("@id", userId, "@k", key))
+        If dt.Rows.Count = 0 Then Return False
+        If UserRules.CanSee(AppSession.Role, dt.Rows(0)("role").ToString()) Then usedBy = dt.Rows(0)("full_name").ToString()
+        Return True
+    End Function
+
     ' ------------------------------------------------------------------ writing
-    ''' <summary>Adds an Admin or Cashier. The limit check and the insert are one statement.</summary>
+    ''' <summary>Adds an Admin or Cashier. The limit check and the insert are one statement. usedBy: see FindSameContact.</summary>
     Public Function CreateUser(fullName As String, username As String, contact As String, email As String, address As String,
-                               role As String, password As String, photo As Byte()) As UserSaveResult
+                               role As String, password As String, photo As Byte(), ByRef usedBy As String) As UserSaveResult
+        usedBy = ""
         Dim r As String = Permissions.NormalizeRole(role)
         If r <> "admin" AndAlso r <> "cashier" Then Return UserSaveResult.NotAllowed
+        Dim same As UserSaveResult = FindSameContact(0, contact, email, usedBy)
+        If same <> UserSaveResult.Ok Then Return same
 
         Try
             Dim rows As Integer = Db.NonQuery(
@@ -210,10 +246,13 @@ Public Module UserRepository
 
     ''' <summary>Updates details. The role may only move between Admin and Cashier, within the limits.</summary>
     Public Function UpdateUser(userId As Integer, fullName As String, username As String, contact As String, email As String, address As String,
-                               role As String, photo As Byte(), changePhoto As Boolean) As UserSaveResult
+                               role As String, photo As Byte(), changePhoto As Boolean, ByRef usedBy As String) As UserSaveResult
+        usedBy = ""
         Dim r As String = Permissions.NormalizeRole(role)
         Dim current As String = GetRole(userId)
         If current.Length = 0 Then Return UserSaveResult.NotAllowed
+        Dim same As UserSaveResult = FindSameContact(userId, contact, email, usedBy)
+        If same <> UserSaveResult.Ok Then Return same
 
         Dim sql As String =
             "UPDATE users SET username = @u, full_name = @n, contact_number = @c, email = @e, address = @a, role = @r" &

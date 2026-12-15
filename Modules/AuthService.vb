@@ -71,7 +71,7 @@ Public Module AuthService
     ''' Step 1 of the two-step check before a backup, restore, delete or reset:
     ''' is this the password of the logged-in Superadmin? Every attempt is written to the audit trail.
     ''' </summary>
-    Public Function VerifySuperadminPassword(password As String, actionName As String) As Boolean
+    Public Function VerifySuperadminPassword(password As String, actionName As String, Optional area As String = "Database Settings") As Boolean
         If String.IsNullOrEmpty(password) OrElse AppSession.UserId <= 0 Then Return False
         Dim stored As Object = Nothing
         Try
@@ -83,7 +83,7 @@ Public Module AuthService
         Dim ok As Boolean = stored IsNot Nothing AndAlso stored IsNot DBNull.Value AndAlso
                             PasswordHasher.Verify(password, stored.ToString())
         If Not ok Then
-            AuditLog.Write("VERIFY_FAILED", "Database Settings", "Wrong Superadmin password before: " & actionName)
+            AuditLog.Write("VERIFY_FAILED", area, "Wrong Superadmin password before: " & actionName)
             System.Threading.Thread.Sleep(800)
         End If
         Return ok

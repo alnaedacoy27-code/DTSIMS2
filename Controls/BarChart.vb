@@ -8,7 +8,7 @@ Imports System.Windows.Forms
 
 ''' <summary>
 ''' Minimal bar chart for the reports. Vertical bars for trends (per hour / per day), horizontal bars for rankings
-''' (top 10 products). One or two series. Hover a bar to see its exact value.
+''' (top 10 products). One or two series. Hover a bar to see its exact value, what it is made of and how it compares.
 ''' </summary>
 Public Class BarChart
     Inherits Control
@@ -26,19 +26,32 @@ Public Class BarChart
     Public Property DashboardLook As Boolean
     ''' <summary>A grey line under the title (dashboard look only), e.g. what the bars add up to.</summary>
     Public Property Subtitle As String = ""
-    Private _mouse As Point
+    ' the text on hover is its own small window, so a low graph never cuts it off
+    Private ReadOnly _tip As New ToolTip()
+    Private _tipLines As New List(Of HoverLine)()
 
     Public Sub New()
         SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or
                  ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw, True)
         BackColor = Color.White
         Size = New Size(Theme.S(360), Theme.S(220))
+        _tip.OwnerDraw = True
+        _tip.UseAnimation = False
+        _tip.UseFading = False
+        AddHandler _tip.Popup, Sub(s, e) e.ToolTipSize = HoverSize(_tipLines)
+        AddHandler _tip.Draw, Sub(s, e) PaintHover(e.Graphics, e.Bounds, _tipLines, _chart)
     End Sub
 
     Public Sub SetChart(c As ReportChart)
         _chart = c
         _hover = -1
+        HideHover()
         Invalidate()
+    End Sub
+
+    Protected Overrides Sub Dispose(disposing As Boolean)
+        If disposing Then _tip.Dispose()
+        MyBase.Dispose(disposing)
     End Sub
 
     ' ------------------------------------------------------------------ geometry
@@ -114,10 +127,6 @@ Public Class BarChart
         Return m
     End Function
 
-    Private Function ValueText(v As Decimal) As String
-        Return If(_chart IsNot Nothing AndAlso _chart.IsMoney, ReportFormat.Peso(v), ReportFormat.Whole(v))
-    End Function
-
     ' ------------------------------------------------------------------ painting
     Protected Overrides Sub OnPaint(e As PaintEventArgs)
         Dim g As Graphics = e.Graphics
@@ -144,11 +153,10 @@ Public Class BarChart
 
         Dim plot As Rectangle = PlotRect()
         If _chart.Horizontal Then
-            DrawHorizontal(g, plot, ReportFormat.NiceStep(MaxValue()) * 4D)
+            DrawHorizontal(g, plot, ReportFormat.ChartStep(_chart, MaxValue()) * 4D)
         Else
             DrawVertical(g, plot)
         End If
-        DrawTooltip(g)
     End Sub
 
     ''' <summary>Room the legend takes at the top right (0 when there is no legend), with a small gap before it.</summary>
@@ -198,7 +206,7 @@ Public Class BarChart
                 If DashboardLook AndAlso Not zeroLine Then p.DashPattern = New Single() {3.0F, 4.0F}
                 g.DrawLine(p, plot.Left, gy, plot.Right, gy)
             End Using
-            TextRenderer.DrawText(g, ReportFormat.AxisLabel(stepV * (i - down)), SmallFont, New Rectangle(0, gy - Theme.S(8), plot.Left - Theme.S(6), Theme.S(16)),
+            TextRenderer.DrawText(g, ReportFormat.ChartLabel(_chart, stepV * (i - down)), SmallFont, New Rectangle(0, gy - Theme.S(8), plot.Left - Theme.S(6), Theme.S(16)),
                                   Theme.TextMuted, TextFormatFlags.Right Or TextFormatFlags.NoPadding)
         Next
 
@@ -239,8 +247,11 @@ Public Class BarChart
                             g.FillRectangle(b, startX + s * barW, If(v < 0D, zeroY, zeroY - bh), barW, bh)
                         End If
                     End Using
-                    If n <= 12 AndAlso sc = 1 AndAlso v > 0D Then
-                        TextRenderer.DrawText(g, ReportFormat.AxisLabel(v), SmallFont,
+                    Dim top As String = ReportFormat.ChartLabel(_chart, v)
+                    ' "120h 15m" on a thin bar would run into the next one: then only the text on hover shows it
+                    If n <= 12 AndAlso sc = 1 AndAlso v > 0D AndAlso
+                       (Not _chart.IsHours OrElse TextRenderer.MeasureText(g, top, SmallFont, Size.Empty, TextFormatFlags.NoPadding).Width <= groupW) Then
+                        TextRenderer.DrawText(g, top, SmallFont,
                                               New Rectangle(CInt(gx), CInt(zeroY - bh) - Theme.S(16), CInt(groupW), Theme.S(15)),
                                               Theme.TextMuted, TextFormatFlags.HorizontalCenter Or TextFormatFlags.NoPadding)
                     End If
@@ -303,7 +314,7 @@ Public Class BarChart
                         End Using
                     End Using
                 End If
-                TextRenderer.DrawText(g, ReportFormat.AxisLabel(v), rowFont,
+                TextRenderer.DrawText(g, ReportFormat.ChartLabel(_chart, v), rowFont,
                                       New Rectangle(plot.Right + Theme.S(4), ty, Width - plot.Right - Theme.S(6), textH),
                                       Theme.TextDark, TextFormatFlags.Right Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
                 Continue For
@@ -316,34 +327,86 @@ Public Class BarChart
                     g.FillRectangle(b, plot.Left, ry + (rowH - bh) / 2.0F, bw, bh)
                 End Using
             End If
-            TextRenderer.DrawText(g, ReportFormat.AxisLabel(v), rowFont,
+            TextRenderer.DrawText(g, ReportFormat.ChartLabel(_chart, v), rowFont,
                                   New Rectangle(CInt(plot.Left + bw) + Theme.S(4), ty, Theme.S(60), textH),
                                   Theme.TextMuted, TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.NoPadding)
         Next
         If small IsNot Nothing Then small.Dispose()
     End Sub
 
-    Private Sub DrawTooltip(g As Graphics)
-        If _hover < 0 OrElse _chart Is Nothing OrElse _hover >= _chart.Labels.Count Then Return
-        Dim lines As New List(Of String)()
-        lines.Add(_chart.Labels(_hover))
-        For Each s As ChartSeries In _chart.Series
-            lines.Add(If(_chart.Series.Count > 1, s.Name & ": ", "") & ValueText(s.Values(_hover)))
+    ' ------------------------------------------------------------------ the text on hover
+    Private Const HoverFlags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.WordBreak Or TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix
+
+    Private Shared Function HoverFont(kind As HoverKind) As Font
+        Return If(kind = HoverKind.Title OrElse kind = HoverKind.Value, TitleFont, SmallFont)
+    End Function
+
+    ''' <summary>Space above a line: a little more where a new part begins.</summary>
+    Private Shared Function GapBefore(lines As List(Of HoverLine), i As Integer) As Integer
+        If i = 0 Then Return 0
+        Return If(lines(i).Kind <> lines(i - 1).Kind AndAlso lines(i).Kind <> HoverKind.Value, Theme.S(6), Theme.S(1))
+    End Function
+
+    Private Shared Function HoverSize(lines As List(Of HoverLine)) As Size
+        Dim most As Integer = Theme.S(310)
+        Dim w As Integer = Theme.S(120)
+        Dim h As Integer = 0
+        For i As Integer = 0 To lines.Count - 1
+            Dim dot As Integer = If(lines(i).Kind = HoverKind.Value, Theme.S(14), 0)
+            Dim sz As Size = TextRenderer.MeasureText(lines(i).Text, HoverFont(lines(i).Kind), New Size(most - dot, Integer.MaxValue), HoverFlags)
+            w = Math.Max(w, Math.Min(most, sz.Width + dot + Theme.S(2)))
+            h += sz.Height + GapBefore(lines, i)
         Next
-        Dim text As String = String.Join(Environment.NewLine, lines)
-        Dim sz As Size = TextRenderer.MeasureText(text, SmallFont)
-        Dim box As New Rectangle(_mouse.X + Theme.S(14), _mouse.Y + Theme.S(14), sz.Width + Theme.S(16), sz.Height + Theme.S(12))
-        If box.Right > Width - 2 Then box.X = _mouse.X - box.Width - Theme.S(10)
-        If box.Bottom > Height - 2 Then box.Y = _mouse.Y - box.Height - Theme.S(10)
-        If box.X < 0 Then box.X = 0
-        If box.Y < 0 Then box.Y = 0
-        Using path As GraphicsPath = Theme.RoundedRect(box, 8)
-            Using b As New SolidBrush(Color.FromArgb(240, 40, 40, 40))
-                g.FillPath(b, path)
-            End Using
+        Return New Size(w + Theme.S(24), h + Theme.S(20))
+    End Function
+
+    Private Shared Sub PaintHover(g As Graphics, box As Rectangle, lines As List(Of HoverLine), chart As ReportChart)
+        Using b As New SolidBrush(Color.White)
+            g.FillRectangle(b, box)
         End Using
-        TextRenderer.DrawText(g, text, SmallFont, New Rectangle(box.X + Theme.S(8), box.Y + Theme.S(6), sz.Width + 2, sz.Height), Color.White,
-                              TextFormatFlags.Left Or TextFormatFlags.NoPadding)
+        Using p As New Pen(Theme.HeadRule, 1.0F)
+            g.DrawRectangle(p, box.X, box.Y, box.Width - 1, box.Height - 1)
+        End Using
+        Dim y As Integer = box.Y + Theme.S(10)
+        Dim w As Integer = box.Width - Theme.S(24)
+        For i As Integer = 0 To lines.Count - 1
+            Dim line As HoverLine = lines(i)
+            y += GapBefore(lines, i)
+            Dim x As Integer = box.X + Theme.S(12)
+            Dim dot As Integer = 0
+            If line.Kind = HoverKind.Value Then
+                dot = Theme.S(14)
+                If chart IsNot Nothing AndAlso line.SeriesIndex >= 0 AndAlso line.SeriesIndex < chart.Series.Count Then
+                    Using b As New SolidBrush(chart.Series(line.SeriesIndex).Color)
+                        g.FillRectangle(b, x, y + (TitleFont.Height - Theme.S(9)) \ 2, Theme.S(9), Theme.S(9))
+                    End Using
+                End If
+            End If
+            Dim h As Integer = TextRenderer.MeasureText(g, line.Text, HoverFont(line.Kind), New Size(w - dot, Integer.MaxValue), HoverFlags).Height
+            TextRenderer.DrawText(g, line.Text, HoverFont(line.Kind), New Rectangle(x + dot, y, w - dot, h),
+                                  If(line.Kind = HoverKind.About, Theme.TextMuted, Theme.TextDark), HoverFlags)
+            y += h
+        Next
+    End Sub
+
+    ''' <summary>Beside the mouse, on the side with room, and never off the screen.</summary>
+    Private Sub ShowHover(mouse As Point)
+        _tipLines = ChartHover.Lines(_chart, _hover)
+        If _tipLines.Count = 0 Then
+            HideHover()
+            Return
+        End If
+        Dim sz As Size = HoverSize(_tipLines)
+        Dim area As Rectangle = Screen.FromControl(Me).WorkingArea
+        Dim at As Point = PointToScreen(mouse)
+        Dim x As Integer = at.X + Theme.S(18)
+        If x + sz.Width > area.Right Then x = Math.Max(area.Left, at.X - sz.Width - Theme.S(12))
+        Dim y As Integer = Math.Max(area.Top, Math.Min(at.Y + Theme.S(12), area.Bottom - sz.Height))
+        _tip.Show(" ", Me, PointToClient(New Point(x, y)), 30000)
+    End Sub
+
+    Private Sub HideHover()
+        If IsHandleCreated Then _tip.Hide(Me)
     End Sub
 
     ' ------------------------------------------------------------------ mouse
@@ -358,10 +421,14 @@ Public Class BarChart
             If e.X >= plot.Left AndAlso e.X < plot.Right AndAlso e.Y >= plot.Top - Theme.S(10) Then idx = CInt(Math.Floor((e.X - plot.Left) / (plot.Width / CSng(_chart.Labels.Count))))
         End If
         If idx >= _chart.Labels.Count Then idx = -1
-        _mouse = e.Location
-        If idx <> _hover OrElse idx >= 0 Then
+        If idx <> _hover Then
             _hover = idx
             Invalidate()
+            If idx >= 0 AndAlso _chart.HasData Then
+                ShowHover(e.Location)
+            Else
+                HideHover()
+            End If
         End If
     End Sub
 
@@ -369,6 +436,7 @@ Public Class BarChart
         MyBase.OnMouseLeave(e)
         If _hover <> -1 Then
             _hover = -1
+            HideHover()
             Invalidate()
         End If
     End Sub

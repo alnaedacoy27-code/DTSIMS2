@@ -794,6 +794,9 @@ Public Module GridStyle
 
     ''' <summary>Header cells: soft background, text in capitals, a thin line under the header.</summary>
     Private Sub PaintHeader(sender As Object, e As DataGridViewCellPaintingEventArgs)
+        ' All cells share one drawing surface. A screen that draws a round badge leaves smooth edges on, and the next
+        ' cell's background then mixes with the black under it: dark lines around the cells. Every cell starts clean.
+        e.Graphics.SmoothingMode = SmoothingMode.Default
         If e.RowIndex <> -1 OrElse e.ColumnIndex < 0 OrElse e.Handled Then Return
         Dim grid As DataGridView = DirectCast(sender, DataGridView)
         Dim mark As Object = Nothing

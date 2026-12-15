@@ -17,6 +17,8 @@ Public Class PrinterInfo
     Public Property IsReady As Boolean
     Public Property Port As String = ""
     Public Property Driver As String = ""
+    ''' <summary>What the printer itself says about its paper ("Paper is in", "Out of paper"...); "" when it cannot say.</summary>
+    Public Property Paper As String = ""
     ''' <summary>Prints Windows still holds for this printer.</summary>
     Public Property Jobs As Integer
     Public Property OldestJobMinutes As Double
@@ -161,8 +163,40 @@ Public Module PrinterTools
             ' Windows would not say: the status stays "Unknown" and the test print is the real check
         End Try
         CountJobs(result)
+        For Each p As PrinterInfo In result
+            If p.StatusText.StartsWith("Offline", StringComparison.Ordinal) OrElse Not DeviceRules.MayAskAboutPaper(p.Jobs, p.OldestJobMinutes) Then Continue For
+            p.Paper = PaperSensor.Ask(p.Name, p.Port, p.Driver)
+            If p.Paper = "Out of paper" OrElse p.Paper = "Cover is open" OrElse p.Paper = "Paper is low" Then
+                ' the printer knows better than Windows
+                p.StatusText = p.Paper
+                p.IsReady = (p.Paper = "Paper is low")
+            End If
+        Next
         Return result
     End Function
+
+    ''' <summary>
+    ''' Stops a receipt or label before it is sent when the printer says it has no paper or its cover is open: otherwise it
+    ''' waits in Windows and comes out later, by surprise. A printer that cannot say is printed on as always.
+    ''' </summary>
+    Public Sub StopIfNoPaper(printerName As String)
+        Dim p As New PrinterInfo() With {.Name = printerName}
+        Try
+            Using k As Microsoft.Win32.RegistryKey = Microsoft.Win32.Registry.LocalMachine.OpenSubKey("SYSTEM\CurrentControlSet\Control\Print\Printers\" & printerName)
+                If k Is Nothing Then Return
+                p.Port = Convert.ToString(k.GetValue("Port"))
+                p.Driver = Convert.ToString(k.GetValue("Printer Driver"))
+            End Using
+            If Not p.Port.StartsWith("USB", StringComparison.OrdinalIgnoreCase) Then Return
+            CountJobs(New List(Of PrinterInfo) From {p})
+            If Not DeviceRules.MayAskAboutPaper(p.Jobs, p.OldestJobMinutes) Then Return
+            p.Paper = PaperSensor.Ask(p.Name, p.Port, p.Driver)
+        Catch
+            Return          ' the check must never stop a receipt by itself
+        End Try
+        If p.Paper = "Out of paper" Then Throw New InvalidOperationException("The printer is out of paper. Put in a new roll, then print again.")
+        If p.Paper = "Cover is open" Then Throw New InvalidOperationException("The printer's cover is open. Close it, then print again.")
+    End Sub
 
     ''' <summary>Fills in how many prints wait for each printer and how long the oldest has waited.</summary>
     Private Sub CountJobs(printers As List(Of PrinterInfo))
@@ -204,6 +238,7 @@ Public Module PrinterTools
                     DrawTestSlip(e.Graphics, shopName, printerName)
                     e.HasMorePages = False
                 End Sub
+            StopIfNoPaper(printerName)
             doc.Print()
         End Using
     End Sub

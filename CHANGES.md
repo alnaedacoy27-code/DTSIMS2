@@ -1,5 +1,24 @@
 # Changes added to DTSIMS2
 
+## Safer accounts, clearer graphs, a VAT limit that can be raised, and a paper check
+
+- Two users can no longer have the same mobile number or email, and two customers can no longer have the same number.
+  0917 000 0001, 0917-000-0001 and +63 917 000 0001 count as the same. A customer with the same name but another number
+  is allowed after a question, because two people can share a name. Records that were already double stay as they are.
+- E-wallet, bank and card methods need the name and number of the account that receives the money. One without them
+  cannot be turned on; one that was already on stays on until it is edited.
+- Inventory Report: the Damaged / returned tile is gone, and so are the "?" texts that mentioned it. Old records of that
+  kind are counted under Adjustments, so the net stays right.
+- Time logged in shows as "9 h 29 min" instead of 9.48. The graph per day adds up every user; its title says so.
+- Pointing at a bar in any graph shows the full date or name, the exact value, what it is made of, how it compares with
+  the rest, and what the graph counts.
+- VAT page is centred, with an example of what the rate does. **Unlock a higher limit** raises the 12% maximum (up to
+  30%) with the Superadmin's password; typing 12 locks it again. Every change is in the audit trail.
+- Receipt printer: the advice is one short sentence. The app now asks a USB receipt printer itself if it has paper,
+  because Windows does not know (`Modules/PaperSensor.vb`). Devices asks every 5 seconds while its printer page is open.
+  Receipts and labels are not sent when the printer says it is empty or open. Bluetooth printers cannot be asked.
+- Fixed the dark lines between cells in the Users table and the other tables with badges.
+
 ## Devices: plainer modem status, and the texts that wait
 
 - SMS modem now answers "Can it send?" first, and says in words if the signal is strong enough (weak, fair, good).

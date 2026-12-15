@@ -121,6 +121,7 @@ Public Module BarcodeLabels
                     End While
                     e.HasMorePages = (printed < copies)
                 End Sub
+            PrinterTools.StopIfNoPaper(doc.PrinterSettings.PrinterName)
             doc.Print()
         End Using
     End Sub

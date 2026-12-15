@@ -149,15 +149,11 @@ Public Module FigureHelp
         add(ir, "Units sold",
             "Adds everything that left stock through a sale in " & Period & ". Kilos are kept apart from pieces.",
             "The stock movement log: one 'Sale' line per item on each receipt (POS).")
-        add(ir, "Damaged / returned",
-            "Items back from the supplier minus items taken out of stock as damaged, rusted or lost in " & Period & ". " &
-            "Below 0 means more was taken out than came back.",
-            "The stock movement log: the 'Damaged / rusted', 'Loss' and 'Back from supplier' lines.")
         add(ir, "Adjustments (net)",
-            "Manual stock corrections in " & Period & ": pieces added minus pieces removed.",
-            "The stock movement log: the 'Adjustment' lines.")
+            "Every other stock correction in " & Period & " (anything that is not a delivery or a sale): added minus removed.",
+            "The stock movement log: every line except 'Delivery received' and 'Sale'.")
         add(ir, "Net stock change",
-            "Stock received - Units sold + Damaged / returned + Adjustments. Above 0 means there is more stock than at the " &
+            "Stock received - Units sold + Adjustments. Above 0 means there is more stock than at the " &
             "start of the period; below 0 means less.",
             "The other figures on this screen.")
         add(ir, "Products moved",

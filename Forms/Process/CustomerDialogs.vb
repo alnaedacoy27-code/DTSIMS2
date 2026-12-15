@@ -99,6 +99,20 @@ Public Class CustomerEditForm
         _save.Enabled = False
         Cursor = Cursors.WaitCursor
         Try
+            Dim owner As String = CustomerRepository.FindSameNumber(_id, _contact.Value)
+            If owner.Length > 0 Then
+                ShowMessage("This mobile number already belongs to " & owner & ". One number is one customer.", True)
+                _contact.FocusInput()
+                Return
+            End If
+            Dim sameName As String = CustomerRepository.FindSameName(_id, _name.Value)
+            If sameName.Length > 0 AndAlso
+               Not Confirm(Me, "Customer", "There is already a customer named " & _name.Value.Trim() & " (" & sameName & ")." &
+                           Environment.NewLine & Environment.NewLine & "Is this a different person with the same name?", MessageBoxIcon.Question) Then
+                ShowMessage("Not saved: this customer already has an account.", True)
+                Return
+            End If
+
             Dim result As SaveResult
             If _isEdit Then
                 result = CustomerRepository.Update(_id, _name.Value, _contact.Value, _address.Value)
@@ -115,6 +129,8 @@ Public Class CustomerEditForm
                     DialogResult = DialogResult.OK
                 Case SaveResult.NotFound
                     ShowMessage("This customer no longer exists.", True)
+                Case SaveResult.NumberTaken
+                    ShowMessage("This mobile number already belongs to another customer.", True)
                 Case SaveResult.Invalid
                     ShowMessage("Fill in the name, the mobile number and the address.", True)
                 Case Else

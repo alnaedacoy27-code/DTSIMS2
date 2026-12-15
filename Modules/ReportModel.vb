@@ -146,6 +146,32 @@ Public Module ReportPeriods
         Return If(p = ReportPeriod.Daily, "per hour", If(p = ReportPeriod.Yearly, "per month", "per day"))
     End Function
 
+    ''' <summary>One bar's name in full, from its key: "2 PM to 3 PM", "Tue, Dec 15, 2026" or "December 2026".</summary>
+    Public Function FullBarName(p As ReportPeriod, key As String) As String
+        If p = ReportPeriod.Daily Then
+            Dim h As Integer
+            If Not Integer.TryParse(key, h) Then Return key
+            Dim start As DateTime = DateTime.Today.AddHours(h)
+            Return start.ToString("h tt", Inv) & " to " & start.AddHours(1).ToString("h tt", Inv)
+        End If
+        Dim d As DateTime
+        If p = ReportPeriod.Yearly Then
+            If DateTime.TryParseExact(key, "yyyy-MM", Inv, DateTimeStyles.None, d) Then Return d.ToString("MMMM yyyy", Inv)
+        ElseIf DateTime.TryParseExact(key, "yyyy-MM-dd", Inv, DateTimeStyles.None, d) Then
+            Return d.ToString("ddd, MMM d, yyyy", Inv)
+        End If
+        Return key
+    End Function
+
+    ''' <summary>Gives a trend graph the full name of each bar, for the text on hover.</summary>
+    Public Sub NameBars(ch As ReportChart, p As ReportPeriod, keys As IEnumerable(Of String))
+        ch.BarWord = If(p = ReportPeriod.Daily, "hour", If(p = ReportPeriod.Yearly, "month", "day"))
+        ch.FullLabels.Clear()
+        For Each k As String In keys
+            ch.FullLabels.Add(FullBarName(p, k))
+        Next
+    End Sub
+
     ''' <summary>Every bar of the period, also the empty ones. A day shows 8 AM to 6 PM, or more when dataKeys has other hours.</summary>
     Public Sub TrendBuckets(p As ReportPeriod, r As DateRange, dataKeys As IEnumerable(Of String), keys As List(Of String), labels As List(Of String))
         If p = ReportPeriod.Daily Then
@@ -255,6 +281,24 @@ Public Class ReportChart
     Public Property Title As String = ""
     Public Property Horizontal As Boolean
     Public Property IsMoney As Boolean
+    ''' <summary>The values are hours: shown as "9 h 29 min", never as 9.49.</summary>
+    Public Property IsHours As Boolean
+
+    ' ---- shown when the mouse is on a bar (see ChartHover); none of it is needed to draw the graph
+    ''' <summary>What the graph counts, in a sentence or two.</summary>
+    Public Property About As String = ""
+    ''' <summary>What one upright bar is: "hour", "day" or "month".</summary>
+    Public Property BarWord As String = "bar"
+    ''' <summary>False when the bars cannot be added together (the same person is in several hours).</summary>
+    Public Property AddsUp As Boolean = True
+    ''' <summary>The word after a count: "action" / "actions". Empty for units.</summary>
+    Public Property UnitOne As String = ""
+    Public Property UnitMany As String = ""
+    ''' <summary>The bar's name in full ("2 PM to 3 PM" for "2p"); empty when the labels are already full.</summary>
+    Public ReadOnly Property FullLabels As New List(Of String)()
+    ''' <summary>What each bar is made of (one or more lines); may be left empty.</summary>
+    Public ReadOnly Property Details As New List(Of String)()
+
     Public ReadOnly Property Labels As New List(Of String)()
     Public ReadOnly Property Series As New List(Of ChartSeries)()
 
@@ -382,6 +426,41 @@ Public Module ReportFormat
         Return v.ToString("0.##", Inv)
     End Function
 
+    ' ---- hours, always as hours and minutes: 9.49 hours means nothing to most people
+
+    ''' <summary>"9 h 29 min", "45 min", "under 1 min".</summary>
+    Public Function HoursText(hours As Decimal) As String
+        Dim mins As Long = CLng(Math.Round(hours * 60D, 0, MidpointRounding.AwayFromZero))
+        If mins <= 0 Then Return If(hours > 0D, "under 1 min", "0 min")
+        If mins < 60 Then Return mins.ToString(Inv) & " min"
+        Return (mins \ 60).ToString("#,##0", Inv) & " h " & (mins Mod 60).ToString(Inv) & " min"
+    End Function
+
+    ''' <summary>The same, short enough for the top of a bar: "9h 29m", "2h", "45m".</summary>
+    Public Function HoursShort(hours As Decimal) As String
+        Dim mins As Long = CLng(Math.Round(hours * 60D, 0, MidpointRounding.AwayFromZero))
+        If mins <= 0 Then Return If(hours > 0D, "<1m", "0")
+        If mins < 60 Then Return mins.ToString(Inv) & "m"
+        Return (mins \ 60).ToString("#,##0", Inv) & "h" & If(mins Mod 60 = 0, "", " " & (mins Mod 60).ToString(Inv) & "m")
+    End Function
+
+    ''' <summary>A step for hours that people use: 5, 15 or 30 minutes, 1, 2, 3, 6, 12 hours, then whole days.</summary>
+    Private Function HoursStep(maxValue As Decimal) As Decimal
+        For Each mins As Integer In New Integer() {5, 10, 15, 30, 60, 120, 180, 240, 360, 480, 720, 1440}
+            If mins * 4D / 60D >= maxValue Then Return mins / 60D
+        Next
+        Return Math.Ceiling(maxValue / 4D / 24D) * 24D
+    End Function
+
+    ''' <summary>The label of a value on this graph: "1.2K", or "9h 29m" when it counts hours.</summary>
+    Public Function ChartLabel(ch As ReportChart, v As Decimal) As String
+        Return If(ch.IsHours, HoursShort(v), AxisLabel(v))
+    End Function
+
+    Public Function ChartStep(ch As ReportChart, maxValue As Decimal) As Decimal
+        Return If(ch.IsHours, HoursStep(maxValue), NiceStep(maxValue))
+    End Function
+
     ''' <summary>A tidy step so that 4 steps cover the largest value (1, 2, 5 times a power of ten).</summary>
     Public Function NiceStep(maxValue As Decimal) As Decimal
         If maxValue <= 0D Then Return 0.25D
@@ -416,7 +495,7 @@ Public Module ReportFormat
                 If v < lo Then lo = v
             Next
         Next
-        stepV = NiceStep(Math.Max(hi, -lo))
+        stepV = ChartStep(ch, Math.Max(hi, -lo))
         up = 4
         down = 0
         If lo < 0D Then

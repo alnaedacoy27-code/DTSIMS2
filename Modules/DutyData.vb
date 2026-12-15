@@ -66,12 +66,7 @@ Public Module DutyData
 
     ''' <summary>"8 h 12 min", "35 min".</summary>
     Public Function Duration(seconds As Long) As String
-        Dim mins As Long = CLng(Math.Round(seconds / 60.0R))
-        If mins <= 0 Then Return If(seconds > 0, "under 1 min", "0 min")
-        Dim h As Long = mins \ 60
-        Dim m As Long = mins Mod 60
-        If h = 0 Then Return m.ToString(Inv) & " min"
-        Return h.ToString(Inv) & " h " & m.ToString(Inv) & " min"
+        Return ReportFormat.HoursText(seconds / 3600D)
     End Function
 
     Private Function Hours(seconds As Long) As Decimal
@@ -274,8 +269,12 @@ Public Module DutyData
 
     Private Function PersonChart(recs As List(Of DayRec)) As ReportChart
         Dim secs As New Dictionary(Of Integer, Long)()
+        Dim days As New Dictionary(Of Integer, Integer)()
         Dim names As New Dictionary(Of Integer, String)()
         For Each rec As DayRec In recs
+            Dim d As Integer = 0
+            days.TryGetValue(rec.UserId, d)
+            days(rec.UserId) = d + 1
             Dim cur As Long = 0
             secs.TryGetValue(rec.UserId, cur)
             secs(rec.UserId) = cur + rec.Seconds
@@ -285,12 +284,15 @@ Public Module DutyData
         ids.Sort(Function(a As Integer, b As Integer) secs(b).CompareTo(secs(a)))
 
         Dim ch As New ReportChart()
-        ch.Title = "Hours logged in per person"
+        ch.Title = "Time logged in per person"
         ch.Horizontal = True
+        ch.IsHours = True
+        ch.About = "All of this person's time from log-in to log-out in the period. Two computers at the same moment count once."
         Dim s As New ChartSeries("Hours", Theme.Maroon)
         For i As Integer = 0 To Math.Min(9, ids.Count - 1)
             ch.Labels.Add(names(ids(i)))
-            s.Values.Add(Hours(secs(ids(i))))
+            s.Values.Add(secs(ids(i)) / 3600D)
+            ch.Details.Add(ReportCalc.Count(days(ids(i)), "day", "days") & " present, " & Duration(secs(ids(i)) \ days(ids(i))) & " a day on average")
         Next
         ch.Series.Add(s)
         Return ch
@@ -307,39 +309,66 @@ Public Module DutyData
                 If rec.FirstIn.Hour < lo Then lo = rec.FirstIn.Hour
                 If rec.LastOut.Hour > hi Then hi = rec.LastOut.Hour
             Next
+            ch.UnitOne = "person"
+            ch.UnitMany = "people"
+            ch.AddsUp = False
+            ch.About = "How many different people were logged in at any moment of that hour."
+            Dim hourKeys As New List(Of String)()
             Dim s As New ChartSeries("People", Theme.Maroon)
             For h As Integer = lo To hi
                 Dim hStart As DateTime = r.From.Date.AddHours(h)
                 Dim hEnd As DateTime = hStart.AddHours(1)
                 Dim present As New HashSet(Of Integer)()
+                Dim who As New List(Of String)()
                 For Each rec As DayRec In recs
                     For Each m As Iv In rec.Merged
-                        If m.S < hEnd AndAlso m.E > hStart Then present.Add(rec.UserId)
+                        If m.S < hEnd AndAlso m.E > hStart AndAlso present.Add(rec.UserId) Then who.Add(rec.Name)
                     Next
                 Next
+                hourKeys.Add(h.ToString(Inv))
+                ch.Details.Add(ChartHover.FirstFew(who))
                 Dim h12 As Integer = h Mod 12
                 If h12 = 0 Then h12 = 12
                 ch.Labels.Add(h12.ToString(Inv) & If(h < 12, "a", "p"))
                 s.Values.Add(present.Count)
             Next
+            ReportPeriods.NameBars(ch, p, hourKeys)
             ch.Series.Add(s)
         Else
-            ch.Title = "Hours logged in " & ReportPeriods.PerName(p)
+            ch.Title = "Time logged in " & ReportPeriods.PerName(p) & ", everyone added up"
+            ch.IsHours = True
+            ch.About = "The time of every user added together, from log-in to log-out. Two people for 8 hours each make 16 h."
             Dim keyFormat As String = If(p = ReportPeriod.Yearly, "yyyy-MM", "yyyy-MM-dd")
             Dim perBar As New Dictionary(Of String, Long)()
+            Dim perPerson As New Dictionary(Of String, Dictionary(Of Integer, Long))()      ' bar -> user -> seconds
+            Dim names As New Dictionary(Of Integer, String)()
             For Each rec As DayRec In recs
                 Dim k As String = rec.Day.ToString(keyFormat, Inv)
                 Dim cur As Long = 0
                 perBar.TryGetValue(k, cur)
                 perBar(k) = cur + rec.Seconds
+                If Not perPerson.ContainsKey(k) Then perPerson(k) = New Dictionary(Of Integer, Long)()
+                Dim own As Long = 0
+                perPerson(k).TryGetValue(rec.UserId, own)
+                perPerson(k)(rec.UserId) = own + rec.Seconds
+                names(rec.UserId) = rec.Name
             Next
             Dim s As New ChartSeries("Hours", Theme.Maroon)
             Dim keys As New List(Of String)()
             ReportPeriods.TrendBuckets(p, r, perBar.Keys, keys, ch.Labels)
+            ReportPeriods.NameBars(ch, p, keys)
             For Each k As String In keys
                 Dim v As Long = 0
                 perBar.TryGetValue(k, v)
-                s.Values.Add(Hours(v))
+                s.Values.Add(v / 3600D)
+                Dim who As New List(Of String)()
+                If perPerson.ContainsKey(k) Then
+                    Dim here As Dictionary(Of Integer, Long) = perPerson(k)
+                    Dim ids As New List(Of Integer)(here.Keys)
+                    ids.Sort(Function(a, b) here(b).CompareTo(here(a)))
+                    who = ids.ConvertAll(Function(id) names(id) & ": " & Duration(here(id)))
+                End If
+                ch.Details.Add(ChartHover.FirstFew(who))
             Next
             ch.Series.Add(s)
         End If
@@ -442,12 +471,12 @@ Public Module DutyData
         dt.Columns.Add("days", GetType(Integer))
         dt.Columns.Add("total", GetType(String))
         dt.Columns.Add("hours", GetType(Decimal))
-        dt.Columns.Add("avg_hours", GetType(Decimal))
+        dt.Columns.Add("avg_time", GetType(String))
         dt.Columns.Add("sessions", GetType(Integer))
         dt.Columns.Add("first_in", GetType(DateTime))
         dt.Columns.Add("last_out", GetType(DateTime))
         For Each pr As Person In list
-            Dim avg As Decimal = If(pr.Days > 0, Math.Round(Hours(pr.Seconds) / pr.Days, 2), 0D)
+            Dim avg As String = Duration(If(pr.Days > 0, pr.Seconds \ pr.Days, 0L))
             dt.Rows.Add(pr.Name, pr.Role, pr.Days, Duration(pr.Seconds), Hours(pr.Seconds), avg, pr.Sessions.Count, pr.FirstIn, pr.LastOut)
         Next
 
@@ -457,7 +486,7 @@ Public Module DutyData
         doc.Columns.Add(New ReportColumn("DAYS PRESENT", "days", ColKind.Number, 10, 100))
         doc.Columns.Add(New ReportColumn("TOTAL TIME", "total", ColKind.Text, 13, 110))
         doc.Columns.Add(New ReportColumn("HOURS", "hours", ColKind.Number, 8, 80))
-        doc.Columns.Add(New ReportColumn("AVG HOURS / DAY", "avg_hours", ColKind.Number, 11, 110))
+        doc.Columns.Add(New ReportColumn("AVERAGE / DAY", "avg_time", ColKind.Text, 11, 110))
         doc.Columns.Add(New ReportColumn("SESSIONS", "sessions", ColKind.Number, 9, 90))
         doc.Columns.Add(New ReportColumn("FIRST IN", "first_in", ColKind.Stamp, 16, 160))
         doc.Columns.Add(New ReportColumn("LAST OUT", "last_out", ColKind.Stamp, 16, 160))

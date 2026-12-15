@@ -10,7 +10,7 @@ Imports System.Windows.Forms
 ''' <summary>
 ''' Reports > Inventory. Total stock by default; filter by category, by supplier company or by one delivery batch
 ''' (then you also see how much of that delivery is still left). Low stock is flagged.
-''' Layout (the system's design): page header with the search and the damaged-stock button, then one card holding
+''' Layout (the system's design): page header with the search, then one card holding
 ''' the figures, the three filters and the list.
 ''' </summary>
 <System.ComponentModel.DesignerCategory("Code")>

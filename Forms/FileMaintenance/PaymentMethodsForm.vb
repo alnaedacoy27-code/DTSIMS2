@@ -307,9 +307,13 @@ Public Class PaymentMethodsForm
         Dim name As String = row("name").ToString()
         Dim wasActive As Boolean = Convert.ToInt32(row("is_active")) <> 0
         Try
-            If PaymentRepository.SetActive(_selectedId, Not wasActive) = SaveResult.Ok Then
+            Dim result As SaveResult = PaymentRepository.SetActive(_selectedId, Not wasActive)
+            If result = SaveResult.Ok Then
                 AuditLog.Write(If(wasActive, "DEACTIVATE", "ACTIVATE"), "Payment Methods",
                                If(wasActive, "Deactivated", "Activated") & " payment method '" & name & "'")
+            ElseIf result = SaveResult.Invalid Then
+                Notify(Me, "Payment Methods", "'" & name & "' has no account name or number yet. Choose Edit, add the account that will receive the money, then activate it.",
+                       MessageBoxIcon.Warning)
             End If
         Catch ex As Exception
             Notify(Me, "Payment Methods", "Could not change the payment method: " & ex.Message, MessageBoxIcon.Error)

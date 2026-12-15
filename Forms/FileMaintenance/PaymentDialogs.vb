@@ -13,8 +13,8 @@ Public Class PaymentMethodEditForm
     Private ReadOnly _id As Integer
     Private ReadOnly _name As New InputField("Name, e.g. GCash, Maya, BPI", InputKind.Title, 300, True)
     Private ReadOnly _kind As New ChoiceField("Type", 188)
-    Private ReadOnly _accName As New InputField("Account name (as the customer sees it)", InputKind.Title, 300, False)
-    Private ReadOnly _accNumber As New InputField("Account / mobile number", InputKind.Text, 188, False)
+    Private ReadOnly _accName As New InputField("Account name (receives the money)", InputKind.Title, 300, True)
+    Private ReadOnly _accNumber As New InputField("Account / mobile no.", InputKind.Text, 188, True)
     Private ReadOnly _needsRef As New CheckBox()
     Private ReadOnly _qr As New PictureBox()
     Private ReadOnly _qrNote As New Label()
@@ -184,7 +184,7 @@ Public Class PaymentMethodEditForm
     Private Sub OnSave(sender As Object, e As EventArgs)
         ShowMessage("", False)
         Dim problem As String = InputField.CheckAll(_name, _accName, _accNumber)
-        If problem.Length = 0 Then problem = PaymentRepository.AccountNumberProblem(_accNumber.Value)
+        If problem.Length = 0 Then problem = PaymentRepository.AccountProblem(PaymentRepository.KindFromText(_kind.Value), _accName.Value, _accNumber.Value)
         Dim rule As New RefRule()        ' one rule for every method: 4 to 40 letters or numbers
         If problem.Length = 0 AndAlso String.Equals(_name.Value.Trim(), "Cash", StringComparison.OrdinalIgnoreCase) Then
             problem = "Cash already exists and is always available."
@@ -211,7 +211,7 @@ Public Class PaymentMethodEditForm
                 Case SaveResult.NotFound
                     ShowMessage("This payment method no longer exists.", True)
                 Case Else
-                    ShowMessage("Check the name and the account number.", True)
+                    ShowMessage("Check the name, the account name and the account number.", True)
             End Select
         Catch ex As Exception
             ShowMessage("Could not save: " & ex.Message, True)

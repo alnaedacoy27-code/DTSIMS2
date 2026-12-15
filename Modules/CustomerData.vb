@@ -114,10 +114,41 @@ Public Module CustomerRepository
             Db.Params("@c", customerId))
     End Function
 
+    ''' <summary>
+    ''' The name of another customer who already has this mobile number, or "". One number is one customer: the points and
+    ''' the text messages go by it. id: the customer being edited (0 when adding); a number they already had is not checked again.
+    ''' </summary>
+    Public Function FindSameNumber(id As Integer, contact As String) As String
+        Dim key As String = DuplicateRules.MobileKey(contact)
+        If id > 0 Then
+            Dim saved As DataRow = GetOne(id)
+            If saved IsNot Nothing Then key = DuplicateRules.KeyToCheck(key, DuplicateRules.MobileKey(saved("contact_number").ToString()))
+        End If
+        If key.Length = 0 Then Return ""
+        Dim o As Object = Db.Scalar("SELECT name FROM customers WHERE id <> @id AND " & DuplicateRules.MobileSql("contact_number") & " = @k ORDER BY id LIMIT 1",
+                                    Db.Params("@id", id, "@k", key))
+        If o Is Nothing OrElse o Is DBNull.Value Then Return ""
+        Return o.ToString()
+    End Function
+
+    ''' <summary>"0917..." of another customer with exactly this name, or "". Two people can share a name, so the screen only asks.</summary>
+    Public Function FindSameName(id As Integer, name As String) As String
+        Dim typed As String = If(name, "").Trim()
+        If id > 0 Then
+            Dim saved As DataRow = GetOne(id)
+            If saved IsNot Nothing AndAlso String.Equals(saved("name").ToString().Trim(), typed, StringComparison.OrdinalIgnoreCase) Then Return ""
+        End If
+        Dim o As Object = Db.Scalar("SELECT COALESCE(NULLIF(contact_number, ''), 'no number') FROM customers WHERE id <> @id AND TRIM(name) = @n ORDER BY id LIMIT 1",
+                                    Db.Params("@id", id, "@n", typed))
+        If o Is Nothing OrElse o Is DBNull.Value Then Return ""
+        Return o.ToString()
+    End Function
+
     ''' <summary>Adds the customer and gives the loyalty card its number (21xxxxxxxxxxx) in one step.</summary>
     Public Function Create(name As String, contact As String, address As String, ByRef newId As Integer) As SaveResult
         newId = 0
         If String.IsNullOrWhiteSpace(name) OrElse String.IsNullOrWhiteSpace(contact) OrElse String.IsNullOrWhiteSpace(address) Then Return SaveResult.Invalid
+        If FindSameNumber(0, contact).Length > 0 Then Return SaveResult.NumberTaken
         Try
             Using conn As MySqlConnection = Db.OpenConnection()
                 Using tx As MySqlTransaction = conn.BeginTransaction()
@@ -148,6 +179,7 @@ Public Module CustomerRepository
 
     Public Function Update(id As Integer, name As String, contact As String, address As String) As SaveResult
         If String.IsNullOrWhiteSpace(name) OrElse String.IsNullOrWhiteSpace(contact) OrElse String.IsNullOrWhiteSpace(address) Then Return SaveResult.Invalid
+        If FindSameNumber(id, contact).Length > 0 Then Return SaveResult.NumberTaken
         Dim rows As Integer = Db.NonQuery("UPDATE customers SET name = @n, contact_number = @c, address = @a WHERE id = @id",
                                           Db.Params("@n", name.Trim(), "@c", contact.Trim(), "@a", address.Trim(), "@id", id))
         Return If(rows = 1, SaveResult.Ok, SaveResult.NotFound)

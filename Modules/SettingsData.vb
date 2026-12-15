@@ -23,8 +23,24 @@ End Module
 ''' <summary>The one active VAT rate. Selling prices already include VAT; this is only used to show the VAT inside them.</summary>
 Public Module VatRepository
 
-    ' The Philippine VAT rate is fixed by law at 12% (0% for zero-rated sales): nothing above 12 is accepted.
-    Public Const MaxVat As Decimal = 12D
+    ''' <summary>The highest rate that can be saved: 12, or more when the Superadmin unlocked it (see VatRules).</summary>
+    Public Function MaxVat() As Decimal
+        Dim o As Object = Db.Scalar("SELECT setting_value FROM settings WHERE setting_key = @k", Db.Params("@k", VatRules.SettingKey))
+        Return VatRules.MaxFromSetting(If(o Is Nothing OrElse o Is DBNull.Value, "", o.ToString()))
+    End Function
+
+    ''' <summary>Raises the limit, or puts it back to 12. The screen asks for the Superadmin's password first.</summary>
+    Public Function SetMaxVat(newMax As Decimal) As SaveResult
+        If VatRules.MaxProblem(newMax, GetActivePercentage()).Length > 0 Then Return SaveResult.Invalid
+        Db.NonQuery("INSERT INTO settings (setting_key, setting_value) VALUES (@k, @v) ON DUPLICATE KEY UPDATE setting_value = @v",
+                    Db.Params("@k", VatRules.SettingKey, "@v", newMax.ToString("0.##", CultureInfo.InvariantCulture)))
+        Try
+            Db.NonQuery("INSERT INTO change_log (module) VALUES ('vat_rates')")      ' the VAT page on the other laptops
+        Catch
+            ' they see it the next time the page opens
+        End Try
+        Return SaveResult.Ok
+    End Function
 
     ''' <summary>id, name, percentage, updated_at of the active rate, or Nothing when none is set.</summary>
     Public Function GetActive() As DataRow
