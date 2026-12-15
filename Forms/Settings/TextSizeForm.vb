@@ -111,7 +111,7 @@ Public Class TextSizeForm
 
         _previewCaption.AutoSize = True
         _previewCaption.Font = Theme.Small12Semi
-        _previewCaption.ForeColor = Theme.TextMuted
+        _previewCaption.ForeColor = Theme.HeaderText
         _previewCaption.Text = "PREVIEW"
         _previewCaption.Location = New Point(Theme.S(40), Theme.S(146))
 

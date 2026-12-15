@@ -26,13 +26,12 @@ Public Class HomeView
     Private ReadOnly _timer As New Timer()
     Private _dash As DashboardView
 
-    Public Sub New(fullName As String, role As String, modules As List(Of ModuleInfo))
+    Public Sub New(modules As List(Of ModuleInfo))
         Dock = DockStyle.Fill
         BackColor = Theme.PageBack
 
-        ' ---------------------------------------------------------------- header: greeting + switch (the page header of the design)
-        _header = New PageHeader("Welcome back, " & fullName,
-                                 Permissions.RoleDisplay(role) & "  |  " & DateTime.Now.ToString("dddd, MMMM d, yyyy"))
+        ' ---------------------------------------------------------------- header: greeting + switch (the name is at the top right, the date in the bottom bar)
+        _header = New PageHeader("Welcome back", "")
 
         _switch.SetItems(New String() {"Menu", "Dashboard"})
         _switch.Width = _switch.NaturalWidth()
@@ -74,7 +73,7 @@ Public Class HomeView
                     Dim header As New Label()
                     header.AutoSize = True
                     header.Font = Theme.Small12Semi
-                    header.ForeColor = Theme.TextMuted
+                    header.ForeColor = Theme.HeaderText
                     header.UseMnemonic = False
                     header.Text = groupName.ToUpperInvariant()
                     header.Margin = New Padding(0, Theme.S(8), 0, Theme.S(8))
@@ -155,10 +154,12 @@ Public Class HomeView
                 _dash.BringToFront()
                 _dash.RefreshData()
             End If
+            _header.SubtitleLabel.Text = "How the shop is doing"
             _host.Visible = False
             _updated.Visible = True
             _timer.Start()
         Else
+            _header.SubtitleLabel.Text = "Choose a screen to open"
             If _dash IsNot Nothing Then _dash.Visible = False
             _host.Visible = True
             _host.BringToFront()

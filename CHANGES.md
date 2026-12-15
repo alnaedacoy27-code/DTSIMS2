@@ -1,5 +1,15 @@
 # Changes added to DTSIMS2
 
+## Clearer headings, and less repeated text
+
+- Your name shows once, at the top right on every screen (click it to see your role). The date and time show once,
+  in the bottom bar, with the database name on the left. The welcome line and the bottom-left corner no longer repeat them.
+- Devices > SMS modem: after "Check load balance", only the line of the provider's reply with the balance is shown,
+  not the list of promos under it.
+- Headings are darker everywhere: table headers are bold on a stronger band with a line under them, and card titles,
+  detail labels and the labels above boxes are near-black instead of grey. Help text and notes stay grey.
+  The colours are `HeaderText`, `HeadBack` and `HeadRule` in `Modules/Theme.vb`.
+
 ## Shorter limits on names, addresses and search
 
 - Each kind of box has its own limit, the same on the PC, the phone and the phone server: product name 60, size 30,

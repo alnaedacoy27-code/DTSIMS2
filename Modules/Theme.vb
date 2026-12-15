@@ -14,6 +14,9 @@ Public Module Theme
 
     Public ReadOnly TextDark As Color = Color.FromArgb(24, 28, 32)
     Public ReadOnly TextMuted As Color = Color.FromArgb(88, 96, 104)
+    Public ReadOnly HeaderText As Color = Color.FromArgb(24, 28, 32)          ' headings: table headers, card titles, labels above a value or a box
+    Public ReadOnly HeadBack As Color = Color.FromArgb(240, 230, 230)         ' band behind table headers
+    Public ReadOnly HeadRule As Color = Color.FromArgb(205, 186, 186)         ' line under table headers
     Public ReadOnly BorderColor As Color = Color.FromArgb(218, 218, 218)
 
     Public ReadOnly AlertRed As Color = Color.FromArgb(200, 30, 30)
@@ -104,6 +107,7 @@ Public Module Theme
     Public ReadOnly Body13Bold As Font = FontPx(13, False, True)
     Public ReadOnly Small12 As Font = FontPx(12)
     Public ReadOnly Small12Semi As Font = FontPx(12, True)
+    Public ReadOnly Small12Bold As Font = FontPx(12, False, True)
     Public ReadOnly Value16 As Font = FontPx(16, True)
     Public ReadOnly Value22 As Font = FontPx(22, True)
 

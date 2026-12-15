@@ -271,7 +271,7 @@ Public Class SpecialPriceDialog
         _caption.Location = New Point(Theme.S(40), Theme.S(160))
         _caption.Size = New Size(Theme.S(400), Theme.S(20))
         _caption.Font = Theme.FontCaption
-        _caption.ForeColor = Theme.TextMuted
+        _caption.ForeColor = Theme.HeaderText
 
         _display.AutoSize = False
         _display.Location = New Point(Theme.S(40), Theme.S(184))

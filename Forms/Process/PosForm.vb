@@ -607,7 +607,7 @@ Public Class PosForm
         Dim totCap As Label = _lblPayCap
         totCap.AutoSize = False
         totCap.Font = Theme.FontCaption
-        totCap.ForeColor = Theme.TextMuted
+        totCap.ForeColor = Theme.HeaderText
         totCap.TextAlign = ContentAlignment.MiddleLeft
         totCap.Size = New Size(Theme.S(230), Theme.S(20))
         totCap.Text = "TOTAL TO PAY"
@@ -638,7 +638,7 @@ Public Class PosForm
         _lblPayTotal.Location = New Point(Theme.S(20), Theme.S(82))
         _lblPayTotal.Size = New Size(Theme.S(300), Theme.S(54))
 
-        Dim recCap As Label = MakeLabel(Theme.FontCaption, Theme.TextMuted, 300, ContentAlignment.MiddleLeft)
+        Dim recCap As Label = MakeLabel(Theme.FontCaption, Theme.HeaderText, 300, ContentAlignment.MiddleLeft)
         recCap.Text = "AMOUNT RECEIVED"
         recCap.Location = New Point(Theme.S(20), Theme.S(142))
         recCap.Height = Theme.S(20)
@@ -687,7 +687,7 @@ Public Class PosForm
         ' how the customer pays: Cash, or GCash / Maya / a bank (File Maintenance > Payment Methods)
         _lblPayWith.AutoSize = False
         _lblPayWith.Font = Theme.FontCaption
-        _lblPayWith.ForeColor = Theme.TextMuted
+        _lblPayWith.ForeColor = Theme.HeaderText
         _lblPayWith.TextAlign = ContentAlignment.MiddleLeft
         _lblPayWith.Text = "PAID WITH"
         _lblPayWith.Size = New Size(Theme.S(200), Theme.S(20))

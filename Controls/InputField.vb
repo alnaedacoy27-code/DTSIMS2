@@ -384,7 +384,7 @@ Public Class InputField
 
         _caption.AutoSize = True
         _caption.Font = Theme.FontCaption
-        _caption.ForeColor = Theme.TextMuted
+        _caption.ForeColor = Theme.HeaderText
         _caption.Location = New Point(0, 0)
         UpdateCaption()
 

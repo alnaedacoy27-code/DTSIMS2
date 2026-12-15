@@ -115,7 +115,7 @@ Public Class DatabaseSettingsForm
         Dim l As New Label()
         l.AutoSize = True
         l.Font = Theme.Small12Semi
-        l.ForeColor = Theme.TextMuted
+        l.ForeColor = Theme.HeaderText
         l.BackColor = Color.White
         l.Text = text
         l.Location = New Point(Pad(), Theme.S(18))

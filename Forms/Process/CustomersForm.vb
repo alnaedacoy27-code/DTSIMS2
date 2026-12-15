@@ -233,8 +233,8 @@ Public Class CustomersForm
         Dim cap As New Label()
         cap.AutoSize = False
         cap.Size = New Size(ContentW, Theme.LineHeight(Theme.Small12Semi) + Theme.S(2))
-        cap.Font = Theme.Small12Semi
-        cap.ForeColor = Theme.TextMuted
+        cap.Font = Theme.Small12Bold
+        cap.ForeColor = Theme.HeaderText
         cap.Text = caption
         cap.Margin = New Padding(0, Theme.S(12), 0, 0)
         _scroll.Controls.Add(cap)

@@ -235,7 +235,7 @@ Public Class DashCard
         Dim w As Integer = Width - x - Theme.S(10)
         Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPrefix
         TextRenderer.DrawText(g, Caption.ToUpperInvariant(), Theme.FontCaption, New Rectangle(x, Theme.S(12), w - If(hasHelp, Theme.S(22), 0), Theme.S(18)),
-                              Theme.TextMuted, flags)
+                              Theme.HeaderText, flags)
         If hasHelp Then HelpBadge.Paint(g, Width, _hoverHelp, BadgeTop)
         TextRenderer.DrawText(g, Value, ValueFont, New Rectangle(x, Theme.S(28), w, Theme.S(34)),
                               If(Warn, Theme.AlertRed, Theme.TextDark), flags)
@@ -566,8 +566,8 @@ Public Class DashboardView
         grid.DefaultCellStyle.SelectionBackColor = Color.White
         grid.DefaultCellStyle.SelectionForeColor = Theme.TextDark
         ' the column names on a pale band
-        grid.ColumnHeadersDefaultCellStyle.BackColor = Theme.HeaderTint
-        grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = Theme.HeaderTint
+        grid.ColumnHeadersDefaultCellStyle.BackColor = Theme.HeadBack
+        grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = Theme.HeadBack
         grid.GridColor = Color.FromArgb(242, 238, 238)
         grid.ScrollBars = ScrollBars.None
         AddHandler grid.SelectionChanged, Sub(s, e) grid.ClearSelection()

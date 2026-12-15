@@ -181,6 +181,26 @@ Public Module ModemParsers
 
 
 
+    ''' <summary>
+    ''' The one line of the provider's reply that has the balance ("BAL 14.0 15/12/26"), without the menu of
+    ''' promos that follows it. A very long line is cut with "...".
+    ''' </summary>
+    Public Function BalanceLine(reply As String) As String
+        Dim first As String = ""
+        For Each raw As String In If(reply, "").Split(New Char() {Convert.ToChar(13), Convert.ToChar(10)})
+            Dim line As String = raw.Trim()
+            If line.Length = 0 Then Continue For
+            If first.Length = 0 Then first = line
+            Dim amount As Decimal
+            If ExtractBalance(line, amount) Then
+                first = line
+                Exit For
+            End If
+        Next
+        If first.Length > 120 Then Return first.Substring(0, 117).TrimEnd() & "..."
+        Return first
+    End Function
+
     ''' <summary>The text inside a +CUSD answer. Plain text, or hex when the network answers in UCS2.</summary>
     Public Function DecodeCusd(response As String) As String
         Dim m As Match = Regex.Match(If(response, ""), "\+CUSD:\s*\d+\s*(?:,\s*""([\s\S]*?)""\s*(?:,\s*\d+)?)?")

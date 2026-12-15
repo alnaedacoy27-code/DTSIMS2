@@ -24,7 +24,7 @@ Public Class DateField
         _caption.Text = caption
         _caption.AutoSize = True
         _caption.Font = Theme.FontCaption
-        _caption.ForeColor = Theme.TextMuted
+        _caption.ForeColor = Theme.HeaderText
         _caption.Location = New Point(0, 0)
 
         _box.Location = New Point(0, Theme.S(22))

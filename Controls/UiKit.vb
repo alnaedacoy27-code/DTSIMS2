@@ -379,7 +379,7 @@ Public Class StatCard
         Dim capH As Integer = Theme.LineHeight(capFont)
         Dim valH As Integer = Theme.LineHeight(Theme.Value16)
         Dim top As Integer = Math.Max(Theme.S(4), (Height - capH - valH - Theme.S(4)) \ 2)
-        TextRenderer.DrawText(g, _caption.ToUpperInvariant(), capFont, New Rectangle(padX, top, capW, capH), Theme.TextMuted,
+        TextRenderer.DrawText(g, _caption.ToUpperInvariant(), capFont, New Rectangle(padX, top, capW, capH), Theme.HeaderText,
                               TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix Or TextFormatFlags.EndEllipsis Or TextFormatFlags.SingleLine)
         Dim valW As Integer = Width - padX * 2
         Dim vf As Font = FitFont(g, _value, valW, Theme.Value16, 45)
@@ -429,7 +429,7 @@ Public Class StatCard
                               If(_warn, Theme.AlertRed, Theme.Maroon),
                               TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.EndEllipsis)
         TextRenderer.DrawText(g, _caption, FitFont(g, _caption, capW, Theme.FontSmall, 75), New Rectangle(pad, Theme.S(44), capW, Theme.S(22)),
-                              Theme.TextMuted, TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix Or TextFormatFlags.EndEllipsis)
+                              Theme.HeaderText, TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.NoPrefix Or TextFormatFlags.EndEllipsis)
 
         If hasHelp Then
             Dim h As Rectangle = HelpRect()
@@ -566,7 +566,7 @@ Public Module FigureHelpPopup
             Dim nl As Integer = calcText.IndexOf(vbLf, StringComparison.Ordinal)
             Dim formula As String = If(nl < 0, calcText, calcText.Substring(0, nl))
             Dim rest As String = If(nl < 0, "", calcText.Substring(nl + 1))
-            Dim h As Label = MakeLabel("THE CALCULATION, WITH THESE NUMBERS", Theme.FontCaption, Theme.TextMuted, w - 2 * pad)
+            Dim h As Label = MakeLabel("THE CALCULATION, WITH THESE NUMBERS", Theme.FontCaption, Theme.HeaderText, w - 2 * pad)
             h.Location = New Point(pad, y)
             panel.Controls.Add(h)
             Dim f As Label = MakeLabel(formula, Theme.MakeFont(Theme.HeadingFamily, 10.0F), Theme.Maroon, w - 2 * pad)
@@ -606,7 +606,7 @@ Public Module FigureHelpPopup
 
     Private Function AddSection(panel As Panel, heading As String, body As String, pad As Integer, y As Integer, w As Integer,
                                 Optional bodyFont As Font = Nothing) As Integer
-        Dim h As Label = MakeLabel(heading, Theme.FontCaption, Theme.TextMuted, w - 2 * pad)
+        Dim h As Label = MakeLabel(heading, Theme.FontCaption, Theme.HeaderText, w - 2 * pad)
         h.Location = New Point(pad, y)
         panel.Controls.Add(h)
         Dim b As Label = MakeLabel(body, If(bodyFont, Theme.FontBase), If(bodyFont Is Nothing, Theme.TextDark, Theme.TextMuted), w - 2 * pad)
@@ -748,7 +748,7 @@ End Class
 ''' <summary>One modern, minimal look for every list in the system.</summary>
 Public Module GridStyle
 
-    Public ReadOnly HeaderFont As Font = Theme.FontPx(12, True)
+    Public ReadOnly HeaderFont As Font = Theme.Small12Bold
     Private ReadOnly Classic As New System.Runtime.CompilerServices.ConditionalWeakTable(Of DataGridView, Object)()
 
     ''' <summary>A grid on the POS (or in a dialog opened from it) keeps the look it had before the new design.</summary>
@@ -799,10 +799,10 @@ Public Module GridStyle
         Dim mark As Object = Nothing
         If Classic.TryGetValue(grid, mark) Then Return
         Dim style As DataGridViewCellStyle = e.CellStyle
-        Using b As New SolidBrush(Theme.SoftBack)
+        Using b As New SolidBrush(Theme.HeadBack)
             e.Graphics.FillRectangle(b, e.CellBounds)
         End Using
-        Using p As New Pen(Theme.HeadLine, 1.0F)
+        Using p As New Pen(Theme.HeadRule, 1.0F)
             e.Graphics.DrawLine(p, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1)
         End Using
         Dim text As String = If(e.Value Is Nothing, "", e.Value.ToString().ToUpperInvariant())
@@ -871,15 +871,15 @@ Public Module GridStyle
         grid.EnableHeadersVisualStyles = False
         grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None
         grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing
-        ' header: soft background, 12px semibold capitals, padding 8 by 10, a line under it
+        ' header: a darker band, 12px bold dark capitals, padding 8 by 10, a line under it
         grid.ColumnHeadersHeight = Math.Max(Theme.S(36), Theme.LineHeight(HeaderFont) + Theme.S(16))
 
         With grid.ColumnHeadersDefaultCellStyle
-            .BackColor = Theme.SoftBack
-            .ForeColor = Theme.TextMuted
+            .BackColor = Theme.HeadBack
+            .ForeColor = Theme.HeaderText
             .Font = HeaderFont
-            .SelectionBackColor = Theme.SoftBack
-            .SelectionForeColor = Theme.TextMuted
+            .SelectionBackColor = Theme.HeadBack
+            .SelectionForeColor = Theme.HeaderText
             .Alignment = DataGridViewContentAlignment.MiddleLeft
             .Padding = New Padding(Theme.S(10), 0, Theme.S(10), 0)
         End With

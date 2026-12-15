@@ -282,16 +282,16 @@ Public Class PaymentConfirmDialog
         ' amount, account, reference on the right
         Dim rx As Integer = x + Theme.S(260) + Theme.S(30)
         Dim y As Integer = Theme.S(106)
-        AddText("AMOUNT TO PAY", Theme.FontCaption, Theme.TextMuted, rx, y, 24)
+        AddText("AMOUNT TO PAY", Theme.FontCaption, Theme.HeaderText, rx, y, 24)
         AddText(Currency.Format(amount), Theme.MakeFont(Theme.HeadingFamily, 26.0F), Theme.Maroon, rx, y + Theme.S(20), 54)
         y += Theme.S(84)
         If method.AccountName.Length > 0 Then
-            AddText("ACCOUNT NAME", Theme.FontCaption, Theme.TextMuted, rx, y, 20)
+            AddText("ACCOUNT NAME", Theme.FontCaption, Theme.HeaderText, rx, y, 20)
             AddText(method.AccountName, Theme.FontHeading, Theme.TextDark, rx, y + Theme.S(18), 26)
             y += Theme.S(50)
         End If
         If method.AccountNumber.Length > 0 Then
-            AddText("ACCOUNT / MOBILE NUMBER", Theme.FontCaption, Theme.TextMuted, rx, y, 20)
+            AddText("ACCOUNT / MOBILE NUMBER", Theme.FontCaption, Theme.HeaderText, rx, y, 20)
             AddText(method.AccountNumber, Theme.FontHeading, Theme.TextDark, rx, y + Theme.S(18), 26)
             y += Theme.S(50)
         End If

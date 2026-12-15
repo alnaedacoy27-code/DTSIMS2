@@ -208,7 +208,7 @@ Public Class NewFolderDialog
 
         _parentCaption.AutoSize = True
         _parentCaption.Font = Theme.FontCaption
-        _parentCaption.ForeColor = Theme.TextMuted
+        _parentCaption.ForeColor = Theme.HeaderText
         _parentCaption.Text = "Make it inside"
         _parentCaption.Location = New Point(x, Theme.S(108))
 

@@ -57,7 +57,7 @@ Public Class VatForm
 
         _caption.AutoSize = True
         _caption.Font = Theme.Small12Semi
-        _caption.ForeColor = Theme.TextMuted
+        _caption.ForeColor = Theme.HeaderText
         _caption.Text = "CURRENT VAT RATE"
         _caption.Location = New Point(Theme.S(24), Theme.S(18))
 

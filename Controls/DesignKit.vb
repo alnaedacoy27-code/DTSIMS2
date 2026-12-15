@@ -805,7 +805,7 @@ Public Class TileRow
             Dim w As Integer = r.Width - PadX() * 2
             Dim y As Integer = r.Y + PadY()
             Dim capH As Integer = Theme.LineHeight(Theme.Small12Semi)
-            TextRenderer.DrawText(g, t.Caption.ToUpperInvariant(), Theme.Small12Semi, New Rectangle(x, y, w, capH + 2), Theme.TextMuted, flags)
+            TextRenderer.DrawText(g, t.Caption.ToUpperInvariant(), Theme.Small12Semi, New Rectangle(x, y, w, capH + 2), Theme.HeaderText, flags)
             y += capH + Theme.S(3)
             Dim vh As Integer = Theme.LineHeight(ValueFont)
             TextRenderer.DrawText(g, t.Value, ValueFont, New Rectangle(x, y, w, vh + 2), Theme.TextDark, flags)
@@ -1342,8 +1342,8 @@ Public Module ListScreen
         Dim cap As New Label()
         cap.AutoSize = False
         cap.Size = New Size(ContentWidth(), Theme.LineHeight(Theme.Small12Semi) + Theme.S(2))
-        cap.Font = Theme.Small12Semi
-        cap.ForeColor = Theme.TextMuted
+        cap.Font = Theme.Small12Bold
+        cap.ForeColor = Theme.HeaderText
         cap.Text = caption
         cap.Margin = New Padding(0, Theme.S(12), 0, 0)
         scroll.Controls.Add(cap)

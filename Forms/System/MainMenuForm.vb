@@ -18,7 +18,6 @@ Public Class MainMenuForm
     Private ReadOnly _marquee As New MarqueePanel()
     Private ReadOnly _content As New Panel()
     Private ReadOnly _status As New StatusStrip()
-    Private ReadOnly _lblUser As New ToolStripStatusLabel()
     Private ReadOnly _lblSpacer As New ToolStripStatusLabel()
     Private ReadOnly _lblServer As New ToolStripStatusLabel()
     Private ReadOnly _lblClock As New ToolStripStatusLabel()
@@ -67,7 +66,7 @@ Public Class MainMenuForm
         _status.SizingGrip = True
         _lblSpacer.Spring = True
         SetServerLabel(True)
-        _status.Items.AddRange(New ToolStripItem() {_lblUser, _lblSpacer, _lblServer, _lblClock})
+        _status.Items.AddRange(New ToolStripItem() {_lblServer, _lblSpacer, _lblClock})
 
         ' Fill first, then the docked bars. Back-most control docks first (top-most).
         Controls.Add(_content)
@@ -233,7 +232,6 @@ Public Class MainMenuForm
     End Sub
 
     Private Sub UpdateStatus()
-        _lblUser.Text = "  " & AppSession.FullName & "  |  " & Permissions.RoleDisplay(AppSession.Role)
         OnClockTick(Me, EventArgs.Empty)
     End Sub
 
@@ -256,7 +254,7 @@ Public Class MainMenuForm
 
     Private Sub ShowHome()
         If _posMode Then ExitPosMode()
-        Dim homeView As New HomeView(AppSession.FullName, AppSession.Role, ModuleCatalog.ForRole(AppSession.Role))
+        Dim homeView As New HomeView(ModuleCatalog.ForRole(AppSession.Role))
         AddHandler homeView.ModuleRequested, AddressOf OpenModule
         ClearContent()
         _content.Controls.Add(homeView)
@@ -440,9 +438,9 @@ Public Class MainMenuForm
     ' ------------------------------------------------------------------ live updates
     Private Sub SetServerLabel(online As Boolean)
         If online Then
-            _lblServer.Text = "Database: " & Db.Settings.Server & "  |  " & Db.Settings.Database & "  "
+            _lblServer.Text = "  Database: " & Db.Settings.Server & "  |  " & Db.Settings.Database & "  "
         Else
-            _lblServer.Text = "DATABASE OFFLINE - reconnecting...  "
+            _lblServer.Text = "  DATABASE OFFLINE - reconnecting...  "
         End If
     End Sub
 

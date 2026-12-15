@@ -825,8 +825,8 @@ Public Class DevicesForm
         If r(0) = "1" Then
             _balanceAmount = Decimal.Parse(r(1), CultureInfo.InvariantCulture)
             _balanceText = Currency.Format(_balanceAmount) & "   (checked " & DateTime.Now.ToString("h:mm tt") & ")"
-            _smsReply.ForeColor = Color.FromArgb(22, 130, 60)
-            _smsReply.Text = "Provider's reply: " & r(2)
+            _smsReply.ForeColor = Theme.TextMuted
+            _smsReply.Text = "Provider's reply: " & ModemParsers.BalanceLine(r(2))
         Else
             _balanceAmount = -1D
             _balanceText = "could not be read"
