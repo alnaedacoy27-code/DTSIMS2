@@ -1858,7 +1858,7 @@ Public Class PosForm
 
     ''' <summary>After a cash sale: opens the drawer without making the cashier wait; a drawer that does not answer only gives a short note.</summary>
     Private Sub OpenDrawerInBackground()
-        Task.Run(Function() TryOpenDrawer()).ContinueWith(
+        Task.Run(Function() TryOpenDrawer("after a cash sale")).ContinueWith(
             Sub(t As Task(Of String))
                 Try
                     If IsDisposed OrElse Not IsHandleCreated Then Return
@@ -1871,9 +1871,10 @@ Public Class PosForm
     End Sub
 
     ''' <summary>Opens the drawer; returns "" when the signal was sent, otherwise why not.</summary>
-    Private Shared Function TryOpenDrawer() As String
+    Private Shared Function TryOpenDrawer(why As String) As String
         Try
             CashDrawer.Open()
+            CashDrawer.RecordOpened(why)
             Return ""
         Catch ex As Exception
             Return ex.Message
@@ -1885,7 +1886,7 @@ Public Class PosForm
         If Not _hasDrawer Then Return
         Dim approver As String = ""
         If Not PriceChangeApproval.Ask(Me, "Open the cash drawer without a sale.", "POS", "drawer opening without a sale", approver) Then Return
-        Dim err As String = TryOpenDrawer()
+        Dim err As String = TryOpenDrawer("without a sale")
         If err.Length > 0 Then
             Notify(Me, "POS", "The cash drawer could not be opened:" & Environment.NewLine & err, MessageBoxIcon.Warning)
             Return

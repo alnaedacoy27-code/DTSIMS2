@@ -67,6 +67,16 @@ Public Module SmsService
     ' ------------------------------------------------------------------ modem on this PC?
     Private _lastDetect As DateTime = DateTime.MinValue
     Private _workerStarting As Boolean
+    Private ReadOnly workerLock As New Object()
+
+    ' the watch: notices by itself when the modem is plugged in or pulled out
+    Private Const WatchEveryMs As Integer = 10000
+    Private watchTimer As System.Threading.Timer
+    Private isWatching As Integer = 0
+    Private ReadOnly portTries As New Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)
+
+    ''' <summary>The modem was plugged in (True) or pulled out (False). Raised on a background thread.</summary>
+    Public Event ModemChanged(found As Boolean)
 
     ''' <summary>
     ''' Reads the saved modem port. The slow part (opening every COM port and talking to it, about
@@ -136,8 +146,11 @@ Public Module SmsService
     ' ------------------------------------------------------------------ the worker
     ''' <summary>Call once when the main window opens. Does nothing on a PC without the modem; safe to call again.</summary>
     Public Sub StartQueueWorker()
-        If queueTimer IsNot Nothing OrElse _workerStarting Then Return
-        _workerStarting = True
+        SyncLock workerLock
+            If watchTimer Is Nothing Then watchTimer = New System.Threading.Timer(Sub(state) WatchModem(), Nothing, WatchEveryMs, WatchEveryMs)
+            If queueTimer IsNot Nothing OrElse _workerStarting Then Return
+            _workerStarting = True
+        End SyncLock
 
         ' the port check can take seconds (it talks to every COM port), so never on the screen thread
         System.Threading.Tasks.Task.Run(
@@ -159,6 +172,48 @@ Public Module SmsService
                     _workerStarting = False
                 End Try
             End Sub)
+    End Sub
+
+    ''' <summary>
+    ''' Every 10 seconds: starts sending when the modem shows up, and stops when it is pulled out.
+    ''' Looking at the list of ports is quick; a port is asked a few times at most whether it is the modem.
+    ''' </summary>
+    Private Sub WatchModem()
+        If _workerStarting OrElse Interlocked.Exchange(isWatching, 1) = 1 Then Return
+        Try
+            Dim ports As String() = SerialPort.GetPortNames()
+            If queueTimer IsNot Nothing Then
+                If Array.IndexOf(ports, portName) >= 0 Then Return
+                StopQueueWorker()
+                LogSms("Modem was unplugged: sending stopped")
+                RaiseEvent ModemChanged(False)
+                Return
+            End If
+
+            Dim drawerPort As String = If(CashDrawer.Connection = CashDrawerRules.ViaSerial, CashDrawer.ComPort, "")
+            Dim ask As List(Of String) = DeviceRules.PortsToTry(portTries, ports, drawerPort)
+            If ask.Count = 0 Then Return
+            Dim found As String = DetectModemPort(ask.ToArray())
+            If String.IsNullOrEmpty(found) Then Return
+
+            RememberPort(found)
+            LogSms("Modem noticed on " & found)
+            StartQueueWorker()
+            RaiseEvent ModemChanged(True)
+        Catch ex As Exception
+            LogSms("WatchModem error: " & ex.Message)
+        Finally
+            Interlocked.Exchange(isWatching, 0)
+        End Try
+    End Sub
+
+    Private Sub RememberPort(port As String)
+        portName = port
+        Try
+            If SettingText("sms_modem_port", "") <> port Then SaveSetting("sms_modem_port", port)
+        Catch
+            ' the next check saves it
+        End Try
     End Sub
 
     Public Sub StopQueueWorker()
@@ -195,8 +250,13 @@ Public Module SmsService
     Public Sub ProcessQueue()
         If Interlocked.Exchange(isProcessing, 1) = 1 Then Return
         Try
+            ' unplugged: let the texts wait, instead of using up their tries
+            If Array.IndexOf(SerialPort.GetPortNames(), portName) < 0 Then Return
+
             ' do not let failed messages pile up
             Db.NonQuery("DELETE FROM sms_queue WHERE status = 'Failed' AND created_at < (NOW() - INTERVAL 1 DAY)")
+            ' an unlock code works for 10 minutes: an older one is of no use, so it is not sent (and costs no load)
+            Db.NonQuery("UPDATE sms_queue SET status = 'Failed' WHERE status = 'Pending' AND message LIKE '%unlock code is%' AND created_at < (NOW() - INTERVAL 10 MINUTE)")
 
             Dim dt As DataTable = Db.Table("SELECT id, phone_number, message FROM sms_queue WHERE status = 'Pending' ORDER BY id LIMIT 10")
             For Each row As DataRow In dt.Rows
@@ -302,7 +362,7 @@ Public Module SmsService
             Throw New Exception("SIM800C modem not found. Please check the USB connection.")
         End If
 
-        portName = detectedPort
+        RememberPort(detectedPort)
 
         Dim modem As New SerialPort(portName, 9600, Parity.None, 8, StopBits.One)
 
@@ -322,8 +382,17 @@ Public Module SmsService
 
 
 
-    Private Function DetectModemPort() As String
-        For Each port As String In SerialPort.GetPortNames()
+    ''' <summary>The port the modem answers on, or Nothing. Asks every port, or only the ones given.</summary>
+    Private Function DetectModemPort(Optional ports As String() = Nothing) As String
+        For Each port As String In If(ports, SerialPort.GetPortNames())
+            If AnswersAsModem(port) Then Return port
+        Next
+        Return Nothing
+    End Function
+
+    Private Function AnswersAsModem(port As String) As Boolean
+        ' one at a time: a port that is already open would look like "no modem"
+        SyncLock modemLock
             Try
                 Using modem As New SerialPort(port, 9600, Parity.None, 8, StopBits.One)
                     modem.ReadTimeout = 2000
@@ -345,7 +414,7 @@ Public Module SmsService
                         response = modem.ReadExisting()
 
                         If response.IndexOf("SIM800", StringComparison.OrdinalIgnoreCase) >= 0 Then
-                            Return port
+                            Return True
                         End If
 
                     End If
@@ -355,11 +424,8 @@ Public Module SmsService
             Catch
                 ' Port unavailable or not a modem. Try the next one.
             End Try
-
-        Next
-
-        Return Nothing
-
+        End SyncLock
+        Return False
     End Function
 
 
@@ -444,6 +510,39 @@ Public Module SmsService
         SaveSetting("sms_balance_ussd", c.UssdCode)
         SaveSetting("sms_cost_per_text", c.CostPerText.ToString("0.####", Globalization.CultureInfo.InvariantCulture))
     End Sub
+
+    ''' <summary>True while this PC is the one sending the waiting texts.</summary>
+    Public ReadOnly Property IsSending As Boolean
+        Get
+            Return queueTimer IsNot Nothing OrElse _workerStarting
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' The texts not sent yet, oldest first (phone_number, message, status_text, created_at).
+    ''' Unlock codes are hidden here, so no screen ever receives them.
+    ''' </summary>
+    Public Function WaitingTexts() As DataTable
+        Dim dt As DataTable = Db.Table("SELECT phone_number, message, status, created_at FROM sms_queue ORDER BY id LIMIT 200")
+        Dim shown As New DataTable()
+        shown.Columns.Add("phone_number", GetType(String))
+        shown.Columns.Add("message", GetType(String))
+        shown.Columns.Add("status_text", GetType(String))
+        shown.Columns.Add("created_at", GetType(DateTime))
+        For Each r As DataRow In dt.Rows
+            shown.Rows.Add(r("phone_number").ToString(), UnlockRules.HideCode(r("message").ToString()),
+                           QueueStatusText(r("status").ToString()), r("created_at"))
+        Next
+        Return shown
+    End Function
+
+    Private Function QueueStatusText(status As String) As String
+        Select Case status
+            Case "Pending" : Return "Waiting"
+            Case "Sending" : Return "Sending"
+            Case Else : Return "Not sent"
+        End Select
+    End Function
 
     Public Function PendingCount() As Integer
         Try

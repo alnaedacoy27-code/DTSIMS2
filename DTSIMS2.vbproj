@@ -149,6 +149,9 @@
     <Compile Include="Forms\System\LoginForm.vb" />
     <Compile Include="Forms\System\UnlockCodeDialog.vb" />
     <Compile Include="Forms\SystemUtilities\EmailSettingsDialog.vb" />
+    <Compile Include="Forms\SystemUtilities\WaitingTextsDialog.vb" />
+    <Compile Include="Modules\DeviceRules.vb" />
+    <Compile Include="Modules\DeviceHistoryData.vb" />
     <Compile Include="Forms\System\SetupSuperadminForm.vb" />
     <Compile Include="Controls\UiKit.vb">
       <SubType>Component</SubType>

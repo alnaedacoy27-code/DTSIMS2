@@ -1,0 +1,66 @@
+Option Strict On
+Option Explicit On
+
+Imports System.Collections.Generic
+Imports DTSIMS2
+Imports Microsoft.VisualStudio.TestTools.UnitTesting
+
+<TestClass>
+Public Class DeviceRulesTests
+
+    Private Shared ReadOnly Today As New DateTime(2026, 12, 16, 9, 0, 0)
+
+    <TestMethod>
+    Public Sub PortsToTry_AsksThreeTimes_AndAgainAfterReplugging()
+        Dim tries As New Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)
+        For i As Integer = 1 To 3
+            Assert.AreEqual(1, DeviceRules.PortsToTry(tries, New String() {"COM10"}, "").Count)
+        Next
+        Assert.AreEqual(0, DeviceRules.PortsToTry(tries, New String() {"COM10"}, "").Count)
+        Assert.AreEqual(0, DeviceRules.PortsToTry(tries, New String() {}, "").Count)
+        Assert.AreEqual(1, DeviceRules.PortsToTry(tries, New String() {"COM10"}, "").Count)
+    End Sub
+
+    <TestMethod>
+    Public Sub PortsToTry_NeverAsksTheCashDrawer()
+        Dim tries As New Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)
+        CollectionAssert.AreEqual(New String() {"COM10"}, DeviceRules.PortsToTry(tries, New String() {"COM3", "COM10"}, "com3").ToArray())
+    End Sub
+
+    <TestMethod>
+    Public Sub Prints_AreStuck_WhenThePrinterCannotPrint_OrTheyWaitLong()
+        Assert.IsFalse(DeviceRules.JobsAreStuck(0, 0R, False))
+        Assert.IsFalse(DeviceRules.JobsAreStuck(1, 0.2R, True))
+        Assert.IsTrue(DeviceRules.JobsAreStuck(1, 5.0R, True))
+        Assert.IsTrue(DeviceRules.JobsAreStuck(1, 0.2R, False))
+        Assert.AreEqual("none", DeviceRules.JobsText(0, False))
+        Assert.AreEqual("1 print is waiting", DeviceRules.JobsText(1, False))
+        Assert.AreEqual("3 prints are stuck", DeviceRules.JobsText(3, True))
+    End Sub
+
+    <TestMethod>
+    Public Sub PrinterAdvice_SaysWhatToDo()
+        Assert.AreEqual("", DeviceRules.PrinterAdvice("Ready", False))
+        StringAssert.StartsWith(DeviceRules.PrinterAdvice("Offline: switched off or unplugged", True), "Check that the printer is switched on")
+        StringAssert.Contains(DeviceRules.PrinterAdvice("Out of paper", False), "paper roll")
+        StringAssert.Contains(DeviceRules.PrinterAdvice("Ready", True), "cancel them")
+        StringAssert.Contains(DeviceRules.PrinterAdvice("Unknown", True), "cancel them")
+    End Sub
+
+    <TestMethod>
+    Public Sub EmailProblem_IsPlain_AndNeverNamesThePerson()
+        Dim t As String = DeviceRules.EmailProblem("Could not email an unlock code to 'juan': The mail server did not accept the sign-in name and password.")
+        StringAssert.Contains(t, "app password")
+        Assert.IsFalse(t.Contains("juan"))
+        StringAssert.Contains(DeviceRules.EmailProblem("x: The remote name could not be resolved: 'smtp.gmail.com'"), "internet")
+        Assert.IsFalse(DeviceRules.EmailProblem("to 'juan': something odd").Contains("juan"))
+    End Sub
+
+    <TestMethod>
+    Public Sub DrawerLine_NamesWhoAndWhoApproved()
+        Assert.AreEqual("Dec 15, 2:30 PM  -  Ana, approved by Darwin  (TILL-1)",
+            DeviceRules.DrawerLine("DRAWER_OPEN", "Cash drawer opened without a sale by Ana, approved by Darwin", "ana", "TILL-1", New DateTime(2026, 12, 15, 14, 30, 0), Today))
+        Assert.AreEqual("Dec 15, 2025, 2:30 PM  -  ana, testing it in Devices",
+            DeviceRules.DrawerLine("DEVICE_TEST", "Opened the cash drawer to test it", "ana", "", New DateTime(2025, 12, 15, 14, 30, 0), Today))
+    End Sub
+End Class

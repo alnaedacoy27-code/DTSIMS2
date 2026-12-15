@@ -140,6 +140,7 @@ Public Class EmailSettingsDialog
                                  AuditLog.Write("DEVICE_TEST", "Devices", "Sent a test email to " & s.FromAddress)
                                  ShowMessage("Sent. Check the inbox of " & s.FromAddress & ". Press Save to keep these settings.", False)
                              Else
+                                 AuditLog.Write("DEVICE_TEST", "Devices", "The test email was not sent: " & If(err.Length > 400, err.Substring(0, 400), err))
                                  ShowMessage("Not sent: " & err, True)
                              End If
                          End Sub, Nothing)

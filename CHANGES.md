@@ -1,5 +1,19 @@
 # Changes added to DTSIMS2
 
+## Devices: plainer modem status, and the texts that wait
+
+- SMS modem now answers "Can it send?" first, and says in words if the signal is strong enough (weak, fair, good).
+- **View waiting texts** lists each text not sent yet: the number, the message, its status and since when. The code in
+  an unlock text is shown as ******, because anyone who may open Devices could otherwise use another person's code.
+- Fixed: waiting texts were only sent when the modem was found at the moment the app opened. The app now notices by
+  itself, within about half a minute, when the modem is plugged in or pulled out; **Check modem** starts the sending too.
+  While the modem is out, texts wait and do not use up their 3 tries.
+- Receipt printer shows how many prints are waiting or stuck, and what to do (switched off, out of paper, cover open...).
+- Email shows when the last email was sent and, when it failed, why in plain words. Failed test emails are now recorded.
+- Cash drawer shows the last opening on this laptop, and the last 5 openings without a sale on any laptop (who, who
+  approved, where). Opening it with the Devices test button counts too.
+- An unlock code that waited more than 10 minutes has expired, so it is no longer sent.
+
 ## Clearer headings, and less repeated text
 
 - Your name shows once, at the top right on every screen (click it to see your role). The date and time show once,

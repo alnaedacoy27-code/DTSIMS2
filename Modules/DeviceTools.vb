@@ -17,6 +17,15 @@ Public Class PrinterInfo
     Public Property IsReady As Boolean
     Public Property Port As String = ""
     Public Property Driver As String = ""
+    ''' <summary>Prints Windows still holds for this printer.</summary>
+    Public Property Jobs As Integer
+    Public Property OldestJobMinutes As Double
+
+    Public ReadOnly Property IsStuck As Boolean
+        Get
+            Return DeviceRules.JobsAreStuck(Jobs, OldestJobMinutes, IsReady OrElse StatusText = "Unknown")
+        End Get
+    End Property
 End Class
 
 ''' <summary>Settings that belong to THIS laptop (the printer plugged into it), kept in %APPDATA%\DTSIMS2\devices.cfg.</summary>
@@ -26,6 +35,9 @@ Public Module LocalDevices
         Dim dir As String = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DTSIMS2")
         Return Path.Combine(dir, "devices.cfg")
     End Function
+
+    ' a sale writes here in the background, so reading and writing take turns
+    Private ReadOnly fileLock As New Object()
 
     Private Function ReadAll() As Dictionary(Of String, String)
         Dim d As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
@@ -43,19 +55,23 @@ Public Module LocalDevices
     End Function
 
     Public Function GetValue(key As String) As String
-        Dim d As Dictionary(Of String, String) = ReadAll()
-        Return If(d.ContainsKey(key), d(key), "")
+        SyncLock fileLock
+            Dim d As Dictionary(Of String, String) = ReadAll()
+            Return If(d.ContainsKey(key), d(key), "")
+        End SyncLock
     End Function
 
     Public Sub SetValue(key As String, value As String)
-        Dim d As Dictionary(Of String, String) = ReadAll()
-        d(key) = value
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath()))
-        Dim lines As New List(Of String)()
-        For Each kv As KeyValuePair(Of String, String) In d
-            lines.Add(kv.Key & "=" & kv.Value)
-        Next
-        File.WriteAllLines(FilePath(), lines.ToArray())
+        SyncLock fileLock
+            Dim d As Dictionary(Of String, String) = ReadAll()
+            d(key) = value
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath()))
+            Dim lines As New List(Of String)()
+            For Each kv As KeyValuePair(Of String, String) In d
+                lines.Add(kv.Key & "=" & kv.Value)
+            Next
+            File.WriteAllLines(FilePath(), lines.ToArray())
+        End SyncLock
     End Sub
 
     ''' <summary>The printer chosen for receipts and barcode labels on this laptop ("" = the Windows default).</summary>
@@ -144,8 +160,34 @@ Public Module PrinterTools
         Catch
             ' Windows would not say: the status stays "Unknown" and the test print is the real check
         End Try
+        CountJobs(result)
         Return result
     End Function
+
+    ''' <summary>Fills in how many prints wait for each printer and how long the oldest has waited.</summary>
+    Private Sub CountJobs(printers As List(Of PrinterInfo))
+        Try
+            Using searcher As New ManagementObjectSearcher("SELECT Name, TimeSubmitted FROM Win32_PrintJob")
+                For Each mo As ManagementObject In searcher.Get()
+                    ' Windows names a job "<printer>, <number>"
+                    Dim n As String = Convert.ToString(mo("Name"))
+                    Dim comma As Integer = n.LastIndexOf(","c)
+                    If comma <= 0 Then Continue For
+                    n = n.Substring(0, comma)
+                    For Each p As PrinterInfo In printers
+                        If Not String.Equals(p.Name, n, StringComparison.OrdinalIgnoreCase) Then Continue For
+                        p.Jobs += 1
+                        If mo("TimeSubmitted") IsNot Nothing Then
+                            Dim sent As DateTime = ManagementDateTimeConverter.ToDateTime(Convert.ToString(mo("TimeSubmitted")))
+                            p.OldestJobMinutes = Math.Max(p.OldestJobMinutes, (DateTime.Now - sent).TotalMinutes)
+                        End If
+                    Next
+                Next
+            End Using
+        Catch
+            ' Windows would not say: no waiting prints are shown
+        End Try
+    End Sub
 
     ''' <summary>Prints a short test slip on the chosen printer (58 mm roll). Throws when it cannot print.</summary>
     Public Sub PrintTestSlip(printerName As String, shopName As String)
@@ -264,6 +306,23 @@ Public Module CashDrawer
     Public ReadOnly Property IsSetUp As Boolean
         Get
             Return Connection <> CashDrawerRules.NoDrawer
+        End Get
+    End Property
+
+    ''' <summary>Remembers the last opening on this laptop, for the Devices screen. Never throws.</summary>
+    Public Sub RecordOpened(why As String)
+        Try
+            LocalDevices.SetValue("drawer_last", DateTime.Now.ToString("MMM d, yyyy, h:mm tt", Globalization.CultureInfo.InvariantCulture) &
+                                  ", " & why & " (" & AppSession.FullName & ")")
+        Catch
+            ' only a note: the sale must go on
+        End Try
+    End Sub
+
+    ''' <summary>The last opening on this laptop ("" when none was recorded yet).</summary>
+    Public ReadOnly Property LastOpened As String
+        Get
+            Return LocalDevices.GetValue("drawer_last")
         End Get
     End Property
 

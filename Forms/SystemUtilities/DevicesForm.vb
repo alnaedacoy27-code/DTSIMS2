@@ -277,6 +277,7 @@ Public Class DevicesForm
     Private ReadOnly _btnCheck As New MaroonButton()
     Private ReadOnly _btnBalance As New MaroonButton()
     Private ReadOnly _btnTest As New MaroonButton()
+    Private ReadOnly _btnWaiting As New MaroonButton()
     Private ReadOnly _cfgHead As New Label()
     Private ReadOnly _lnkGlobe As New LinkLabel()
     Private ReadOnly _lnkSmart As New LinkLabel()
@@ -321,6 +322,8 @@ Public Class DevicesForm
     Private ReadOnly _drwInfo As New Label()
     Private ReadOnly _btnOpenDrawer As New MaroonButton()
     Private ReadOnly _btnUseDrawer As New MaroonButton()
+    Private ReadOnly _drwLast As New Label()
+    Private _history As DeviceHistory
 
     Private _status As ModemStatus
     Private _balanceText As String = "not checked yet"
@@ -349,6 +352,7 @@ Public Class DevicesForm
     Private ReadOnly _stepDrw1 As New DeviceStep(1, "How it is connected")
     Private ReadOnly _stepDrw2 As New DeviceStep(2, "Test it")
     Private ReadOnly _stepDrw3 As New DeviceStep(3, "Use it on this laptop")
+    Private ReadOnly _stepDrw4 As New DeviceStep(4, "See who opened it")
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
@@ -381,6 +385,7 @@ Public Class DevicesForm
         _drw.Controls.Add(_stepDrw1)
         _drw.Controls.Add(_stepDrw2)
         _drw.Controls.Add(_stepDrw3)
+        _drw.Controls.Add(_stepDrw4)
 
         _strip.BackColor = Theme.PageBack
         _strip.Margin = New Padding(0, 0, 0, Theme.S(14))
@@ -460,7 +465,7 @@ Public Class DevicesForm
             ' SMS modem: 1 check the modem (and the load, and a test text), 2 how the load is checked
             _stepSms1.Location = New Point(p, _sms.ContentTop)
             _smsInfo.SetBounds(indent, _stepSms1.Bottom + Theme.S(8), stepInner, TextHeight(_smsInfo, stepInner))
-            Dim y As Integer = PlaceRow(indent, _smsInfo.Bottom + gap, _btnCheck, _btnBalance, _btnTest)
+            Dim y As Integer = PlaceRow(indent, _smsInfo.Bottom + gap, _btnCheck, _btnBalance, _btnTest, _btnWaiting)
             _smsReply.SetBounds(indent, y + Theme.S(6), stepInner, If(_smsReply.Text.Length = 0, 0, TextHeight(_smsReply, stepInner)))
             _stepSms2.Location = New Point(p, _smsReply.Bottom + stepGap)
             _cfgHead.SetBounds(indent, _stepSms2.Bottom + Theme.S(6), stepInner, TextHeight(_cfgHead, stepInner))
@@ -516,7 +521,9 @@ Public Class DevicesForm
             _btnOpenDrawer.Location = New Point(indent, _stepDrw2.Bottom + Theme.S(8))
             _stepDrw3.Location = New Point(p, _btnOpenDrawer.Bottom + stepGap)
             _btnUseDrawer.Location = New Point(indent, _stepDrw3.Bottom + Theme.S(8))
-            _drw.Height = _btnUseDrawer.Bottom + Theme.S(20) + Theme.S(3)
+            _stepDrw4.Location = New Point(p, _btnUseDrawer.Bottom + stepGap)
+            _drwLast.SetBounds(indent, _stepDrw4.Bottom + Theme.S(6), stepInner, TextHeight(_drwLast, stepInner))
+            _drw.Height = _drwLast.Bottom + Theme.S(20) + Theme.S(3)
         Finally
             _laying = False
         End Try
@@ -575,6 +582,11 @@ Public Class DevicesForm
         RecordHeader.StyleSmall(_btnTest)
         _btnTest.Location = New Point(Theme.S(394), Theme.S(214))
         AddHandler _btnTest.Click, AddressOf OnSendTest
+
+        _btnWaiting.Text = "View waiting texts"
+        _btnWaiting.MakeSecondary()
+        RecordHeader.StyleSmall(_btnWaiting)
+        AddHandler _btnWaiting.Click, AddressOf OnViewWaiting
 
         _smsReply.AutoSize = False
         _smsReply.Font = Theme.Small12
@@ -639,6 +651,7 @@ Public Class DevicesForm
         _sms.Controls.Add(_btnCheck)
         _sms.Controls.Add(_btnBalance)
         _sms.Controls.Add(_btnTest)
+        _sms.Controls.Add(_btnWaiting)
         _sms.Controls.Add(_smsReply)
         _sms.Controls.Add(_cfgHead)
         _sms.Controls.Add(_lnkGlobe)
@@ -736,6 +749,32 @@ Public Class DevicesForm
         RunAsync(Of ModemStatus)(Function() SmsService.QueryStatus(), AddressOf OnModemChecked)
     End Sub
 
+    ''' <summary>The modem was plugged in or pulled out (told by a background thread).</summary>
+    Private Sub OnModemChanged(found As Boolean)
+        Try
+            If IsDisposed OrElse Not IsHandleCreated Then Return
+            BeginInvoke(New Action(Sub() ShowModemChange(found)))
+        Catch ex As InvalidOperationException
+            ' the screen was closed meanwhile
+        End Try
+    End Sub
+
+    Private Sub ShowModemChange(found As Boolean)
+        If IsDisposed OrElse Not _btnCheck.Enabled Then Return      ' a check is already running
+        If found Then
+            OnCheckModem(Me, EventArgs.Empty)
+        Else
+            _sms.SetStatus("Not found", "bad")
+            _status = New ModemStatus() With {.Problem = "The modem was unplugged. Plug it back in: this laptop notices it by itself."}
+            RenderSmsInfo()
+        End If
+    End Sub
+
+    Protected Overrides Sub Dispose(disposing As Boolean)
+        If disposing Then RemoveHandler SmsService.ModemChanged, AddressOf OnModemChanged
+        MyBase.Dispose(disposing)
+    End Sub
+
     Private Sub OnModemChecked(st As ModemStatus)
         SetSmsBusy(False, "")
         If st Is Nothing Then
@@ -755,9 +794,13 @@ Public Class DevicesForm
             _sms.SetStatus("No network", "bad")
         ElseIf ModemParsers.BarsFromRssi(st.Rssi) = 0 Then
             _sms.SetStatus("No signal", "warn")
+        ElseIf ModemParsers.BarsFromRssi(st.Rssi) = 1 Then
+            _sms.SetStatus("Weak signal", "warn")
         Else
             _sms.SetStatus("Working", "ok")
         End If
+        ' the modem may have been plugged in after the app was opened: start sending what waits
+        If st.Responds AndAlso st.Sim = "Ready" AndAlso st.Registered Then SmsService.StartQueueWorker()
         RenderSmsInfo()
     End Sub
 
@@ -773,23 +816,26 @@ Public Class DevicesForm
         If _status Is Nothing Then
             lines.Add("Press 'Check modem' to see if the modem is plugged in and working.")
         ElseIf Not _status.PortPresent OrElse Not _status.Responds Then
-            lines.Add("Modem:       " & _status.Problem)
+            lines.Add("Modem:        " & _status.Problem)
         Else
-            lines.Add("Modem:       Found on " & _status.PortName & If(_status.Model.Length > 0, "  (" & _status.Model & ")", ""))
-            lines.Add("SIM card:    " & _status.Sim)
-            lines.Add("Network:     " & If(_status.NetworkName.Length > 0, _status.NetworkName & "  ", "") & If(_status.Registered, "(connected)", "(NOT connected)"))
-            lines.Add("Signal:      " & If(_status.Rssi < 0, "unknown", Bars(_status.Rssi) & "  " & ModemParsers.DbmFromRssi(_status.Rssi).ToString() & " dBm"))
+            lines.Add("Can it send?  " & ModemParsers.SendVerdict(_status.Sim, _status.Registered, _status.Rssi, _balanceAmount, cfg.CostPerText))
+            lines.Add("Modem:        Found on " & _status.PortName & If(_status.Model.Length > 0, "  (" & _status.Model & ")", ""))
+            lines.Add("SIM card:     " & _status.Sim)
+            lines.Add("Network:      " & If(_status.NetworkName.Length > 0, _status.NetworkName & "  ", "") & If(_status.Registered, "(connected)", "(NOT connected)"))
+            lines.Add("Signal:       " & If(_status.Rssi < 0, "", Bars(_status.Rssi) & "  ") & ModemParsers.SignalWords(_status.Rssi) &
+                      If(_status.Rssi < 0, "", "  (" & ModemParsers.DbmFromRssi(_status.Rssi).ToString() & " dBm)"))
         End If
 
-        lines.Add("Load:        " & _balanceText)
+        lines.Add("Load:         " & _balanceText)
         If _balanceAmount >= 0D Then
             If cfg.CostPerText > 0D Then
-                lines.Add("Texts left:  about " & ModemParsers.TextsLeft(_balanceAmount, cfg.CostPerText).ToString("N0") & "  (at " & Currency.Format(cfg.CostPerText) & " per text)")
+                lines.Add("Texts left:   about " & ModemParsers.TextsLeft(_balanceAmount, cfg.CostPerText).ToString("N0") & "  (at " & Currency.Format(cfg.CostPerText) & " per text)")
             Else
-                lines.Add("Texts left:  type the price of 1 text below to see this")
+                lines.Add("Texts left:   type the price of 1 text below to see this")
             End If
         End If
-        lines.Add("Waiting:     " & SmsService.PendingCount().ToString() & " message(s) in the queue")
+        Dim waiting As Integer = SmsService.PendingCount()
+        lines.Add("Waiting:      " & If(waiting = 0, "no texts", If(waiting = 1, "1 text", waiting.ToString() & " texts") & WhoSends()))
         _smsInfo.Text = String.Join(Environment.NewLine, lines)
     End Sub
 
@@ -833,6 +879,19 @@ Public Class DevicesForm
             _smsReply.ForeColor = Theme.AlertRed
             _smsReply.Text = r(3) & If(r(2).Length > 0, Environment.NewLine & "Reply: " & r(2), "")
         End If
+        RenderSmsInfo()
+    End Sub
+
+    Private Function WhoSends() As String
+        If SmsService.IsSending Then Return " - this laptop is sending them"
+        If _status IsNot Nothing AndAlso Not _status.PortPresent Then Return " - the laptop with the modem sends them"
+        Return " - press Check modem to start sending"
+    End Function
+
+    Private Sub OnViewWaiting(sender As Object, e As EventArgs)
+        Using dlg As New WaitingTextsDialog()
+            dlg.ShowDialog(OwnerOf(Me))
+        End Using
         RenderSmsInfo()
     End Sub
 
@@ -932,10 +991,17 @@ Public Class DevicesForm
     Private Sub ShowPrinter()
         Dim p As PrinterInfo = PickedPrinter()
         If p Is Nothing Then Return
-        _prn.SetStatus(If(p.StatusText = "Unknown", "Status unknown", p.StatusText), If(p.IsReady, "ok", If(p.StatusText = "Unknown", "warn", "bad")))
+        If p.IsStuck AndAlso (p.IsReady OrElse p.StatusText = "Unknown") Then
+            _prn.SetStatus("Prints are stuck", "warn")
+        Else
+            _prn.SetStatus(If(p.StatusText = "Unknown", "Status unknown", p.StatusText), If(p.IsReady, "ok", If(p.StatusText = "Unknown", "warn", "bad")))
+        End If
 
         Dim used As String = LocalDevices.ReceiptPrinter
+        Dim advice As String = DeviceRules.PrinterAdvice(p.StatusText, p.IsStuck)
         _prnInfo.Text = "Status:   " & p.StatusText & Environment.NewLine &
+                        If(advice.Length > 0, "To do:    " & advice & Environment.NewLine, "") &
+                        "Waiting:  " & DeviceRules.JobsText(p.Jobs, p.IsStuck) & Environment.NewLine &
                         "Port:     " & If(p.Port.Length > 0, p.Port, "-") & "     Driver: " & If(p.Driver.Length > 0, p.Driver, "-") & Environment.NewLine &
                         "Receipts and labels on this laptop print on: " & If(used.Length > 0, used, "the Windows default printer")
     End Sub
@@ -1106,6 +1172,8 @@ Public Class DevicesForm
         OnBodySize(Me, EventArgs.Empty)
         LoadConfig()
         RenderSmsInfo()
+        AddHandler SmsService.ModemChanged, AddressOf OnModemChanged
+        LoadHistory()
         OnRefreshPrinters(Me, EventArgs.Empty)
         RunAsync(Of List(Of String))(Function() ScannerTools.LookLikeScanners(),
             Sub(names As List(Of String))
@@ -1141,6 +1209,16 @@ Public Class DevicesForm
         ShowMailStatus()
     End Sub
 
+    ''' <summary>Reads the last email and the last drawer openings, away from the screen thread.</summary>
+    Private Sub LoadHistory()
+        RunAsync(Of DeviceHistory)(Function() DeviceHistoryData.Load(),
+            Sub(h As DeviceHistory)
+                _history = h
+                ShowMailStatus()
+                ShowDrawerHistory()
+            End Sub)
+    End Sub
+
     Private Sub ShowMailStatus()
         Dim s As EmailSettings = Nothing
         Try
@@ -1149,8 +1227,14 @@ Public Class DevicesForm
         End Try
         Dim onlySuper As String = If(_btnMail.Enabled, "", " Only the Superadmin can change it.")
         If s IsNot Nothing AndAlso s.IsSetUp Then
-            _mail.SetStatus("Set up", "ok")
-            _mailInfo.Text = "Unlock codes are emailed from " & s.FromAddress & " through " & s.Host & "." & onlySuper
+            Dim last As String = ""
+            If _history IsNot Nothing Then last = Environment.NewLine & "Last email: " & If(_history.EmailText.Length > 0, _history.EmailText, "none sent yet.")
+            If _history IsNot Nothing AndAlso _history.EmailFailed Then
+                _mail.SetStatus("Last email failed", "warn")
+            Else
+                _mail.SetStatus("Set up", "ok")
+            End If
+            _mailInfo.Text = "Unlock codes are emailed from " & s.FromAddress & " through " & s.Host & "." & onlySuper & last
         Else
             _mail.SetStatus("Not set up", "warn")
             _mailInfo.Text = "People who typed too many wrong passwords can get an unlock code by email once this is set up " &
@@ -1163,6 +1247,7 @@ Public Class DevicesForm
             f.ShowDialog(Me)
         End Using
         ShowMailStatus()
+        LoadHistory()
     End Sub
 
     ' ------------------------------------------------------------------ cash drawer
@@ -1195,10 +1280,32 @@ Public Class DevicesForm
         RecordHeader.StyleSmall(_btnUseDrawer)
         AddHandler _btnUseDrawer.Click, AddressOf OnUseDrawer
 
-        For Each c As Control In New Control() {_drawerHow, _drawerPort, _drawerPin, _drwInfo, _btnOpenDrawer, _btnUseDrawer}
+        _drwLast.AutoSize = False
+        _drwLast.Font = Theme.Body14
+        _drwLast.ForeColor = Theme.TextDark
+        _drwLast.BackColor = Color.White
+        _drwLast.UseMnemonic = False
+        _drwLast.Text = "Reading..."
+        Grows(_drwLast)
+
+        For Each c As Control In New Control() {_drawerHow, _drawerPort, _drawerPin, _drwInfo, _btnOpenDrawer, _btnUseDrawer, _drwLast}
             _drw.Controls.Add(c)
         Next
         LoadDrawer()
+    End Sub
+
+    ''' <summary>The last opening on this laptop, then the openings without a sale on every laptop.</summary>
+    Private Sub ShowDrawerHistory()
+        Dim last As String = CashDrawer.LastOpened
+        Dim t As String = "Last opened on this laptop: " & If(last.Length > 0, last, "not recorded yet") & Environment.NewLine
+        If _history Is Nothing Then
+            t &= "Could not read who opened it without a sale."
+        ElseIf _history.DrawerLines.Count = 0 Then
+            t &= "Nobody opened a drawer without a sale."
+        Else
+            t &= "Opened without a sale, on any laptop (newest first):" & Environment.NewLine & String.Join(Environment.NewLine, _history.DrawerLines)
+        End If
+        _drwLast.Text = t
     End Sub
 
     ''' <summary>Shows what is saved for this laptop.</summary>
@@ -1276,6 +1383,7 @@ Public Class DevicesForm
             Function()
                 Try
                     CashDrawer.Open(how, port, pin)
+                    CashDrawer.RecordOpened("testing it in Devices")
                     Return ""
                 Catch ex As Exception
                     Return ex.Message
@@ -1289,6 +1397,7 @@ Public Class DevicesForm
                 Else
                     _drw.SetStatus("Signal sent", "ok")
                     AuditLog.Write("DEVICE_TEST", "Devices", "Opened the cash drawer to test it")
+                    LoadHistory()
                     Notify(Me, "Devices", "The signal was sent to the drawer." & Environment.NewLine &
                            "If it did not open, try the other pin, check the cable, and that the drawer is not locked with its key.",
                            MessageBoxIcon.Information)

@@ -38,6 +38,29 @@ Public Module ModemParsers
         Return 5
     End Function
 
+    ''' <summary>The signal in plain words, for someone who does not know what dBm means.</summary>
+    Public Function SignalWords(rssi As Integer) As String
+        If rssi < 0 Then Return "Unknown - press Check modem again"
+        Select Case BarsFromRssi(rssi)
+            Case 0 : Return "No signal - texts cannot be sent here"
+            Case 1 : Return "Weak - texts may fail; move the modem near a window"
+            Case 2 : Return "Fair - strong enough to send texts"
+            Case 3 : Return "Good - strong enough to send texts"
+            Case Else : Return "Very good"
+        End Select
+    End Function
+
+    ''' <summary>One answer to "can this modem send a text now?". load is below 0 when it was not checked yet.</summary>
+    Public Function SendVerdict(sim As String, registered As Boolean, rssi As Integer, load As Decimal, costPerText As Decimal) As String
+        If sim <> "Ready" Then Return "Cannot send - check the SIM card"
+        If Not registered Then Return "Cannot send - the SIM is not connected to a network"
+        If rssi >= 0 AndAlso BarsFromRssi(rssi) = 0 Then Return "Cannot send - no signal"
+        If load >= 0D AndAlso (load = 0D OrElse load < costPerText) Then Return "Probably not - the load is too low"
+        If rssi < 0 Then Return "Probably - send a test message to be sure"
+        If BarsFromRssi(rssi) = 1 Then Return "Maybe - the signal is weak, some texts may fail"
+        Return If(load < 0D, "Yes - if the SIM has load (press Check load balance)", "Yes")
+    End Function
+
     ' ---- SIM: AT+CPIN? answers "+CPIN: READY", "+CPIN: SIM PIN" or "+CME ERROR: SIM not inserted"
     Public Function SimStatus(response As String) As String
         Dim r As String = If(response, "")

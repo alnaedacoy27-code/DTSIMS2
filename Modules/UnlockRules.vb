@@ -36,6 +36,12 @@ Public Module UnlockRules
     Public Const UnlockedMessage As String = "Your account is unlocked. Log in again."
     Public Const EmailSubject As String = "DARWIN TRADING unlock code"
 
+    ''' <summary>The same text with the code hidden, for lists on the screen: nobody may read another person's code there.</summary>
+    Public Function HideCode(text As String) As String
+        Return System.Text.RegularExpressions.Regex.Replace(If(text, ""), "(unlock code is\s+)[^\s.]+", "$1******",
+                                                            System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+    End Function
+
     ''' <summary>The text sent by SMS or email. The code is never written anywhere else.</summary>
     Public Function CodeText(code As String) As String
         Return "Your DARWIN TRADING unlock code is " & code & ". It expires in 10 minutes. If you did not ask for it, tell the owner."
