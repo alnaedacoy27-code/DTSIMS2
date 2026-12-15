@@ -9,6 +9,7 @@
   It also says if the paper is out. A print that cannot go out says why; nothing waits in a queue.
 - Printing no longer freezes the screen while the slip is sent.
 - Pointing at a bar in a graph shows only the name, the value and what it is made of.
+- Inventory Report: the Adjustments tile shows only for a period that has old adjustments; nothing makes new ones.
 
 ## Safer accounts, clearer graphs, a VAT limit that can be raised, and a paper check
 
