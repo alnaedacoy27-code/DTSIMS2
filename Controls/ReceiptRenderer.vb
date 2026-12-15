@@ -118,6 +118,12 @@ Public Module ReceiptRenderer
             End If
         End Sub
 
+        ''' <summary>The points used stand in the label; when that would need a second line they are left out (they are also printed below).</summary>
+        Public Sub PointsRow(label As String, extra As String, right As String, font As Font)
+            Dim fits As Boolean = G.MeasureString(label & extra, font).Width <= Width - G.MeasureString(right, font).Width - 4.0F
+            Row(If(fits, label & extra, label), right, font)
+        End Sub
+
         Public Sub Row(left As String, right As String, font As Font)
             Dim rightW As Single = G.MeasureString(right, font).Width
             Dim leftW As Single = Math.Max(20.0F, Width - rightW - 4.0F)
@@ -193,7 +199,7 @@ Public Module ReceiptRenderer
             If m.SpecialAmount > 0D Then p.Row("Special price", "-" & Num(m.SpecialAmount), p.Normal)
             p.Gap(2)
             p.Row("TOTAL", Num(m.Total), p.Big)
-            If m.PointsValue > 0D Then p.Row("Points (" & Loyalty.Fmt(m.PointsUsed) & " pts)", "-" & Num(m.PointsValue), p.Normal)
+            If m.PointsValue > 0D Then p.PointsRow("Points", " (" & Num(m.PointsUsed) & ")", "-" & Num(m.PointsValue), p.Normal)
             If m.PaymentMethod.Length = 0 OrElse String.Equals(m.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase) Then
                 p.Row("Cash", Num(m.Paid), p.Normal)
                 p.Row("Change", Num(m.Change), p.Normal)
@@ -205,9 +211,9 @@ Public Module ReceiptRenderer
 
             If m.CustomerName.Length > 0 Then
                 p.Wrapped("Loyalty member: " & m.CustomerName, p.Normal)
-                If m.PointsUsed > 0D Then p.Row("Points used", Loyalty.Fmt(m.PointsUsed), p.Normal)
-                If m.PointsEarned > 0D Then p.Row("Points earned", "+" & Loyalty.Fmt(m.PointsEarned), p.Normal)
-                If m.HasPointsBalance Then p.Row("Points balance", Loyalty.Fmt(m.PointsBalance), p.Bold)
+                If m.PointsUsed > 0D Then p.Row("Points used", Num(m.PointsUsed), p.Normal)
+                If m.PointsEarned > 0D Then p.Row("Points earned", "+" & Num(m.PointsEarned), p.Normal)
+                If m.HasPointsBalance Then p.Row("Points balance", Num(m.PointsBalance), p.Bold)
                 p.Rule()
             End If
 

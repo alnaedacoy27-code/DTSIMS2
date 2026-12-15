@@ -3,6 +3,7 @@
 ## POS payment: nothing cut off, and commas while typing
 
 - The loyalty member and their points have their own lines under "Payment"; before, the points line was cut off.
+- Receipt: "Points (1,277.79)" stays on one line, and all points have two decimals (0.00) like the money.
 - Amounts show commas while they are typed (8,131.21) on the payment screen and in the quantity, special price and
   points windows. Points show commas everywhere too.
 - A very large amount gets smaller letters instead of being cut off.
