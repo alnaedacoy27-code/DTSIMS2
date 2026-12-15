@@ -44,7 +44,7 @@ Public Module Loyalty
     End Function
 
     Public Function Fmt(points As Decimal) As String
-        Return points.ToString("0.##", CultureInfo.InvariantCulture)
+        Return points.ToString("#,##0.##", CultureInfo.InvariantCulture)
     End Function
 
 End Module

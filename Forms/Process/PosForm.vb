@@ -20,6 +20,8 @@ Public Class PosForm
     Private Shared ReadOnly CartWidth As Integer = Theme.S(480)
 
     Private Shared ReadOnly BigMoney As Font = Theme.MakeFont("Segoe UI Semibold", 30.0F)
+    Private Shared ReadOnly Money24 As Font = Theme.MakeFont("Segoe UI Semibold", 23.0F)
+    Private Shared ReadOnly Money18 As Font = Theme.MakeFont("Segoe UI Semibold", 17.0F)
     Private Shared ReadOnly MidBold As Font = Theme.MakeFont("Segoe UI Semibold", 13.0F)
     Private Shared ReadOnly Title18 As Font = Theme.MakeFont("Segoe UI Semibold", 18.0F)
 
@@ -71,7 +73,10 @@ Public Class PosForm
 
     Private ReadOnly _payPanel As New Panel()
     Private ReadOnly _lblPayCap As New Label()
+    Private ReadOnly _lblPayTitle As New Label()
+    Private ReadOnly _lblPayMember As New Label()
     Private ReadOnly _lblPayLoy As New Label()
+    Private ReadOnly _lblRecCap As New Label()
     Private ReadOnly _lnkLoy As New LinkLabel()
     Private ReadOnly _lblPayTotal As New Label()
     Private ReadOnly _lblReceived As New Label()
@@ -598,11 +603,12 @@ Public Class PosForm
     Private Sub BuildPay()
         _payPanel.BackColor = Color.White
 
-        Dim title As Label = MakeLabel(Title18, Theme.Maroon, 300, ContentAlignment.MiddleLeft)
-        title.Text = "Payment"
-        title.Location = New Point(Theme.S(20), Theme.S(14))
-        title.Height = Theme.S(40)
-        title.Width = Theme.S(128)
+        _lblPayTitle.AutoSize = False
+        _lblPayTitle.Font = Title18
+        _lblPayTitle.ForeColor = Theme.Maroon
+        _lblPayTitle.TextAlign = ContentAlignment.MiddleLeft
+        _lblPayTitle.Text = "Payment"
+        _lblPayTitle.SetBounds(Theme.S(20), Theme.S(14), Theme.S(128), Theme.S(40))
 
         Dim totCap As Label = _lblPayCap
         totCap.AutoSize = False
@@ -613,24 +619,29 @@ Public Class PosForm
         totCap.Text = "TOTAL TO PAY"
         totCap.Location = New Point(Theme.S(20), Theme.S(62))
 
-        _lblPayLoy.AutoSize = False
-        _lblPayLoy.Font = Theme.FontSmall
-        _lblPayLoy.ForeColor = Theme.Maroon
-        _lblPayLoy.Location = New Point(Theme.S(150), Theme.S(12))
-        _lblPayLoy.Size = New Size(Theme.S(300), Theme.S(32))
+        ' who the loyalty member is and what the points do: two lines of their own under the title (placed in LayoutPay)
+        For Each l As Label In New Label() {_lblPayMember, _lblPayLoy}
+            l.AutoSize = False
+            l.AutoEllipsis = True
+            l.UseMnemonic = False
+            l.TextAlign = ContentAlignment.MiddleLeft
+            l.ForeColor = Theme.Maroon
+            l.BackColor = Color.White
+            _payPanel.Controls.Add(l)
+        Next
+        _lblPayMember.Font = Theme.MakeFont("Segoe UI Semibold", 12.0F)
+        _lblPayLoy.Font = Theme.MakeFont("Segoe UI", 12.0F)
 
         _lnkLoy.AutoSize = True
-        _lnkLoy.Font = Theme.FontSmall
+        _lnkLoy.Font = Theme.MakeFont("Segoe UI", 12.0F)
         _lnkLoy.LinkColor = Theme.Maroon
         _lnkLoy.ActiveLinkColor = Theme.MaroonDark
         _lnkLoy.VisitedLinkColor = Theme.Maroon
         _lnkLoy.LinkBehavior = LinkBehavior.HoverUnderline
         _lnkLoy.Cursor = Cursors.Hand
         _lnkLoy.Text = "Add a loyalty card"
-        _lnkLoy.Location = New Point(Theme.S(150), Theme.S(44))
         AddHandler _lnkLoy.LinkClicked, AddressOf OnChangeLoyalty
 
-        _payPanel.Controls.Add(_lblPayLoy)
         _payPanel.Controls.Add(_lnkLoy)
         _lblPayTotal.AutoSize = False
         _lblPayTotal.Font = BigMoney
@@ -638,10 +649,12 @@ Public Class PosForm
         _lblPayTotal.Location = New Point(Theme.S(20), Theme.S(82))
         _lblPayTotal.Size = New Size(Theme.S(300), Theme.S(54))
 
-        Dim recCap As Label = MakeLabel(Theme.FontCaption, Theme.HeaderText, 300, ContentAlignment.MiddleLeft)
-        recCap.Text = "AMOUNT RECEIVED"
-        recCap.Location = New Point(Theme.S(20), Theme.S(142))
-        recCap.Height = Theme.S(20)
+        _lblRecCap.AutoSize = False
+        _lblRecCap.Font = Theme.FontCaption
+        _lblRecCap.ForeColor = Theme.HeaderText
+        _lblRecCap.TextAlign = ContentAlignment.MiddleLeft
+        _lblRecCap.Text = "AMOUNT RECEIVED"
+        _lblRecCap.Size = New Size(Theme.S(300), Theme.S(20))
         _lblReceived.AutoSize = False
         _lblReceived.Font = BigMoney
         _lblReceived.ForeColor = Theme.Maroon
@@ -699,10 +712,10 @@ Public Class PosForm
         _payPanel.Controls.Add(_lblPayWith)
         _payPanel.Controls.Add(_payMethod)
 
-        _payPanel.Controls.Add(title)
+        _payPanel.Controls.Add(_lblPayTitle)
         _payPanel.Controls.Add(totCap)
         _payPanel.Controls.Add(_lblPayTotal)
-        _payPanel.Controls.Add(recCap)
+        _payPanel.Controls.Add(_lblRecCap)
         _payPanel.Controls.Add(_lblReceived)
         _payPanel.Controls.Add(_lblChange)
         _payPanel.Controls.Add(_padPay)
@@ -711,26 +724,64 @@ Public Class PosForm
         _payPanel.Controls.Add(_btnPayDone)
     End Sub
 
+    ''' <summary>A long amount gets a smaller letter instead of being cut off.</summary>
+    Private Shared Sub FitMoney(l As Label, Optional low As Boolean = False)
+        Dim f As Font = BigMoney
+        For Each smaller As Font In If(low, New Font() {Money24, Money18}, New Font() {BigMoney, Money24, Money18})
+            f = smaller
+            If TextRenderer.MeasureText(l.Text, f).Width <= l.Width Then Exit For
+        Next
+        If l.Font IsNot f Then l.Font = f
+    End Sub
+
     Private Sub LayoutPay()
         Dim w As Integer = _payPanel.ClientSize.Width
         Dim h As Integer = _payPanel.ClientSize.Height
         If w <= 0 OrElse h <= 0 Then Return
 
-        _lblPayWith.Location = New Point(w - Theme.S(20) - _payMethod.Width, Theme.S(62))
-        _payMethod.Location = New Point(w - Theme.S(20) - _payMethod.Width, Theme.S(86))
-        _lblPayTotal.Width = Math.Max(Theme.S(160), w - Theme.S(40) - If(_payMethod.Items.Count > 1, _payMethod.Width + Theme.S(10), 0))
-        _lblPayLoy.Width = Math.Max(Theme.S(120), w - Theme.S(170))
-        _lblReceived.Width = w - Theme.S(40)
-        _lblChange.Width = w - Theme.S(40)
+        ' a low screen (a small laptop): everything above the number pad is smaller, so the keys stay big enough to press
+        Dim low As Boolean = h < Theme.S(760)
+        Dim left As Integer = Theme.S(20)
+        Dim inner As Integer = w - 2 * left
+
+        ' the loyalty choice at the top right; the member takes room only when there is one
+        _lblPayTitle.Top = Theme.S(If(low, 4, 14))
+        _lnkLoy.Location = New Point(w - left - _lnkLoy.Width, _lblPayTitle.Top + (_lblPayTitle.Height - _lnkLoy.Height) \ 2)
+        Dim y As Integer = _lblPayTitle.Bottom + Theme.S(If(low, 2, 4))
+        _lblPayMember.Visible = (_loy IsNot Nothing)
+        _lblPayLoy.Visible = (_loy IsNot Nothing)
+        If _loy IsNot Nothing Then
+            Dim lineH As Integer = _lblPayMember.Font.Height + Theme.S(2)
+            If low Then
+                ' side by side: the points are always whole, a long name is shortened with "..."
+                Dim ptsW As Integer = Math.Min(inner, TextRenderer.MeasureText(_lblPayLoy.Text, _lblPayLoy.Font).Width + Theme.S(8))
+                _lblPayLoy.SetBounds(left + inner - ptsW, y, ptsW, lineH)
+                _lblPayMember.SetBounds(left, y, Math.Max(0, inner - ptsW), lineH)
+            Else
+                _lblPayMember.SetBounds(left, y, inner, lineH)
+                _lblPayLoy.SetBounds(left, y + lineH, inner, lineH)
+            End If
+            y = _lblPayLoy.Bottom + Theme.S(If(low, 4, 8))
+        End If
+
+        _lblPayCap.Location = New Point(left, y)
+        _lblPayWith.Location = New Point(w - left - _payMethod.Width, y)
+        _payMethod.Location = New Point(w - left - _payMethod.Width, y + Theme.S(If(low, 21, 24)))
+        _lblPayTotal.SetBounds(left, y + Theme.S(20), Math.Max(Theme.S(160), inner - If(_payMethod.Items.Count > 1, _payMethod.Width + Theme.S(10), 0)), Theme.S(If(low, 42, 54)))
+        FitMoney(_lblPayTotal, low)
+        _lblRecCap.Location = New Point(left, y + Theme.S(If(low, 62, 80)))
+        _lblReceived.SetBounds(left, _lblRecCap.Bottom + Theme.S(2), inner, Theme.S(If(low, 46, 70)))
+        FitMoney(_lblReceived, low)
+        _lblChange.SetBounds(left, _lblReceived.Bottom + Theme.S(If(low, 2, 6)), inner, Theme.S(If(low, 30, 34)))
 
         Dim gap As Integer = Theme.S(8)
         Dim qw As Integer = (w - Theme.S(40) - 3 * gap) \ 4
         For i As Integer = 0 To _quick.Count - 1
-            _quick(i).SetBounds(Theme.S(20) + i * (qw + gap), Theme.S(284), qw, Theme.S(46))
+            _quick(i).SetBounds(Theme.S(20) + i * (qw + gap), _lblChange.Bottom + Theme.S(If(low, 2, 10)), qw, Theme.S(If(low, 36, 46)))
         Next
 
-        Dim padTop As Integer = Theme.S(340)
-        Dim bottomH As Integer = Theme.S(64)
+        Dim padTop As Integer = _quick(0).Bottom + Theme.S(If(low, 4, 10))
+        Dim bottomH As Integer = Theme.S(If(low, 50, 64))
         _btnPayBack.SetBounds(Theme.S(20), h - Theme.S(16) - bottomH, Theme.S(120), bottomH)
         _btnPayDone.SetBounds(Theme.S(20) + Theme.S(120) + Theme.S(10), h - Theme.S(16) - bottomH, w - Theme.S(40) - Theme.S(130), bottomH)
         _lblPayMsg.SetBounds(Theme.S(20), h - Theme.S(16) - bottomH - Theme.S(24), w - Theme.S(40), Theme.S(22))
@@ -1388,6 +1439,7 @@ Public Class PosForm
         _lblVat.Text = If(_vatPct > 0D, "VAT included (" & Percent.Format(_vatPct) & ")", "VAT")
         _valVat.Text = If(_vatPct > 0D, Currency.Format(_totals.VatAmount), "-")
         _valTotal.Text = Currency.Format(_totals.Total)
+        FitMoney(_valTotal)
         _btnProceed.Enabled = (_items.Count > 0)
         Dim usingPoints As Boolean = (_loy IsNot Nothing AndAlso _loy.Mode = "use")
         _btnSpecial.Enabled = (_items.Count > 0 AndAlso Not usingPoints)
@@ -1604,17 +1656,18 @@ Public Class PosForm
 
         _lblPayCap.Text = If(usingPoints, "CASH TO PAY (AFTER POINTS)", "TOTAL TO PAY")
         _lblPayTotal.Text = Currency.Format(due)
-        _lblReceived.Text = Currency.Peso & If(_received.Text.Length = 0, "0", _received.Text)
+        _lblReceived.Text = Currency.Peso & _received.Shown
 
         ' the loyalty line
+        _lblPayMember.Text = If(_loy Is Nothing, "", "Member: " & _loy.Name)
         If _loy Is Nothing Then
             _lblPayLoy.Text = ""
             _lnkLoy.Text = "Add a loyalty card"
         ElseIf usingPoints Then
-            _lblPayLoy.Text = "Member: " & _loy.Name & Environment.NewLine & "Using " & Loyalty.Fmt(_loy.PointsToUse) & " pts (-" & Currency.Format(PointsValueNow()) & ")"
+            _lblPayLoy.Text = "Using " & Loyalty.Fmt(_loy.PointsToUse) & " pts (-" & Currency.Format(PointsValueNow()) & ")"
             _lnkLoy.Text = "Change loyalty choice"
         Else
-            _lblPayLoy.Text = "Member: " & _loy.Name & Environment.NewLine & "Will earn +" & Loyalty.Fmt(Loyalty.PointsFor(_totals.Total, _spend)) & " pts"
+            _lblPayLoy.Text = "Will earn +" & Loyalty.Fmt(Loyalty.PointsFor(_totals.Total, _spend)) & " pts"
             _lnkLoy.Text = "Change loyalty choice"
         End If
 
@@ -1626,7 +1679,8 @@ Public Class PosForm
         For Each q As MaroonButton In _quick
             q.Enabled = Not nonCash
         Next
-        _lblReceived.Text = Currency.Peso & If(_received.Text.Length = 0, "0", _received.Text)
+        _lblReceived.Text = Currency.Peso & _received.Shown
+        LayoutPay()
         _btnPayDone.Text = If(nonCash, "Continue to " & SelectedPayMethod().Name, "Complete sale")
 
         Dim got As Decimal = _received.Value

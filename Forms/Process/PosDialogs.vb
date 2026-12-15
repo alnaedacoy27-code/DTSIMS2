@@ -161,7 +161,7 @@ Public Class QtyDialog
     End Function
 
     Private Sub Refresh2()
-        Dim t As String = If(_buffer.Text.Length = 0, "0", _buffer.Text)
+        Dim t As String = _buffer.Shown
         If Not Units.IsKilo(_unit) Then
             _display.Text = t
             Return
@@ -355,7 +355,7 @@ Public Class SpecialPriceDialog
     End Function
 
     Private Sub UpdateDisplay()
-        _display.Text = If(_buffer.Text.Length = 0, Currency.Peso & "0", Currency.Peso & _buffer.Text)
+        _display.Text = Currency.Peso & _buffer.Shown
 
         Dim off As Decimal = AmountOff()
         If _buffer.Text.Length = 0 Then

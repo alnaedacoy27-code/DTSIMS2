@@ -126,4 +126,19 @@ Public Class AccountAndChartRulesTests
         Assert.AreEqual("December 2026", ReportPeriods.FullBarName(ReportPeriod.Yearly, "2026-12"))
     End Sub
 
+    <TestMethod>
+    Public Sub TypedAmount_ShowsCommas_AndKeepsWhatWasTyped()
+        For Each pair As String() In {New String() {"", "0"}, New String() {"5", "5"}, New String() {"100", "100"}, New String() {"8131.21", "8,131.21"},
+                                      New String() {"1234.", "1,234."}, New String() {"1234.50", "1,234.50"}, New String() {"123456789", "123,456,789"}, New String() {"0.125", "0.125"}}
+            Assert.AreEqual(pair(1), AmountBuffer.Grouped(pair(0)))
+        Next
+        Dim b As New AmountBuffer()
+        For Each key As String In {"8", "1", "3", "1", ".", "2", "1"}
+            b.Press(key)
+        Next
+        Assert.AreEqual("8,131.21", b.Shown)
+        Assert.AreEqual(8131.21D, b.Value)          ' the commas are only for the eye
+        Assert.AreEqual("1,277.79", Loyalty.Fmt(1277.79D))
+    End Sub
+
 End Class

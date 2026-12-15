@@ -78,7 +78,7 @@ Public Class NumberPadDialog
     End Sub
 
     Private Sub ShowValue()
-        _display.Text = If(_buffer.Text.Length = 0, "0", _buffer.Text) & _unit
+        _display.Text = _buffer.Shown & _unit
     End Sub
 
     Private Sub OnPadKey(key As String)

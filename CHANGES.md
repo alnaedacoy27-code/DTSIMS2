@@ -1,5 +1,13 @@
 # Changes added to DTSIMS2
 
+## POS payment: nothing cut off, and commas while typing
+
+- The loyalty member and their points have their own lines under "Payment"; before, the points line was cut off.
+- Amounts show commas while they are typed (8,131.21) on the payment screen and in the quantity, special price and
+  points windows. Points show commas everywhere too.
+- A very large amount gets smaller letters instead of being cut off.
+- On a low screen (a small laptop) the top part is more compact, so the number keys no longer get squashed.
+
 ## Bluetooth receipt printer without a driver, and shorter graph boxes
 
 - The app prints straight to a Bluetooth receipt printer by its own address: no driver, no pairing, no COM port

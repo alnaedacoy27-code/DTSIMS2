@@ -116,6 +116,26 @@ Public Class AmountBuffer
         End Get
     End Property
 
+    ''' <summary>What was typed with commas, for the screen: "8131.2" shows as "8,131.2"; nothing typed shows as "0".</summary>
+    Public ReadOnly Property Shown As String
+        Get
+            Return Grouped(_text)
+        End Get
+    End Property
+
+    ''' <summary>Commas only before the dot: what is typed after it stays exactly as typed ("1234." and "1234.50" too).</summary>
+    Public Shared Function Grouped(typed As String) As String
+        If String.IsNullOrEmpty(typed) Then Return "0"
+        Dim dot As Integer = typed.IndexOf("."c)
+        Dim whole As String = If(dot < 0, typed, typed.Substring(0, dot))
+        Dim i As Integer = whole.Length - 3
+        While i > 0
+            whole = whole.Insert(i, ",")
+            i -= 3
+        End While
+        Return whole & If(dot < 0, "", typed.Substring(dot))
+    End Function
+
     Public ReadOnly Property Value As Decimal
         Get
             Dim v As Decimal
