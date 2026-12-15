@@ -207,6 +207,7 @@ Public Class ProductPickerDialog
 
         _search.Location = New Point(Theme.S(40), Theme.S(100))
         _search.SwallowEnter = True
+        _search.MaxLength = TextLimits.Search
         AddHandler _search.ValueChanged, AddressOf OnSearchTyped
         AddHandler _search.EnterPressed, AddressOf OnSearchEnter
 

@@ -252,6 +252,7 @@ Public Class DeliveryForm
 
         _scan.Location = New Point(Theme.S(16), Theme.S(8))
         _scan.SwallowEnter = True
+        _scan.MaxLength = TextLimits.Search
         AddHandler _scan.EnterPressed, AddressOf OnScanEnter
 
         _browse.Text = "Browse products"

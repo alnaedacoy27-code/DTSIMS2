@@ -62,7 +62,7 @@ Public Class PaymentMethodEditForm
     Private Sub Build()
         Dim x As Integer = Theme.S(40)
         _name.Location = New Point(x, Theme.S(108))
-        _name.MaxLength = 60
+        _name.MaxLength = TextLimits.PaymentMethodName
         _kind.Location = New Point(x + Theme.S(316), Theme.S(108))
         Dim kinds As New System.Collections.Generic.List(Of String)()
         For Each k As String In PaymentRepository.KindCodes

@@ -1,5 +1,14 @@
 # Changes added to DTSIMS2
 
+## Shorter limits on names, addresses and search
+
+- Each kind of box has its own limit, the same on the PC, the phone and the phone server: product name 60, size 30,
+  category name 40, category description 150, discount name 40, payment method name 30, people's names 60,
+  supplier company 80, address 150, search 60. The numbers are in `Modules/TextLimits.vb`.
+- Text that is pasted, or was saved before the limit, shows "... can be at most 60 characters." when you save.
+  Saved names are not changed; a longer one is shortened the next time that record is edited.
+- The phone now takes barcodes of 20 characters at most, like the PC (it was 30).
+
 ## Cash drawer, and a new Devices screen
 
 - **Devices** now starts with one tile per device (SMS modem, Email, Receipt printer, Barcode scanner, Cash drawer),

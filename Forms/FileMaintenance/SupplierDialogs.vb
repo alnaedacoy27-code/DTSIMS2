@@ -59,6 +59,7 @@ Public Class SupplierEditForm
 
     Private Sub Build()
         _company.Location = New Point(Theme.S(40), Theme.S(110))
+        _company.MaxLength = TextLimits.CompanyName
         _person.Location = New Point(Theme.S(40), Theme.S(184))
         _number.Location = New Point(Theme.S(287), Theme.S(184))
         _email.Location = New Point(Theme.S(40), Theme.S(258))

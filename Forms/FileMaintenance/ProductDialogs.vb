@@ -311,7 +311,8 @@ Public Class CategoriesDialog
 
         _name.Location = New Point(Theme.S(40), Theme.S(336))
         _desc.Location = New Point(Theme.S(330), Theme.S(336))
-        _desc.MaxLength = 255
+        _name.MaxLength = TextLimits.CategoryName
+        _desc.MaxLength = TextLimits.CategoryDescription
 
         _save.Size = New Size(Theme.S(160), Theme.S(42))
         _save.Location = New Point(Theme.S(40), Theme.S(424))

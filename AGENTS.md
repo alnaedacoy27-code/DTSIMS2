@@ -47,6 +47,7 @@ Change both sides together:
 | `Modules/DeliveryData.vb` (incl. deliveries bought by the kilo) | `AuthService.cs` (delivery methods) |
 | `Modules/BoxAndWeightRules.vb` (`WeightCost`, `PriceLockRules`, `BoxRules`) | `BoxAndWeightRules.cs`; phone: `lib/services/units.dart` (weight cost), `lib/services/box_rules.dart` |
 | Box size on `ProductData` and `ProductData.ChangeBoxPrice` (box price change needs an Admin's approval) | `ProductService.UpdateProduct` / `ChangeBoxPrice` |
+| `Modules/TextLimits.vb` (longest name, address, search...) | `TextLimits.cs`; phone: `lib/services/text_limits.dart` |
 | `Modules/PasswordHasher.vb` | `PasswordHasher.cs` |
 | `Modules/Permissions.vb` defaults | `MobileAccess.cs` |
 | `AuthService.RecordWrongPassword`, `UnlockRules.WaitSecondsAfter` (wait after wrong passwords) | `AuthService.cs` login |

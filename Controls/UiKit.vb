@@ -654,6 +654,7 @@ Public Class SearchBox
         _text.Font = Theme.Body14
         _text.BackColor = Color.White
         _text.ForeColor = Theme.TextDark
+        _text.MaxLength = TextLimits.Search
         Controls.Add(_text)
         LayoutText()
 

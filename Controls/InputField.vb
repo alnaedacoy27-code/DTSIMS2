@@ -55,14 +55,12 @@ Public Module InputRules
     Private ReadOnly EmailFull As New Regex(
         "^[A-Za-z0-9_%+\-]+(\.[A-Za-z0-9_%+\-]+)*@([A-Za-z0-9]([A-Za-z0-9\-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,24}$")
 
-    ''' <summary>The longest name of a person or a thing (products, companies, categories, discounts).</summary>
-    Public Const MaxNameLength As Integer = 100
     Private ReadOnly BarcodeFull As New Regex("^[A-Za-z0-9\-]{4,20}$")
 
     Public Function DefaultMaxLength(kind As InputKind) As Integer
         Select Case kind
             Case InputKind.PersonName
-                Return MaxNameLength
+                Return TextLimits.PersonName
             Case InputKind.Username
                 Return 30
             Case InputKind.MobilePH
@@ -72,9 +70,9 @@ Public Module InputRules
             Case InputKind.Email
                 Return 100
             Case InputKind.Address
-                Return 200
+                Return TextLimits.Address
             Case InputKind.Title
-                Return MaxNameLength
+                Return TextLimits.ProductName
             Case InputKind.Password
                 Return 64
             Case InputKind.WholeNumber
@@ -84,7 +82,7 @@ Public Module InputRules
             Case InputKind.Weight
                 Return 10
             Case InputKind.Measurement
-                Return 60
+                Return TextLimits.Measurement
             Case InputKind.Barcode
                 Return 20
             Case InputKind.Digits, InputKind.Code
@@ -207,7 +205,8 @@ Public Module InputRules
 
     ''' <summary>"" when the finished value is fine, otherwise a short message that names the field.</summary>
     Public Function Problem(kind As InputKind, caption As String, text As String, required As Boolean,
-                            minNumber As Decimal, maxNumber As Decimal) As String
+                            minNumber As Decimal, maxNumber As Decimal,
+                            Optional maxLength As Integer = 0) As String
         Dim name As String = ShortName(caption)
         Dim raw As String = If(text, "")
         Dim t As String = If(kind = InputKind.Password, raw, raw.Trim())
@@ -215,9 +214,10 @@ Public Module InputRules
         If t.Length = 0 Then Return If(required, name & " is required.", "")
 
         ' pasted or set from code: the box limits typing, this catches the rest
-        If kind <> InputKind.Password AndAlso t.Length > DefaultMaxLength(kind) AndAlso
-           (kind <> InputKind.Text) Then
-            Return name & " can be at most " & DefaultMaxLength(kind) & " characters."
+        ' (maxLength is the box's own limit, when it has one; plain text boxes are only checked against that)
+        Dim longest As Integer = If(maxLength > 0, maxLength, DefaultMaxLength(kind))
+        If kind <> InputKind.Password AndAlso t.Length > longest AndAlso (kind <> InputKind.Text OrElse maxLength > 0) Then
+            Return name & " can be at most " & longest & " characters."
         End If
 
         Select Case kind
@@ -514,7 +514,7 @@ Public Class InputField
     ' ------------------------------------------------------------------ checking
     ''' <summary>Checks the value, shows a red border when wrong, and returns the message ("" when fine).</summary>
     Public Function Check() As String
-        Dim msg As String = InputRules.Problem(_kind, _captionText, _text.Text, _required, MinNumber, MaxNumber)
+        Dim msg As String = InputRules.Problem(_kind, _captionText, _text.Text, _required, MinNumber, MaxNumber, _text.MaxLength)
         SetInvalid(msg)
         Return msg
     End Function

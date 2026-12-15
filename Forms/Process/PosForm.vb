@@ -235,6 +235,7 @@ Public Class PosForm
 
         _search.Location = New Point(Theme.S(20), Theme.S(10))
         _search.SwallowEnter = True
+        _search.MaxLength = TextLimits.Search
         AddHandler _search.ValueChanged, AddressOf OnSearchTyped
         AddHandler _search.EnterPressed, AddressOf OnSearchEnter
 

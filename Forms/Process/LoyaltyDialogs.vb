@@ -165,6 +165,7 @@ Public Class LoyaltyDialog
 
         _scan.Location = New Point(Theme.S(40), Theme.S(104))
         _scan.SwallowEnter = True
+        _scan.MaxLength = TextLimits.Search
         AddHandler _scan.EnterPressed, AddressOf OnScanEnter
         AddHandler _scan.ValueChanged, AddressOf OnScanTyped
 

@@ -48,6 +48,7 @@ Public Class DiscountEditForm
 
     Private Sub Build()
         _name.Location = New Point(Theme.S(40), Theme.S(110))
+        _name.MaxLength = TextLimits.DiscountName
         _percent.Location = New Point(Theme.S(40), Theme.S(184))
         _percent.MinNumber = 0.01D
         _percent.MaxNumber = DiscountRepository.MaxPercent
