@@ -86,4 +86,18 @@ Public Class DeviceRulesTests
         Assert.AreEqual("Dec 15, 2025, 2:30 PM  -  ana, testing it in Devices",
             DeviceRules.DrawerLine("DEVICE_TEST", "Opened the cash drawer to test it", "ana", "", New DateTime(2025, 12, 15, 14, 30, 0), Today))
     End Sub
+    <TestMethod>
+    Public Sub PrintProblem_SaysWhatToDo_AndNeverStopsAPrinterThatCannotSay()
+        For Each state As String In {"Not plugged in", "Not connected", "Bluetooth is off", "Out of paper", "Cover is open", "No receipt printer"}
+            Assert.AreNotEqual("", DeviceRules.PrintProblem(state), state)
+            Assert.AreEqual("", DeviceRules.PrinterReadyText(state), state)
+        Next
+        For Each state As String In {"", Nothing, "Ready", "Paper is in", "Paper is low", "Printing", "Unknown"}
+            Assert.AreEqual("", DeviceRules.PrintProblem(state))
+        Next
+        Assert.AreEqual("Printer ready, paper is in.", DeviceRules.PrinterReadyText("Paper is in"))
+        Assert.IsTrue(DeviceRules.IsFilePrinter("Microsoft Print to PDF"))
+        Assert.IsFalse(DeviceRules.IsFilePrinter("DARWIN-TRADING-POS-58"))
+    End Sub
+
 End Class

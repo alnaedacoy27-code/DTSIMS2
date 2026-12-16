@@ -1,5 +1,15 @@
 # Changes added to DTSIMS2
 
+## POS: the printer and its paper are checked before a receipt is printed
+
+- "Sale complete" now says whether the receipt printer is ready: "Printer ready, paper is in.", or in red what is wrong
+  and what to do (off or not plugged in, Bluetooth off or no answer, out of paper, cover open, no printer set up).
+  The line updates by itself when the cable or the paper is put in.
+- "Print receipt" asks the printer first. With a problem nothing is sent, so no old receipts come out later by surprise.
+  The same check stops barcode labels and reprints.
+- When no receipt printer is set up and the Windows default only makes files (PDF, OneNote), the app says so.
+- A printer that cannot answer is printed on as before.
+
 ## POS payment: nothing cut off, and commas while typing
 
 - The loyalty member and their points have their own lines under "Payment"; before, the points line was cut off.

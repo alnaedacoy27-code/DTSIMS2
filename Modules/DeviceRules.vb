@@ -74,11 +74,43 @@ Public Module DeviceRules
         Return "Paper is in"
     End Function
 
+    ''' <summary>Why a receipt cannot be printed now and what to do; "" when it can (or when nobody can tell).</summary>
+    Public Function PrintProblem(state As String) As String
+        Select Case If(state, "")
+            Case "Not plugged in" : Return "The printer is off or not plugged in. Switch it on and check its cable."
+            Case "Not connected" : Return "The Bluetooth printer does not answer. Switch it on and bring it closer."
+            Case "Bluetooth is off" : Return "Bluetooth is off on this laptop. Turn it on."
+            Case "Out of paper" : Return "The printer is out of paper. Put in a new roll."
+            Case "Cover is open" : Return "The printer's cover is open. Close it."
+            Case "No receipt printer" : Return "No receipt printer is set up. Pick one in Utilities > Devices."
+        End Select
+        Return ""
+    End Function
+
+    ''' <summary>The good news on the POS: "Printer ready, paper is in."; "" when the printer cannot say.</summary>
+    Public Function PrinterReadyText(state As String) As String
+        Select Case If(state, "")
+            Case "Paper is in" : Return "Printer ready, paper is in."
+            Case "Paper is low" : Return "Printer ready, but the paper is almost used up."
+            Case "Ready" : Return "Printer ready."
+            Case "Printing" : Return "Printing..."
+        End Select
+        Return ""
+    End Function
+
+    ''' <summary>Printers that only make a file or send a fax: never a receipt printer by themselves.</summary>
+    Public Function IsFilePrinter(name As String) As Boolean
+        Dim s As String = If(name, "").ToLowerInvariant()
+        Return s.Contains("pdf") OrElse s.Contains("onenote") OrElse s.Contains("xps") OrElse s.Contains("fax")
+    End Function
+
     ''' <summary>What to do about the printer's state, in one short sentence; "" when there is nothing to do.</summary>
     Public Function PrinterAdvice(statusText As String, stuck As Boolean) As String
         Dim s As String = If(statusText, "")
         If s.StartsWith("Offline", StringComparison.Ordinal) Then Return "Switch it on and check the cable."
         Select Case s
+            Case "Not plugged in" : Return "Switch it on and plug in its cable."
+            Case "Bluetooth is off" : Return "Turn on Bluetooth on this laptop."
             Case "Not connected" : Return "Switch it on and bring it closer. Bluetooth must be on."
             Case "Out of paper" : Return "Put in a new paper roll."
             Case "Paper is low" : Return "Keep a new paper roll ready."

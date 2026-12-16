@@ -174,9 +174,7 @@ Public Module BluetoothPrinter
                 Thread.Sleep(400)
             End Try
         Next
-        Throw New InvalidOperationException(If(lastError = 10047 OrElse lastError = 10050 OrElse lastError = 10044,
-                                               "Bluetooth is off on this laptop. Turn it on, then try again.",
-                                               "The Bluetooth printer does not answer. Switch it on and bring it closer."))
+        Throw New PrinterProblemException(DeviceRules.PrintProblem(If(lastError = 10047 OrElse lastError = 10050 OrElse lastError = 10044, "Bluetooth is off", "Not connected")))
     End Function
 
     ''' <summary>The printer's answer about its paper (DLE EOT 4), -1 when it stays silent.</summary>
@@ -192,7 +190,7 @@ Public Module BluetoothPrinter
         End Try
     End Function
 
-    ''' <summary>The state for the Devices screen: "Ready", "Out of paper", "Paper is low" or "Not connected". Prints nothing.</summary>
+    ''' <summary>The state for the Devices screen: "Ready", "Out of paper", "Paper is low", "Not connected" or "Bluetooth is off". Prints nothing.</summary>
     Public Function State(d As BluetoothDevice, ByRef paper As String) As String
         paper = ""
         SyncLock turn
@@ -200,8 +198,8 @@ Public Module BluetoothPrinter
                 Using s As Socket = Connect(d.Address)
                     paper = DeviceRules.PaperFromReplies(AskPaper(s), -1)
                 End Using
-            Catch ex As InvalidOperationException
-                Return "Not connected"
+            Catch ex As PrinterProblemException
+                Return If(ex.Message = DeviceRules.PrintProblem("Bluetooth is off"), "Bluetooth is off", "Not connected")
             End Try
         End SyncLock
         Return If(paper = "Out of paper" OrElse paper = "Paper is low", paper, "Ready")
@@ -210,7 +208,7 @@ Public Module BluetoothPrinter
     ''' <summary>Sends bytes to the saved Bluetooth printer. Throws, with a plain reason, when it cannot.</summary>
     Public Sub Send(bytes As Byte(), needsPaper As Boolean)
         Dim d As BluetoothDevice = Saved
-        If d Is Nothing Then Throw New InvalidOperationException("No Bluetooth printer is set up. Find it in Utilities > Devices.")
+        If d Is Nothing Then Throw New PrinterProblemException(DeviceRules.PrintProblem("No receipt printer"))
         SendTo(d, bytes, needsPaper)
     End Sub
 
@@ -219,7 +217,7 @@ Public Module BluetoothPrinter
         SyncLock turn
             Using s As Socket = Connect(d.Address)
                 If needsPaper AndAlso DeviceRules.PaperFromReplies(AskPaper(s), -1) = "Out of paper" Then
-                    Throw New InvalidOperationException("The printer is out of paper. Put in a new roll, then print again.")
+                    Throw New PrinterProblemException(DeviceRules.PrintProblem("Out of paper"))
                 End If
                 If needsPaper Then bytes = bytes.Concat(SlipBytes.Feed).ToArray()
                 Try

@@ -23,15 +23,19 @@ Public Module PaperSensor
                                 creation As UInteger, flags As UInteger, template As IntPtr) As SafeFileHandle
     End Function
 
-    ''' <summary>"Out of paper", "Cover is open", "Paper is low", "Paper is in", or "" when the printer cannot say. Takes up to about a second.</summary>
+    ''' <summary>"Not plugged in", "Out of paper", "Cover is open", "Paper is low", "Paper is in", or "" when the printer cannot say. Takes up to about a second.</summary>
     Public Function Ask(printerName As String, port As String, driver As String) As String
-        If Not DeviceRules.LooksLikeReceiptPrinter(printerName, driver) Then Return ""
         Try
             Dim path As String = UsbPath(port)
             If path.Length = 0 Then Return ""
             ' read and write, shared with Windows, overlapped (so a silent printer cannot freeze the app)
             Using handle As SafeFileHandle = CreateFile(path, &HC0000000UI, 3UI, IntPtr.Zero, 3UI, &H40000000UI, IntPtr.Zero)
-                If handle.IsInvalid Then Return ""
+                If handle.IsInvalid Then
+                    ' Windows keeps an unplugged printer in its list and still calls it ready; the device itself is gone (2 and 3 = not found)
+                    Dim why As Integer = Marshal.GetLastWin32Error()
+                    Return If(why = 2 OrElse why = 3, "Not plugged in", "")
+                End If
+                If Not DeviceRules.LooksLikeReceiptPrinter(printerName, driver) Then Return ""
                 Using usb As New FileStream(handle, FileAccess.ReadWrite, 1, True)
                     Dim paper As Integer = Question(usb, 4)
                     If paper < 0 Then Return ""

@@ -127,6 +127,14 @@ Public Class PosForm
     Private _lastReceipt As ReceiptModel
     Private _payOpen As Boolean
     Private _receiptOpen As Boolean
+    ' while "Sale complete" is open the receipt printer is asked every few seconds: plugged in? paper?
+    Private ReadOnly _printerTimer As New Timer()
+    Private _printerAsking As Boolean
+    Private _printing As Boolean
+    Private _printerState As String = ""
+    ''' <summary>How the last press of Print went ("" = not pressed yet).</summary>
+    Private _printNote As String = ""
+    Private _printNoteIsError As Boolean
     Private _loading As Boolean
 
     Public Sub New()
@@ -152,6 +160,8 @@ Public Class PosForm
         AddHandler _liveTimer.Tick, AddressOf OnLiveTimer
         _msgTimer.Interval = 3500
         AddHandler _msgTimer.Tick, AddressOf OnMsgTimer
+        _printerTimer.Interval = 4000
+        AddHandler _printerTimer.Tick, AddressOf OnPrinterTimer
         _tick.Interval = 1000
         AddHandler _tick.Tick, AddressOf OnClockTick
     End Sub
@@ -806,7 +816,8 @@ Public Class PosForm
         _paper.Location = New Point(Theme.S(10), Theme.S(112))
 
         _lblRecMsg.AutoSize = False
-        _lblRecMsg.Font = Theme.FontSmall
+        _lblRecMsg.Font = Theme.MakeFont("Segoe UI", 11.5F)
+        _lblRecMsg.TextAlign = ContentAlignment.MiddleLeft
         _lblRecMsg.ForeColor = Theme.AlertRed
 
         _btnPrint.Text = "Print receipt"
@@ -834,8 +845,10 @@ Public Class PosForm
         Dim bottomH As Integer = Theme.S(64)
         _btnPrint.SetBounds(Theme.S(20), h - Theme.S(16) - bottomH, (w - Theme.S(50)) \ 2, bottomH)
         _btnNew.SetBounds(Theme.S(20) + (w - Theme.S(50)) \ 2 + Theme.S(10), h - Theme.S(16) - bottomH, (w - Theme.S(50)) \ 2, bottomH)
-        _lblRecMsg.SetBounds(Theme.S(20), h - Theme.S(16) - bottomH - Theme.S(24), w - Theme.S(40), Theme.S(22))
-        _paper.SetBounds(Theme.S(10), Theme.S(112), w - Theme.S(20), Math.Max(Theme.S(120), h - Theme.S(112) - Theme.S(16) - bottomH - Theme.S(30)))
+        ' two lines: the printer's state, with what to do about it
+        Dim msgH As Integer = _lblRecMsg.Font.Height * 2 + Theme.S(4)
+        _lblRecMsg.SetBounds(Theme.S(20), _btnPrint.Top - Theme.S(6) - msgH, w - Theme.S(40), msgH)
+        _paper.SetBounds(Theme.S(10), Theme.S(112), w - Theme.S(20), Math.Max(Theme.S(120), _lblRecMsg.Top - Theme.S(6) - Theme.S(112)))
     End Sub
 
     ' ------------------------------------------------------------------ start / data
@@ -1826,32 +1839,92 @@ Public Class PosForm
         Else
             _lblRecChange.Text = outcome.ReceiptNo
         End If
-        _lblRecMsg.Text = ""
+        _printNote = ""
+        _printNoteIsError = False
+        _printerState = ""
+        _lblRecMsg.ForeColor = Theme.TextMuted
+        _lblRecMsg.Text = "Checking the printer..."
 
         ResetSale()
         LoadTiles()
         LoadStats()
 
         _receiptOpen = True
+        _printerTimer.Start()
+        AskPrinter()
         _slide.SlideIn(_receiptPanel, _right)
     End Sub
 
     Private Async Sub OnPrintClicked(sender As Object, e As EventArgs)
-        If _lastReceipt Is Nothing Then Return
+        If _lastReceipt Is Nothing OrElse _printing Then Return
         Dim receipt As ReceiptModel = _lastReceipt
+        _printing = True
         _btnPrint.Enabled = False
         _lblRecMsg.ForeColor = Theme.TextMuted
         _lblRecMsg.Text = "Printing..."
+        Dim note As String = "Sent to the printer."
+        Dim isError As Boolean = False
+        Dim problem As String = ""
         Try
-            Await Task.Run(Sub() ReceiptRenderer.PrintReceipt(receipt))          ' a Bluetooth printer takes a few seconds
-            _lblRecMsg.ForeColor = Color.FromArgb(22, 130, 60)
-            _lblRecMsg.Text = "Sent to the printer."
+            Await Task.Run(Sub() ReceiptRenderer.PrintReceipt(receipt))          ' checks the printer first; a Bluetooth printer takes a few seconds
+        Catch ex As PrinterProblemException
+            note = ""
+            problem = ex.Message
         Catch ex As Exception
-            _lblRecMsg.ForeColor = Theme.AlertRed
-            _lblRecMsg.Text = "Could not print: " & ex.Message
+            note = "Could not print: " & ex.Message
+            isError = True
         Finally
+            _printing = False
             _btnPrint.Enabled = True
         End Try
+        If receipt IsNot _lastReceipt OrElse IsDisposed Then Return          ' the next sale is already on the screen
+        _printNote = note
+        _printNoteIsError = isError
+        If problem.Length > 0 Then
+            _lblRecMsg.ForeColor = Theme.AlertRed
+            _lblRecMsg.Text = "Not printed. " & problem
+        Else
+            _printerState = ""          ' what was known before the print says nothing about it now
+            ShowPrinterLine()
+        End If
+    End Sub
+
+    Private Sub OnPrinterTimer(sender As Object, e As EventArgs)
+        ' a Bluetooth printer is connected to for every question: once it has answered well it is left alone until the next print
+        If _printerState.Length > 0 AndAlso DeviceRules.PrintProblem(_printerState).Length = 0 AndAlso BluetoothPrinter.IsBluetooth(LocalDevices.ReceiptPrinter) Then Return
+        AskPrinter()
+    End Sub
+
+    ''' <summary>Asks the receipt printer in the background and shows the answer. Prints nothing.</summary>
+    Private Async Sub AskPrinter()
+        If _printerAsking OrElse _printing OrElse Not _receiptOpen Then Return
+        _printerAsking = True
+        Dim state As String = ""
+        Try
+            state = Await Task.Run(Function() PrinterTools.ReceiptPrinterState())
+        Catch
+            ' no answer: nothing is shown
+        Finally
+            _printerAsking = False
+        End Try
+        If IsDisposed OrElse Not _receiptOpen OrElse _printing Then Return
+        _printerState = state
+        ShowPrinterLine()
+    End Sub
+
+    ''' <summary>One message above the buttons: a printer problem first, then how the print went and that the printer is ready.</summary>
+    Private Sub ShowPrinterLine()
+        Dim problem As String = DeviceRules.PrintProblem(_printerState)
+        If problem.Length > 0 Then
+            _lblRecMsg.ForeColor = Theme.AlertRed
+            _lblRecMsg.Text = problem
+        ElseIf _printNoteIsError Then
+            _lblRecMsg.ForeColor = Theme.AlertRed
+            _lblRecMsg.Text = _printNote
+        Else
+            _lblRecMsg.ForeColor = Color.FromArgb(22, 130, 60)
+            _lblRecMsg.Text = (_printNote & " " & DeviceRules.PrinterReadyText(_printerState)).Trim()
+        End If
     End Sub
 
     Private Sub OnNewSale(sender As Object, e As EventArgs)
@@ -1863,6 +1936,7 @@ Public Class PosForm
         _saleToken = Guid.NewGuid().ToString("N")
         _receiptOpen = False
         _payOpen = False
+        _printerTimer.Stop()
         _payPanel.Visible = False
         _payPanel.Left = _right.ClientSize.Width
         _slide.SlideOut(_receiptPanel, _right)
@@ -2008,6 +2082,7 @@ Public Class PosForm
             _searchTimer.Dispose()
             _liveTimer.Dispose()
             _msgTimer.Dispose()
+            _printerTimer.Dispose()
             _slide.Dispose()
         End If
         MyBase.Dispose(disposing)

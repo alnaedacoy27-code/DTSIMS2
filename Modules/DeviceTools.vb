@@ -10,6 +10,15 @@ Imports System.IO.Ports
 Imports System.Management
 Imports System.Text.RegularExpressions
 
+''' <summary>The printer itself is the reason a print did not go out (off, unplugged, no paper...); the message says what to do.</summary>
+Public Class PrinterProblemException
+    Inherits InvalidOperationException
+
+    Public Sub New(message As String)
+        MyBase.New(message)
+    End Sub
+End Class
+
 Public Class PrinterInfo
     Public Property Name As String = ""
     Public Property IsDefault As Boolean
@@ -88,16 +97,27 @@ Public Module LocalDevices
         End Set
     End Property
 
-    ''' <summary>Points a print job at the chosen receipt printer, when it is still installed.</summary>
-    Public Sub ApplyReceiptPrinter(doc As PrintDocument)
+    ''' <summary>
+    ''' The Windows printer receipts go to: the chosen one while it is installed, otherwise the Windows default.
+    ''' "" when that default only makes files (PDF, OneNote...): a receipt would vanish into a file.
+    ''' </summary>
+    Public Function ReceiptPrinterInUse() As String
         Dim name As String = ReceiptPrinter
-        If name.Length = 0 Then Return
-        For Each p As String In PrinterSettings.InstalledPrinters
-            If String.Equals(p, name, StringComparison.OrdinalIgnoreCase) Then
-                doc.PrinterSettings.PrinterName = p
-                Return
-            End If
-        Next
+        If name.Length > 0 Then
+            For Each p As String In PrinterSettings.InstalledPrinters
+                If String.Equals(p, name, StringComparison.OrdinalIgnoreCase) Then Return p
+            Next
+        End If
+        Dim standard As New PrinterSettings()
+        If Not standard.IsValid OrElse DeviceRules.IsFilePrinter(standard.PrinterName) Then Return ""
+        Return standard.PrinterName
+    End Function
+
+    ''' <summary>Points a print job at the receipt printer. Throws when there is none.</summary>
+    Public Sub ApplyReceiptPrinter(doc As PrintDocument)
+        Dim name As String = ReceiptPrinterInUse()
+        If name.Length = 0 Then Throw New PrinterProblemException(DeviceRules.PrintProblem("No receipt printer"))
+        doc.PrinterSettings.PrinterName = name
     End Sub
 
 End Module
@@ -170,7 +190,7 @@ Public Module PrinterTools
             If p.IsBluetooth Then Continue For
             If p.StatusText.StartsWith("Offline", StringComparison.Ordinal) OrElse Not DeviceRules.MayAskAboutPaper(p.Jobs, p.OldestJobMinutes) Then Continue For
             p.Paper = PaperSensor.Ask(p.Name, p.Port, p.Driver)
-            If p.Paper = "Out of paper" OrElse p.Paper = "Cover is open" OrElse p.Paper = "Paper is low" Then
+            If p.Paper = "Out of paper" OrElse p.Paper = "Cover is open" OrElse p.Paper = "Paper is low" OrElse p.Paper = "Not plugged in" Then
                 ' the printer knows better than Windows
                 p.StatusText = p.Paper
                 p.IsReady = (p.Paper = "Paper is low")
@@ -192,26 +212,54 @@ Public Module PrinterTools
     End Sub
 
     ''' <summary>
-    ''' Stops a receipt or label before it is sent when the printer says it has no paper or its cover is open: otherwise it
-    ''' waits in Windows and comes out later, by surprise. A printer that cannot say is printed on as always.
+    ''' The state of one Windows printer, asked from the printer itself: "Not plugged in", "Out of paper", "Cover is open",
+    ''' "Paper is low", "Paper is in", "Printing" while a print is going out, or "" when it cannot say. Never throws.
     ''' </summary>
-    Public Sub StopIfNoPaper(printerName As String)
+    Public Function StateOf(printerName As String) As String
         Dim p As New PrinterInfo() With {.Name = printerName}
         Try
             Using k As Microsoft.Win32.RegistryKey = Microsoft.Win32.Registry.LocalMachine.OpenSubKey("SYSTEM\CurrentControlSet\Control\Print\Printers\" & printerName)
-                If k Is Nothing Then Return
+                If k Is Nothing Then Return ""
                 p.Port = Convert.ToString(k.GetValue("Port"))
                 p.Driver = Convert.ToString(k.GetValue("Printer Driver"))
             End Using
-            If Not p.Port.StartsWith("USB", StringComparison.OrdinalIgnoreCase) Then Return
+            If Regex.IsMatch(p.Port, "^COM\d+:?$", RegexOptions.IgnoreCase) Then
+                ' a numbered port that is gone: a Bluetooth printer of Windows that was paired again, or a pulled cable
+                Return If(Array.IndexOf(SerialPort.GetPortNames(), p.Port.TrimEnd(":"c).ToUpperInvariant()) < 0, "Not plugged in", "")
+            End If
+            If Not p.Port.StartsWith("USB", StringComparison.OrdinalIgnoreCase) Then Return ""
             CountJobs(New List(Of PrinterInfo) From {p})
-            If Not DeviceRules.MayAskAboutPaper(p.Jobs, p.OldestJobMinutes) Then Return
-            p.Paper = PaperSensor.Ask(p.Name, p.Port, p.Driver)
+            If Not DeviceRules.MayAskAboutPaper(p.Jobs, p.OldestJobMinutes) Then Return "Printing"
+            Return PaperSensor.Ask(p.Name, p.Port, p.Driver)
         Catch
-            Return          ' the check must never stop a receipt by itself
+            Return ""          ' the check must never stop a receipt by itself
         End Try
-        If p.Paper = "Out of paper" Then Throw New InvalidOperationException("The printer is out of paper. Put in a new roll, then print again.")
-        If p.Paper = "Cover is open" Then Throw New InvalidOperationException("The printer's cover is open. Close it, then print again.")
+    End Function
+
+    ''' <summary>The state of the printer receipts go to on this laptop (see StateOf; also "Not connected", "Bluetooth is off", "No receipt printer"). Slow: not on the screen thread.</summary>
+    Public Function ReceiptPrinterState() As String
+        Try
+            If BluetoothPrinter.IsBluetooth(LocalDevices.ReceiptPrinter) Then
+                Dim d As BluetoothDevice = BluetoothPrinter.Saved
+                If d Is Nothing Then Return "No receipt printer"
+                Dim paper As String = ""
+                Dim state As String = BluetoothPrinter.State(d, paper)
+                Return If(paper.Length > 0, paper, state)
+            End If
+            Dim name As String = LocalDevices.ReceiptPrinterInUse()
+            Return If(name.Length = 0, "No receipt printer", StateOf(name))
+        Catch
+            Return ""
+        End Try
+    End Function
+
+    ''' <summary>
+    ''' Stops a receipt or label before it is sent when the printer is unplugged, has no paper or its cover is open: otherwise
+    ''' it waits in Windows and comes out later, by surprise. A printer that cannot say is printed on as always.
+    ''' </summary>
+    Public Sub StopIfCannotPrint(printerName As String)
+        Dim problem As String = DeviceRules.PrintProblem(StateOf(printerName))
+        If problem.Length > 0 Then Throw New PrinterProblemException(problem)
     End Sub
 
     ''' <summary>Fills in how many prints wait for each printer and how long the oldest has waited.</summary>
@@ -258,7 +306,7 @@ Public Module PrinterTools
                     DrawTestSlip(e.Graphics, shopName, printerName)
                     e.HasMorePages = False
                 End Sub
-            StopIfNoPaper(printerName)
+            StopIfCannotPrint(printerName)
             doc.Print()
         End Using
     End Sub
