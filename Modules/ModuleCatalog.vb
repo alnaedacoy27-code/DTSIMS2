@@ -56,7 +56,7 @@ Public Module ModuleCatalog
         l.Add(New ModuleInfo("pos", "Transactions", "POS", "Point of sale: ring up customers", Keys.F2))
         l.Add(New ModuleInfo("delivery", "Transactions", "Delivery Management", "Receive supplier deliveries into inventory", Keys.Alt Or Keys.D))
 
-        l.Add(New ModuleInfo("vat", "Settings", "VAT", "VAT name and percentage"))
+        l.Add(New ModuleInfo("vat", "Settings", "VAT", "VAT rate, and the shop and BIR details on receipts"))
         l.Add(New ModuleInfo("stock_threshold", "Settings", "Stock Threshold", "Minimum stock warning levels"))
         l.Add(New ModuleInfo("database_settings", "Settings", "Database Settings", "Backup, restore, backup folder and system reset"))
         l.Add(New ModuleInfo("permissions", "Settings", "Permission Maintenance", "Which roles and users can open each module"))

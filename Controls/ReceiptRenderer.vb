@@ -24,10 +24,7 @@ Public Class ReceiptLine
 End Class
 
 Public Class ReceiptModel
-    Public Property ShopName As String = "DARWIN TRADING"
-    Public Property ShopAddress As String = ""
-    Public Property ShopContact As String = ""
-    Public Property ShopTin As String = ""
+    Public Property Shop As New ShopDetails()
     Public Property ReceiptNo As String = ""
     Public Property SoldAt As DateTime = DateTime.Now
     Public Property CashierName As String = ""
@@ -138,6 +135,19 @@ Public Module ReceiptRenderer
             Y += h
         End Sub
 
+        ''' <summary>A label with an empty line to write on.</summary>
+        Public Sub Blank(label As String)
+            Y += 5
+            Dim h As Single = Normal.GetHeight(G)
+            If DrawIt Then
+                G.DrawString(label, Normal, Brushes.Black, 0.0F, Y)
+                Using line As New Pen(Color.Black, 0.8F)
+                    G.DrawLine(line, G.MeasureString(label, Normal).Width, Y + h, Width, Y + h)
+                End Using
+            End If
+            Y += h + 2
+        End Sub
+
         Public Sub Rule()
             Y += 3
             If DrawIt Then
@@ -170,12 +180,18 @@ Public Module ReceiptRenderer
         Try
             g.TextRenderingHint = TextRenderingHint.AntiAlias
 
-            p.Center(m.ShopName, p.Big)
-            If m.ShopAddress.Length > 0 Then p.Center(m.ShopAddress, p.Small)
-            If m.ShopContact.Length > 0 Then p.Center(m.ShopContact, p.Small)
-            If m.ShopTin.Length > 0 Then p.Center("TIN: " & m.ShopTin, p.Small)
+            Dim invoice As Boolean = ReceiptRules.IsInvoice(m.Shop, m.SoldAt, m.VatPercent)
+            p.Center(m.Shop.Name, p.Big)
+            If m.Shop.Address.Length > 0 Then p.Center(m.Shop.Address, p.Small)
+            If m.Shop.Contact.Length > 0 Then p.Center(m.Shop.Contact, p.Small)
+            Dim tin As String = ReceiptRules.TinLine(m.Shop)
+            If tin.Length > 0 Then p.Center(tin, p.Small)
+            If invoice Then
+                p.Center("MIN: " & m.Shop.Min, p.Small)
+                p.Center("SN: " & m.Shop.SerialNo, p.Small)
+            End If
             p.Rule()
-            p.Center("SALES RECEIPT", p.Bold)
+            If invoice Then p.Center("SALES INVOICE", p.Big) Else p.Center("SALES RECEIPT", p.Bold)
             If m.IsReprint Then
                 p.Center("*** REPRINT / COPY ***", p.Bold)
                 p.Center("Printed " & DateTime.Now.ToString("MMM d, yyyy h:mm tt", CultureInfo.InvariantCulture), p.Small)
@@ -184,6 +200,14 @@ Public Module ReceiptRenderer
             p.Row("No: " & m.ReceiptNo, "", p.Normal)
             p.Row("Date: " & m.SoldAt.ToString("MMM d, yyyy"), m.SoldAt.ToString("h:mm tt"), p.Normal)
             If m.CashierName.Length > 0 Then p.Row("Cashier: " & m.CashierName, "", p.Normal)
+            If invoice Then
+                ' lines to write on by hand: only a buyer who claims VAT needs the address and TIN
+                p.Blank("Sold to:")
+                If m.Total >= ReceiptRules.BuyerDetailsFrom Then
+                    p.Blank("Address:")
+                    p.Blank("TIN:")
+                End If
+            End If
             p.Rule()
 
             For Each l As ReceiptLine In m.Lines
@@ -226,6 +250,14 @@ Public Module ReceiptRenderer
                 p.Center("Special price approved by " & m.ApprovedBy, p.Small)
                 p.Gap(2)
             End If
+            If invoice Then
+                p.Center("PTU No.: " & m.Shop.PtuNo, p.Small)
+                p.Center("Date issued: " & ReceiptRules.DateText(m.Shop.PtuDate), p.Small)
+                If m.Shop.Supplier.Length > 0 Then p.Center(m.Shop.Supplier, p.Small)
+            Else
+                p.Center(ReceiptRules.NotValidNotice, p.Bold)
+            End If
+            p.Gap(4)
             p.Center("Thank you! Please come again.", p.Normal)
             p.Gap(10)
             Return p.Y

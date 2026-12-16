@@ -282,6 +282,7 @@ Public Class MainMenuForm
 
         If _posMode Then ExitPosMode()
 
+        RunLog.Write("opening " & info.Title)
         Dim frm As Form = CreateModuleForm(info)
         frm.TopLevel = False
         frm.FormBorderStyle = FormBorderStyle.None
@@ -305,6 +306,7 @@ Public Class MainMenuForm
             AddHandler pos.ExitRequested, AddressOf OnPosExit
             EnterPosMode()
         End If
+        RunLog.Write("opened " & info.Title)
     End Sub
 
     Private Sub EnterPosMode()
@@ -494,6 +496,7 @@ Public Class MainMenuForm
     End Sub
 
     Private Sub OnLiveSecurityChanged(kind As LiveSecurityEvent, detail As String)
+        RunLog.Write("account check: " & kind.ToString())
         Select Case kind
             Case LiveSecurityEvent.SuperadminMissing
                 CloseOwnedForms()
@@ -727,6 +730,7 @@ Public Class MainMenuForm
     End Sub
 
     Protected Overrides Sub OnFormClosed(e As FormClosedEventArgs)
+        RunLog.Write("main window closed: " & e.CloseReason.ToString() & If(LoggedOut, ", logged out", "") & If(RequireSetup, ", no Superadmin", ""))
         Application.RemoveMessageFilter(Me)
         RemoveHandler ShortcutKeys.Changed, AddressOf OnShortcutsChanged
         MyBase.OnFormClosed(e)

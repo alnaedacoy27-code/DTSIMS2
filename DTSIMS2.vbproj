@@ -98,6 +98,7 @@
     <Compile Include="Modules\Theme.vb" />
     <Compile Include="Modules\TextSize.vb" />
     <Compile Include="Modules\PerfLog.vb" />
+    <Compile Include="Modules\RunLog.vb" />
     <Compile Include="Modules\ReportModel.vb" />
     <Compile Include="Modules\ReportCanvas.vb" />
     <Compile Include="Modules\ReportExport.vb" />
@@ -216,12 +217,15 @@
     <Compile Include="Forms\Settings\TextSizeForm.vb" />
     <Compile Include="Forms\Settings\ShortcutKeysForm.vb" />
     <Compile Include="Forms\Settings\VatForm.vb" />
+    <Compile Include="Forms\Settings\ReceiptDetailsDialog.vb" />
     <Compile Include="Forms\Settings\DatabaseDialogs.vb" />
     <Compile Include="Forms\Settings\DatabaseSettingsForm.vb" />
     <Compile Include="Forms\Settings\PermissionsForm.vb" />
     <Compile Include="Forms\Settings\DiscountDialogs.vb" />
     <Compile Include="Forms\Settings\DiscountsForm.vb" />
     <Compile Include="Modules\PosData.vb" />
+    <Compile Include="Modules\ReceiptRules.vb" />
+    <Compile Include="Modules\ReceiptDetailsData.vb" />
     <Compile Include="Controls\ReceiptRenderer.vb" />
     <Compile Include="Controls\PosControls.vb" />
     <Compile Include="Forms\Process\PosDialogs.vb" />

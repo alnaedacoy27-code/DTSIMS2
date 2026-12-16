@@ -1,5 +1,20 @@
 # Changes added to DTSIMS2
 
+## Receipt: the shop's address, BIR details and the right title
+
+- The shop's address is on every receipt. Settings > VAT > "Edit receipt details" (Superadmin) sets the registered name,
+  address, contact, TIN and VAT or non-VAT registration, and this computer's MIN, serial number and Permit to Use.
+- Follows BIR Revenue Regulations No. 7-2024, Section 6(B). Until all BIR details are filled in, the paper stays
+  "SALES RECEIPT" and says "THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX." After that it prints "SALES INVOICE".
+  A sale made before the permit's date stays a receipt when it is reprinted.
+- An invoice has a blank "Sold to" line, plus address and TIN lines from 1,000.00. The cashier types nothing.
+- The BIR numbers belong to one computer: reprint an invoice on the computer that made the sale.
+
+## The program writes down why it closed
+
+- `%APPDATA%\DTSIMS2\run.log` has every start, the screens opened, errors, and how the program ended.
+- An unexpected error now shows a message instead of the program just disappearing.
+
 ## POS: no more freezing
 
 - The product list is one control that draws only the cards in view. Before, every search, scan, sale and live refresh threw

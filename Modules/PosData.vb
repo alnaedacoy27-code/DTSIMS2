@@ -192,10 +192,7 @@ Public Module PosRepository
 
         Dim r As DataRow = sale.Rows(0)
         Dim m As New ReceiptModel()
-        m.ShopName = ShopSetting("shop_name", "DARWIN TRADING")
-        m.ShopAddress = ShopSetting("shop_address", "")
-        m.ShopContact = ShopSetting("shop_contact", "")
-        m.ShopTin = ShopSetting("shop_tin", "")
+        m.Shop = ReceiptDetailsRepository.Load()
         m.ReceiptNo = r("receipt_no").ToString()
         m.SoldAt = Convert.ToDateTime(r("created_at"))
         m.CashierName = If(r("cashier_name") Is DBNull.Value, "", r("cashier_name").ToString())

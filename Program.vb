@@ -7,6 +7,7 @@ Public Module Program
 
     <STAThread()>
     Public Sub Main()
+        RunLog.Start()
         PerfLog.Mark("---- app started")
         Application.EnableVisualStyles()
         Application.SetCompatibleTextRenderingDefault(False)
