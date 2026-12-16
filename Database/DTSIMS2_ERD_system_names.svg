@@ -1,0 +1,578 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2820 1930" width="2820" height="1930" font-family="Segoe UI, Arial, sans-serif"><rect width="100%" height="100%" fill="#fff"/>
+<text x="40" y="44" font-size="28" fill="#800000" font-weight="700" text-anchor="start">Darwin Trading (DTSIMS2) - Entity Relationship Diagram</text>
+<text x="40" y="70" font-size="15" fill="#555" font-weight="400" text-anchor="start">Database dtsims2_db (MySQL 8, schema version 16). 17 Dec 2026. 24 tables, 17 foreign keys. Big name: what it is in the system. Small name: the real table in the database. The thick line is the path of a product: supplier, delivery, stock, sale, customer.</text>
+<rect x="20" y="92" width="1127" height="1048" rx="12" fill="#f7f8fa"/>
+<text x="38" y="122" font-size="19" fill="#800000" font-weight="700" text-anchor="start">1. Comes in</text>
+<text x="38" y="145" font-size="14" fill="#444" font-weight="400" text-anchor="start">A delivery is typed as a draft batch, then sent to inventory.</text>
+<text x="38" y="164" font-size="14" fill="#444" font-weight="400" text-anchor="start">Sending it adds the pieces or kilos to the stock.</text>
+<rect x="1155" y="92" width="392" height="1048" rx="12" fill="#fdf4f3"/>
+<text x="1173" y="122" font-size="19" fill="#800000" font-weight="700" text-anchor="start">2. In stock</text>
+<text x="1173" y="145" font-size="14" fill="#444" font-weight="400" text-anchor="start">qty_on_hand is the stock right now.</text>
+<rect x="1555" y="92" width="1245" height="1048" rx="12" fill="#f7f8fa"/>
+<text x="1573" y="122" font-size="19" fill="#800000" font-weight="700" text-anchor="start">3. Goes out</text>
+<text x="1573" y="145" font-size="14" fill="#444" font-weight="400" text-anchor="start">A sale takes the stock from the oldest delivery first (qty_remaining).</text>
+<path d="M270 530 L440 530" fill="none" stroke="#800000" stroke-width="3"/>
+<line x1="278" y1="523" x2="278" y2="537" stroke="#800000" stroke-width="2.2"/>
+<line x1="284" y1="523" x2="284" y2="537" stroke="#800000" stroke-width="2.2"/>
+<line x1="427" y1="530" x2="440" y2="538" stroke="#800000" stroke-width="2.2"/>
+<line x1="427" y1="530" x2="440" y2="522" stroke="#800000" stroke-width="2.2"/>
+<circle cx="421" cy="530" r="5" fill="#fff" stroke="#800000" stroke-width="2.2"/>
+<polygon points="305.0,530 355.0,507 405.0,530 355.0,553" fill="#fff1f0" stroke="#800000" stroke-width="1.6"/>
+<text x="355.0" y="534.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">supplies</text>
+<text x="296" y="516" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<text x="414" y="516" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<path d="M670 530 L840 530" fill="none" stroke="#800000" stroke-width="3"/>
+<line x1="678" y1="523" x2="678" y2="537" stroke="#800000" stroke-width="2.2"/>
+<line x1="684" y1="523" x2="684" y2="537" stroke="#800000" stroke-width="2.2"/>
+<line x1="827" y1="530" x2="840" y2="538" stroke="#800000" stroke-width="2.2"/>
+<line x1="827" y1="530" x2="840" y2="522" stroke="#800000" stroke-width="2.2"/>
+<circle cx="821" cy="530" r="5" fill="#fff" stroke="#800000" stroke-width="2.2"/>
+<polygon points="705.0,530 755.0,507 805.0,530 755.0,553" fill="#fff1f0" stroke="#800000" stroke-width="1.6"/>
+<text x="755.0" y="534.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">contains</text>
+<text x="696" y="516" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<text x="814" y="516" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<path d="M1070 530 L1240 530" fill="none" stroke="#800000" stroke-width="3"/>
+<line x1="1083" y1="530" x2="1070" y2="522" stroke="#800000" stroke-width="2.2"/>
+<line x1="1083" y1="530" x2="1070" y2="538" stroke="#800000" stroke-width="2.2"/>
+<circle cx="1089" cy="530" r="5" fill="#fff" stroke="#800000" stroke-width="2.2"/>
+<line x1="1232" y1="537" x2="1232" y2="523" stroke="#800000" stroke-width="2.2"/>
+<line x1="1226" y1="537" x2="1226" y2="523" stroke="#800000" stroke-width="2.2"/>
+<polygon points="1105.0,530 1155.0,507 1205.0,530 1155.0,553" fill="#fff1f0" stroke="#800000" stroke-width="1.6"/>
+<text x="1155.0" y="534.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">received as</text>
+<text x="1096" y="516" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<text x="1214" y="516" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<path d="M1470 530 L1640 530" fill="none" stroke="#800000" stroke-width="3"/>
+<line x1="1478" y1="523" x2="1478" y2="537" stroke="#800000" stroke-width="2.2"/>
+<line x1="1484" y1="523" x2="1484" y2="537" stroke="#800000" stroke-width="2.2"/>
+<line x1="1627" y1="530" x2="1640" y2="538" stroke="#800000" stroke-width="2.2"/>
+<line x1="1627" y1="530" x2="1640" y2="522" stroke="#800000" stroke-width="2.2"/>
+<circle cx="1621" cy="530" r="5" fill="#fff" stroke="#800000" stroke-width="2.2"/>
+<polygon points="1505.0,530 1555.0,507 1605.0,530 1555.0,553" fill="#fff1f0" stroke="#800000" stroke-width="1.6"/>
+<text x="1555.0" y="534.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">sold as</text>
+<text x="1496" y="516" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<text x="1614" y="516" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<path d="M1870 530 L2040 530" fill="none" stroke="#800000" stroke-width="3"/>
+<line x1="1883" y1="530" x2="1870" y2="522" stroke="#800000" stroke-width="2.2"/>
+<line x1="1883" y1="530" x2="1870" y2="538" stroke="#800000" stroke-width="2.2"/>
+<line x1="1887" y1="523" x2="1887" y2="537" stroke="#800000" stroke-width="2.2"/>
+<line x1="2032" y1="537" x2="2032" y2="523" stroke="#800000" stroke-width="2.2"/>
+<line x1="2026" y1="537" x2="2026" y2="523" stroke="#800000" stroke-width="2.2"/>
+<polygon points="1905.0,530 1955.0,507 2005.0,530 1955.0,553" fill="#fff1f0" stroke="#800000" stroke-width="1.6"/>
+<text x="1955.0" y="534.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">contains</text>
+<text x="1896" y="516" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<text x="2014" y="516" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<path d="M2270 530 L2440 530" fill="none" stroke="#800000" stroke-width="3"/>
+<line x1="2283" y1="530" x2="2270" y2="522" stroke="#800000" stroke-width="2.2"/>
+<line x1="2283" y1="530" x2="2270" y2="538" stroke="#800000" stroke-width="2.2"/>
+<circle cx="2289" cy="530" r="5" fill="#fff" stroke="#800000" stroke-width="2.2"/>
+<line x1="2432" y1="537" x2="2432" y2="523" stroke="#800000" stroke-width="2.2"/>
+<circle cx="2423" cy="530" r="5" fill="#fff" stroke="#800000" stroke-width="2.2"/>
+<polygon points="2305.0,530 2355.0,507 2405.0,530 2355.0,553" fill="#fff1f0" stroke="#800000" stroke-width="1.6"/>
+<text x="2355.0" y="534.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">makes</text>
+<text x="2296" y="516" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<text x="2414" y="516" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<path d="M1355 286 L1355 440" fill="none" stroke="#444" stroke-width="1.6"/>
+<line x1="1362" y1="294" x2="1348" y2="294" stroke="#444" stroke-width="1.6"/>
+<line x1="1362" y1="300" x2="1348" y2="300" stroke="#444" stroke-width="1.6"/>
+<line x1="1355" y1="427" x2="1347" y2="440" stroke="#444" stroke-width="1.6"/>
+<line x1="1355" y1="427" x2="1363" y2="440" stroke="#444" stroke-width="1.6"/>
+<circle cx="1355" cy="421" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="1305,356 1355,333 1405,356 1355,379" fill="#fff1f0" stroke="#800000" stroke-width="1.6"/>
+<text x="1355" y="360.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">groups</text>
+<text x="1370" y="329" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<text x="1370" y="394" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<path d="M1355 760 L1355 890" fill="none" stroke="#444" stroke-width="1.6"/>
+<line x1="1362" y1="768" x2="1348" y2="768" stroke="#444" stroke-width="1.6"/>
+<line x1="1362" y1="774" x2="1348" y2="774" stroke="#444" stroke-width="1.6"/>
+<line x1="1355" y1="877" x2="1347" y2="890" stroke="#444" stroke-width="1.6"/>
+<line x1="1355" y1="877" x2="1363" y2="890" stroke="#444" stroke-width="1.6"/>
+<circle cx="1355" cy="871" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="1305,818 1355,795 1405,818 1355,841" fill="#fff1f0" stroke="#800000" stroke-width="1.6"/>
+<text x="1355" y="822.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">moves</text>
+<text x="1370" y="791" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<text x="1370" y="856" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<path d="M1355 1122 L1355 1270" fill="none" stroke="#444" stroke-width="1.6" stroke-dasharray="7 5"/>
+<line x1="1355" y1="1135" x2="1363" y2="1122" stroke="#444" stroke-width="1.6"/>
+<line x1="1355" y1="1135" x2="1347" y2="1122" stroke="#444" stroke-width="1.6"/>
+<circle cx="1355" cy="1141" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<line x1="1348" y1="1262" x2="1362" y2="1262" stroke="#444" stroke-width="1.6"/>
+<circle cx="1355" cy="1253" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="1305,1190 1355,1167 1405,1190 1355,1213" fill="#fff1f0" stroke="#800000" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1355" y="1194.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">records</text>
+<text x="1370" y="1163" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<text x="1370" y="1228" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<path d="M485 672 L485 1270" fill="none" stroke="#444" stroke-width="1.6"/>
+<line x1="485" y1="685" x2="493" y2="672" stroke="#444" stroke-width="1.6"/>
+<line x1="485" y1="685" x2="477" y2="672" stroke="#444" stroke-width="1.6"/>
+<circle cx="485" cy="691" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<line x1="478" y1="1262" x2="492" y2="1262" stroke="#444" stroke-width="1.6"/>
+<circle cx="485" cy="1253" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="435,760 485,737 535,760 485,783" fill="#fff1f0" stroke="#800000" stroke-width="1.6"/>
+<text x="485" y="764.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">creates</text>
+<text x="500" y="733" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<text x="500" y="798" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<path d="M555 672 L555 1270" fill="none" stroke="#444" stroke-width="1.6"/>
+<line x1="555" y1="685" x2="563" y2="672" stroke="#444" stroke-width="1.6"/>
+<line x1="555" y1="685" x2="547" y2="672" stroke="#444" stroke-width="1.6"/>
+<circle cx="555" cy="691" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<line x1="548" y1="1262" x2="562" y2="1262" stroke="#444" stroke-width="1.6"/>
+<circle cx="555" cy="1253" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="505,860 555,837 605,860 555,883" fill="#fff1f0" stroke="#800000" stroke-width="1.6"/>
+<text x="555" y="864.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">sends</text>
+<text x="570" y="833" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<text x="570" y="898" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<path d="M2155 716 L2155 1270" fill="none" stroke="#444" stroke-width="1.6"/>
+<line x1="2155" y1="729" x2="2163" y2="716" stroke="#444" stroke-width="1.6"/>
+<line x1="2155" y1="729" x2="2147" y2="716" stroke="#444" stroke-width="1.6"/>
+<circle cx="2155" cy="735" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<line x1="2148" y1="1262" x2="2162" y2="1262" stroke="#444" stroke-width="1.6"/>
+<circle cx="2155" cy="1253" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="2105,780 2155,757 2205,780 2155,803" fill="#fff1f0" stroke="#800000" stroke-width="1.6"/>
+<text x="2155" y="784.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">rings up</text>
+<text x="2170" y="753" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<text x="2170" y="818" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<path d="M2225 716 L2225 1270" fill="none" stroke="#444" stroke-width="1.6"/>
+<line x1="2225" y1="729" x2="2233" y2="716" stroke="#444" stroke-width="1.6"/>
+<line x1="2225" y1="729" x2="2217" y2="716" stroke="#444" stroke-width="1.6"/>
+<circle cx="2225" cy="735" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<line x1="2218" y1="1262" x2="2232" y2="1262" stroke="#444" stroke-width="1.6"/>
+<circle cx="2225" cy="1253" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="2175,880 2225,857 2275,880 2225,903" fill="#fff1f0" stroke="#800000" stroke-width="1.6"/>
+<text x="2225" y="884.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">approves</text>
+<text x="2240" y="853" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<text x="2240" y="918" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<path d="M625 672 L625 1010 L1240 1010" fill="none" stroke="#444" stroke-width="1.6" stroke-dasharray="7 5"/>
+<line x1="632" y1="680" x2="618" y2="680" stroke="#444" stroke-width="1.6"/>
+<circle cx="625" cy="689" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<line x1="1227" y1="1010" x2="1240" y2="1018" stroke="#444" stroke-width="1.6"/>
+<line x1="1227" y1="1010" x2="1240" y2="1002" stroke="#444" stroke-width="1.6"/>
+<circle cx="1221" cy="1010" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="905,1010 955,987 1005,1010 955,1033" fill="#fff1f0" stroke="#800000" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="955" y="1014.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">adds</text>
+<text x="893" y="1000" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<text x="1017" y="1000" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<path d="M2085 716 L2085 1010 L1470 1010" fill="none" stroke="#444" stroke-width="1.6" stroke-dasharray="7 5"/>
+<line x1="2092" y1="724" x2="2078" y2="724" stroke="#444" stroke-width="1.6"/>
+<circle cx="2085" cy="733" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<line x1="1483" y1="1010" x2="1470" y2="1002" stroke="#444" stroke-width="1.6"/>
+<line x1="1483" y1="1010" x2="1470" y2="1018" stroke="#444" stroke-width="1.6"/>
+<circle cx="1489" cy="1010" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="1705,1010 1755,987 1805,1010 1755,1033" fill="#fff1f0" stroke="#800000" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1755" y="1014.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">takes out</text>
+<text x="1817" y="1000" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<text x="1693" y="1000" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<path d="M1870 240 L2110 240 L2110 440" fill="none" stroke="#444" stroke-width="1.6"/>
+<line x1="1878" y1="233" x2="1878" y2="247" stroke="#444" stroke-width="1.6"/>
+<circle cx="1887" cy="240" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<line x1="2110" y1="427" x2="2102" y2="440" stroke="#444" stroke-width="1.6"/>
+<line x1="2110" y1="427" x2="2118" y2="440" stroke="#444" stroke-width="1.6"/>
+<circle cx="2110" cy="421" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="1920,240 1970,217 2020,240 1970,263" fill="#fff1f0" stroke="#800000" stroke-width="1.6"/>
+<text x="1970" y="244.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">applied to</text>
+<text x="1908" y="228" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<text x="2032" y="228" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<path d="M2440 240 L2200 240 L2200 440" fill="none" stroke="#444" stroke-width="1.6" stroke-dasharray="7 5"/>
+<line x1="2432" y1="247" x2="2432" y2="233" stroke="#444" stroke-width="1.6"/>
+<circle cx="2423" cy="240" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<line x1="2200" y1="427" x2="2192" y2="440" stroke="#444" stroke-width="1.6"/>
+<line x1="2200" y1="427" x2="2208" y2="440" stroke="#444" stroke-width="1.6"/>
+<circle cx="2200" cy="421" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="2290,240 2340,217 2390,240 2340,263" fill="#fff1f0" stroke="#800000" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="2340" y="244.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">pays</text>
+<text x="2402" y="228" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<text x="2278" y="228" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<path d="M2270 630 L2355 630 L2355 800 L2440 800" fill="none" stroke="#444" stroke-width="1.6" stroke-dasharray="7 5"/>
+<line x1="2278" y1="623" x2="2278" y2="637" stroke="#444" stroke-width="1.6"/>
+<circle cx="2287" cy="630" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<line x1="2427" y1="800" x2="2440" y2="808" stroke="#444" stroke-width="1.6"/>
+<line x1="2427" y1="800" x2="2440" y2="792" stroke="#444" stroke-width="1.6"/>
+<circle cx="2421" cy="800" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="2305,715 2355,692 2405,715 2355,738" fill="#fff1f0" stroke="#800000" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="2355" y="719.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">gives</text>
+<text x="2370" y="688" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<text x="2370" y="753" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<path d="M2555 606 L2555 730" fill="none" stroke="#444" stroke-width="1.6"/>
+<line x1="2562" y1="614" x2="2548" y2="614" stroke="#444" stroke-width="1.6"/>
+<line x1="2562" y1="620" x2="2548" y2="620" stroke="#444" stroke-width="1.6"/>
+<line x1="2555" y1="717" x2="2547" y2="730" stroke="#444" stroke-width="1.6"/>
+<line x1="2555" y1="717" x2="2563" y2="730" stroke="#444" stroke-width="1.6"/>
+<circle cx="2555" cy="711" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="2505,661 2555,638 2605,661 2555,684" fill="#fff1f0" stroke="#800000" stroke-width="1.6"/>
+<text x="2555" y="665.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">earns</text>
+<text x="2570" y="634" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<text x="2570" y="699" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<path d="M2670 565 L2738 565 L2738 1030 L2670 1030" fill="none" stroke="#444" stroke-width="1.6" stroke-dasharray="7 5"/>
+<line x1="2678" y1="558" x2="2678" y2="572" stroke="#444" stroke-width="1.6"/>
+<circle cx="2687" cy="565" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<line x1="2683" y1="1030" x2="2670" y2="1022" stroke="#444" stroke-width="1.6"/>
+<line x1="2683" y1="1030" x2="2670" y2="1038" stroke="#444" stroke-width="1.6"/>
+<circle cx="2689" cy="1030" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="2688,800 2738,777 2788,800 2738,823" fill="#fff1f0" stroke="#800000" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="2738" y="804.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">receives</text>
+<text x="2753" y="773" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<text x="2753" y="838" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<path d="M1870 815 L1955 815 L1955 645 L2040 645" fill="none" stroke="#444" stroke-width="1.6" stroke-dasharray="7 5"/>
+<line x1="1878" y1="808" x2="1878" y2="822" stroke="#444" stroke-width="1.6"/>
+<circle cx="1887" cy="815" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<line x1="2027" y1="645" x2="2040" y2="653" stroke="#444" stroke-width="1.6"/>
+<line x1="2027" y1="645" x2="2040" y2="637" stroke="#444" stroke-width="1.6"/>
+<circle cx="2021" cy="645" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="1905,730 1955,707 2005,730 1955,753" fill="#fff1f0" stroke="#800000" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1955" y="734.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">taxes</text>
+<text x="1970" y="703" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<text x="1970" y="768" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<path d="M155 1392 L155 1520" fill="none" stroke="#444" stroke-width="1.6" stroke-dasharray="7 5"/>
+<line x1="155" y1="1405" x2="163" y2="1392" stroke="#444" stroke-width="1.6"/>
+<line x1="155" y1="1405" x2="147" y2="1392" stroke="#444" stroke-width="1.6"/>
+<circle cx="155" cy="1411" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<line x1="155" y1="1507" x2="147" y2="1520" stroke="#444" stroke-width="1.6"/>
+<line x1="155" y1="1507" x2="163" y2="1520" stroke="#444" stroke-width="1.6"/>
+<circle cx="155" cy="1501" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="105,1456 155,1433 205,1456 155,1479" fill="#fff1f0" stroke="#800000" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="155" y="1460.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">follows</text>
+<text x="170" y="1429" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<text x="170" y="1494" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">N</text>
+<path d="M555 1392 L555 1520" fill="none" stroke="#444" stroke-width="1.6"/>
+<line x1="562" y1="1400" x2="548" y2="1400" stroke="#444" stroke-width="1.6"/>
+<line x1="562" y1="1406" x2="548" y2="1406" stroke="#444" stroke-width="1.6"/>
+<line x1="555" y1="1507" x2="547" y2="1520" stroke="#444" stroke-width="1.6"/>
+<line x1="555" y1="1507" x2="563" y2="1520" stroke="#444" stroke-width="1.6"/>
+<circle cx="555" cy="1501" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="505,1456 555,1433 605,1456 555,1479" fill="#fff1f0" stroke="#800000" stroke-width="1.6"/>
+<text x="555" y="1460.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">has</text>
+<text x="570" y="1429" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<text x="570" y="1494" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<path d="M955 1392 L955 1520" fill="none" stroke="#444" stroke-width="1.6"/>
+<line x1="962" y1="1400" x2="948" y2="1400" stroke="#444" stroke-width="1.6"/>
+<line x1="962" y1="1406" x2="948" y2="1406" stroke="#444" stroke-width="1.6"/>
+<line x1="955" y1="1507" x2="947" y2="1520" stroke="#444" stroke-width="1.6"/>
+<line x1="955" y1="1507" x2="963" y2="1520" stroke="#444" stroke-width="1.6"/>
+<circle cx="955" cy="1501" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="905,1456 955,1433 1005,1456 955,1479" fill="#fff1f0" stroke="#800000" stroke-width="1.6"/>
+<text x="955" y="1460.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">logs in</text>
+<text x="970" y="1429" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<text x="970" y="1494" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<path d="M1355 1392 L1355 1520" fill="none" stroke="#444" stroke-width="1.6" stroke-dasharray="7 5"/>
+<line x1="1362" y1="1400" x2="1348" y2="1400" stroke="#444" stroke-width="1.6"/>
+<line x1="1362" y1="1406" x2="1348" y2="1406" stroke="#444" stroke-width="1.6"/>
+<line x1="1348" y1="1512" x2="1362" y2="1512" stroke="#444" stroke-width="1.6"/>
+<circle cx="1355" cy="1503" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="1305,1456 1355,1433 1405,1456 1355,1479" fill="#fff1f0" stroke="#800000" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1355" y="1460.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">unlocks</text>
+<text x="1370" y="1429" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<text x="1370" y="1494" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<path d="M1755 1392 L1755 1520" fill="none" stroke="#444" stroke-width="1.6"/>
+<line x1="1762" y1="1400" x2="1748" y2="1400" stroke="#444" stroke-width="1.6"/>
+<circle cx="1755" cy="1409" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<line x1="1755" y1="1507" x2="1747" y2="1520" stroke="#444" stroke-width="1.6"/>
+<line x1="1755" y1="1507" x2="1763" y2="1520" stroke="#444" stroke-width="1.6"/>
+<circle cx="1755" cy="1501" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="1705,1456 1755,1433 1805,1456 1755,1479" fill="#fff1f0" stroke="#800000" stroke-width="1.6"/>
+<text x="1755" y="1460.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">makes</text>
+<text x="1770" y="1429" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<text x="1770" y="1494" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<path d="M2155 1392 L2155 1520" fill="none" stroke="#444" stroke-width="1.6" stroke-dasharray="7 5"/>
+<line x1="2162" y1="1400" x2="2148" y2="1400" stroke="#444" stroke-width="1.6"/>
+<circle cx="2155" cy="1409" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<line x1="2155" y1="1507" x2="2147" y2="1520" stroke="#444" stroke-width="1.6"/>
+<line x1="2155" y1="1507" x2="2163" y2="1520" stroke="#444" stroke-width="1.6"/>
+<circle cx="2155" cy="1501" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<polygon points="2105,1456 2155,1433 2205,1456 2155,1479" fill="#fff1f0" stroke="#800000" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="2155" y="1460.5" font-size="12.5" fill="#111" font-weight="600" text-anchor="middle">does</text>
+<text x="2170" y="1429" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">1</text>
+<text x="2170" y="1494" font-size="15" fill="#800000" font-weight="700" text-anchor="middle">M</text>
+<text x="2440" y="1252" font-size="14" fill="#800000" font-weight="700" text-anchor="start">Stand-alone tables</text>
+<rect x="40" y="440" width="230" height="166" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="40" y="440" width="230" height="46" fill="#800000"/>
+<text x="52" y="460" font-size="16" fill="#fff" font-weight="700" text-anchor="start">Suppliers</text>
+<text x="52" y="477" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">suppliers</text>
+<text x="50" y="506" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="106" y="506" font-size="14" fill="#111" font-weight="400" text-anchor="start">id</text>
+<text x="50" y="528" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">UQ1</text>
+<text x="106" y="528" font-size="14" fill="#111" font-weight="400" text-anchor="start">company_name</text>
+<text x="50" y="550" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">UQ1</text>
+<text x="106" y="550" font-size="14" fill="#111" font-weight="400" text-anchor="start">company_address</text>
+<text x="106" y="572" font-size="14" fill="#555" font-weight="400" text-anchor="start">name</text>
+<text x="106" y="594" font-size="14" fill="#555" font-weight="400" text-anchor="start">contact_number</text>
+<rect x="440" y="440" width="230" height="232" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="440" y="440" width="230" height="46" fill="#800000"/>
+<text x="452" y="460" font-size="16" fill="#fff" font-weight="700" text-anchor="start">Delivery Management</text>
+<text x="452" y="477" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">deliveries</text>
+<text x="450" y="506" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="506" y="506" font-size="14" fill="#111" font-weight="400" text-anchor="start">id</text>
+<text x="450" y="528" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">UQ</text>
+<text x="506" y="528" font-size="14" fill="#111" font-weight="400" text-anchor="start">batch_no</text>
+<text x="450" y="550" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">FK</text>
+<text x="506" y="550" font-size="14" fill="#111" font-weight="400" text-anchor="start">supplier_id</text>
+<text x="450" y="572" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">FK</text>
+<text x="506" y="572" font-size="14" fill="#111" font-weight="400" text-anchor="start">created_by</text>
+<text x="450" y="594" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">FK</text>
+<text x="506" y="594" font-size="14" fill="#111" font-weight="400" text-anchor="start">sent_by</text>
+<text x="506" y="616" font-size="14" fill="#555" font-weight="400" text-anchor="start">status</text>
+<text x="506" y="638" font-size="14" fill="#555" font-weight="400" text-anchor="start">delivery_date</text>
+<text x="506" y="660" font-size="14" fill="#555" font-weight="400" text-anchor="start">total_cost</text>
+<rect x="840" y="440" width="230" height="276" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="840" y="440" width="230" height="46" fill="#800000"/>
+<text x="852" y="460" font-size="16" fill="#fff" font-weight="700" text-anchor="start">Delivery Items</text>
+<text x="852" y="477" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">delivery_items</text>
+<text x="850" y="506" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="906" y="506" font-size="14" fill="#111" font-weight="400" text-anchor="start">id</text>
+<text x="850" y="528" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">FK</text>
+<text x="906" y="528" font-size="14" fill="#111" font-weight="400" text-anchor="start">delivery_id</text>
+<text x="850" y="550" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">FK</text>
+<text x="906" y="550" font-size="14" fill="#111" font-weight="400" text-anchor="start">product_id</text>
+<text x="906" y="572" font-size="14" fill="#555" font-weight="400" text-anchor="start">qty</text>
+<rect x="842" y="578" width="226" height="22" fill="#ffe3df"/>
+<text x="906" y="594" font-size="14" fill="#111" font-weight="600" text-anchor="start">qty_remaining</text>
+<text x="906" y="616" font-size="14" fill="#555" font-weight="400" text-anchor="start">cost_mode</text>
+<text x="906" y="638" font-size="14" fill="#555" font-weight="400" text-anchor="start">pack_size</text>
+<text x="906" y="660" font-size="14" fill="#555" font-weight="400" text-anchor="start">weight_kg</text>
+<text x="906" y="682" font-size="14" fill="#555" font-weight="400" text-anchor="start">cost_price</text>
+<text x="906" y="704" font-size="14" fill="#555" font-weight="400" text-anchor="start">selling_price</text>
+<rect x="1240" y="440" width="230" height="320" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="1240" y="440" width="230" height="46" fill="#800000"/>
+<text x="1252" y="460" font-size="16" fill="#fff" font-weight="700" text-anchor="start">Products</text>
+<text x="1252" y="477" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">products</text>
+<text x="1250" y="506" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="1306" y="506" font-size="14" fill="#111" font-weight="400" text-anchor="start">id</text>
+<text x="1250" y="528" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">FK, UQ1</text>
+<text x="1306" y="528" font-size="14" fill="#111" font-weight="400" text-anchor="start">category_id</text>
+<text x="1250" y="550" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">UQ1</text>
+<text x="1306" y="550" font-size="14" fill="#111" font-weight="400" text-anchor="start">name</text>
+<text x="1250" y="572" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">UQ1</text>
+<text x="1306" y="572" font-size="14" fill="#111" font-weight="400" text-anchor="start">measurement</text>
+<text x="1250" y="594" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">UQ</text>
+<text x="1306" y="594" font-size="14" fill="#111" font-weight="400" text-anchor="start">barcode</text>
+<text x="1306" y="616" font-size="14" fill="#555" font-weight="400" text-anchor="start">unit</text>
+<rect x="1242" y="622" width="226" height="22" fill="#ffe3df"/>
+<text x="1306" y="638" font-size="14" fill="#111" font-weight="600" text-anchor="start">qty_on_hand</text>
+<text x="1306" y="660" font-size="14" fill="#555" font-weight="400" text-anchor="start">low_stock_threshold</text>
+<text x="1306" y="682" font-size="14" fill="#555" font-weight="400" text-anchor="start">cost_price</text>
+<text x="1306" y="704" font-size="14" fill="#555" font-weight="400" text-anchor="start">selling_price</text>
+<text x="1306" y="726" font-size="14" fill="#555" font-weight="400" text-anchor="start">box_size</text>
+<text x="1306" y="748" font-size="14" fill="#555" font-weight="400" text-anchor="start">box_price</text>
+<rect x="1640" y="440" width="230" height="254" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="1640" y="440" width="230" height="46" fill="#800000"/>
+<text x="1652" y="460" font-size="16" fill="#fff" font-weight="700" text-anchor="start">POS Items</text>
+<text x="1652" y="477" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">sale_items</text>
+<text x="1650" y="506" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="1706" y="506" font-size="14" fill="#111" font-weight="400" text-anchor="start">id</text>
+<text x="1650" y="528" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">FK</text>
+<text x="1706" y="528" font-size="14" fill="#111" font-weight="400" text-anchor="start">sale_id</text>
+<text x="1650" y="550" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">FK</text>
+<text x="1706" y="550" font-size="14" fill="#111" font-weight="400" text-anchor="start">product_id</text>
+<text x="1706" y="572" font-size="14" fill="#555" font-weight="400" text-anchor="start">sold_as</text>
+<text x="1706" y="594" font-size="14" fill="#555" font-weight="400" text-anchor="start">box_size</text>
+<text x="1706" y="616" font-size="14" fill="#555" font-weight="400" text-anchor="start">qty</text>
+<text x="1706" y="638" font-size="14" fill="#555" font-weight="400" text-anchor="start">unit_price</text>
+<text x="1706" y="660" font-size="14" fill="#555" font-weight="400" text-anchor="start">cost_price</text>
+<text x="1706" y="682" font-size="14" fill="#555" font-weight="400" text-anchor="start">line_total</text>
+<rect x="2040" y="440" width="230" height="276" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="2040" y="440" width="230" height="46" fill="#800000"/>
+<text x="2052" y="460" font-size="16" fill="#fff" font-weight="700" text-anchor="start">POS</text>
+<text x="2052" y="477" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">sales</text>
+<text x="2050" y="506" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="2106" y="506" font-size="14" fill="#111" font-weight="400" text-anchor="start">id</text>
+<text x="2050" y="528" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">UQ</text>
+<text x="2106" y="528" font-size="14" fill="#111" font-weight="400" text-anchor="start">receipt_no</text>
+<text x="2050" y="550" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">FK</text>
+<text x="2106" y="550" font-size="14" fill="#111" font-weight="400" text-anchor="start">customer_id</text>
+<text x="2050" y="572" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">FK</text>
+<text x="2106" y="572" font-size="14" fill="#111" font-weight="400" text-anchor="start">cashier_id</text>
+<text x="2050" y="594" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">FK</text>
+<text x="2106" y="594" font-size="14" fill="#111" font-weight="400" text-anchor="start">discount_id</text>
+<text x="2050" y="616" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">FK</text>
+<text x="2106" y="616" font-size="14" fill="#111" font-weight="400" text-anchor="start">special_approved_by</text>
+<text x="2050" y="638" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">ref, UQ1</text>
+<text x="2106" y="638" font-size="14" fill="#111" font-weight="400" text-anchor="start">payment_method_id</text>
+<text x="2050" y="660" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">UQ1</text>
+<text x="2106" y="660" font-size="14" fill="#111" font-weight="400" text-anchor="start">payment_reference</text>
+<text x="2106" y="682" font-size="14" fill="#555" font-weight="400" text-anchor="start">total</text>
+<text x="2106" y="704" font-size="14" fill="#555" font-weight="400" text-anchor="start">created_at</text>
+<rect x="2440" y="440" width="230" height="166" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="2440" y="440" width="230" height="46" fill="#800000"/>
+<text x="2452" y="460" font-size="16" fill="#fff" font-weight="700" text-anchor="start">Customer Accounts</text>
+<text x="2452" y="477" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">customers</text>
+<text x="2450" y="506" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="2506" y="506" font-size="14" fill="#111" font-weight="400" text-anchor="start">id</text>
+<text x="2450" y="528" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">UQ</text>
+<text x="2506" y="528" font-size="14" fill="#111" font-weight="400" text-anchor="start">card_number</text>
+<text x="2506" y="550" font-size="14" fill="#555" font-weight="400" text-anchor="start">name</text>
+<text x="2506" y="572" font-size="14" fill="#555" font-weight="400" text-anchor="start">contact_number</text>
+<text x="2506" y="594" font-size="14" fill="#555" font-weight="400" text-anchor="start">points_balance</text>
+<rect x="1240" y="186" width="230" height="100" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="1240" y="186" width="230" height="46" fill="#800000"/>
+<text x="1252" y="206" font-size="16" fill="#fff" font-weight="700" text-anchor="start">Product Categories</text>
+<text x="1252" y="223" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">categories</text>
+<text x="1250" y="252" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="1306" y="252" font-size="14" fill="#111" font-weight="400" text-anchor="start">id</text>
+<text x="1250" y="274" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">UQ</text>
+<text x="1306" y="274" font-size="14" fill="#111" font-weight="400" text-anchor="start">name</text>
+<rect x="1640" y="186" width="230" height="122" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="1640" y="186" width="230" height="46" fill="#800000"/>
+<text x="1652" y="206" font-size="16" fill="#fff" font-weight="700" text-anchor="start">Discounts</text>
+<text x="1652" y="223" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">discounts</text>
+<text x="1650" y="252" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="1706" y="252" font-size="14" fill="#111" font-weight="400" text-anchor="start">id</text>
+<text x="1650" y="274" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">UQ</text>
+<text x="1706" y="274" font-size="14" fill="#111" font-weight="400" text-anchor="start">name</text>
+<text x="1706" y="296" font-size="14" fill="#555" font-weight="400" text-anchor="start">percentage</text>
+<rect x="2440" y="186" width="230" height="122" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="2440" y="186" width="230" height="46" fill="#800000"/>
+<text x="2452" y="206" font-size="16" fill="#fff" font-weight="700" text-anchor="start">Payment Methods</text>
+<text x="2452" y="223" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">payment_methods</text>
+<text x="2450" y="252" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="2506" y="252" font-size="14" fill="#111" font-weight="400" text-anchor="start">id</text>
+<text x="2450" y="274" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">UQ</text>
+<text x="2506" y="274" font-size="14" fill="#111" font-weight="400" text-anchor="start">name</text>
+<text x="2506" y="296" font-size="14" fill="#555" font-weight="400" text-anchor="start">kind</text>
+<rect x="1240" y="890" width="230" height="232" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="1240" y="890" width="230" height="46" fill="#800000"/>
+<text x="1252" y="910" font-size="16" fill="#fff" font-weight="700" text-anchor="start">Inventory (In / Out)</text>
+<text x="1252" y="927" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">inventory_movements</text>
+<text x="1250" y="956" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="1306" y="956" font-size="14" fill="#111" font-weight="400" text-anchor="start">id</text>
+<text x="1250" y="978" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">FK</text>
+<text x="1306" y="978" font-size="14" fill="#111" font-weight="400" text-anchor="start">product_id</text>
+<text x="1306" y="1000" font-size="14" fill="#555" font-weight="400" text-anchor="start">movement_type</text>
+<rect x="1242" y="1006" width="226" height="22" fill="#ffe3df"/>
+<text x="1306" y="1022" font-size="14" fill="#111" font-weight="600" text-anchor="start">qty_change</text>
+<text x="1306" y="1044" font-size="14" fill="#555" font-weight="400" text-anchor="start">balance_after</text>
+<text x="1306" y="1066" font-size="14" fill="#555" font-weight="400" text-anchor="start">reference_type</text>
+<text x="1250" y="1088" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">ref</text>
+<text x="1306" y="1088" font-size="14" fill="#111" font-weight="400" text-anchor="start">reference_id</text>
+<text x="1250" y="1110" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">ref</text>
+<text x="1306" y="1110" font-size="14" fill="#111" font-weight="400" text-anchor="start">user_id</text>
+<rect x="2440" y="730" width="230" height="188" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="2440" y="730" width="230" height="46" fill="#800000"/>
+<text x="2452" y="750" font-size="16" fill="#fff" font-weight="700" text-anchor="start">Customer Points</text>
+<text x="2452" y="767" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">points_ledger</text>
+<text x="2450" y="796" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="2506" y="796" font-size="14" fill="#111" font-weight="400" text-anchor="start">id</text>
+<text x="2450" y="818" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">FK</text>
+<text x="2506" y="818" font-size="14" fill="#111" font-weight="400" text-anchor="start">customer_id</text>
+<text x="2450" y="840" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">ref</text>
+<text x="2506" y="840" font-size="14" fill="#111" font-weight="400" text-anchor="start">sale_id</text>
+<text x="2506" y="862" font-size="14" fill="#555" font-weight="400" text-anchor="start">entry_type</text>
+<text x="2506" y="884" font-size="14" fill="#555" font-weight="400" text-anchor="start">points</text>
+<text x="2506" y="906" font-size="14" fill="#555" font-weight="400" text-anchor="start">balance_after</text>
+<rect x="2440" y="965" width="230" height="144" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="2440" y="965" width="230" height="46" fill="#800000"/>
+<text x="2452" y="985" font-size="16" fill="#fff" font-weight="700" text-anchor="start">Text Messages</text>
+<text x="2452" y="1002" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">sms_queue</text>
+<text x="2450" y="1031" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="2506" y="1031" font-size="14" fill="#111" font-weight="400" text-anchor="start">id</text>
+<text x="2450" y="1053" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">ref</text>
+<text x="2506" y="1053" font-size="14" fill="#111" font-weight="400" text-anchor="start">phone_number</text>
+<text x="2506" y="1075" font-size="14" fill="#555" font-weight="400" text-anchor="start">message</text>
+<text x="2506" y="1097" font-size="14" fill="#555" font-weight="400" text-anchor="start">status</text>
+<rect x="1640" y="760" width="230" height="144" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="1640" y="760" width="230" height="46" fill="#800000"/>
+<text x="1652" y="780" font-size="16" fill="#fff" font-weight="700" text-anchor="start">VAT</text>
+<text x="1652" y="797" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">vat_rates</text>
+<text x="1650" y="826" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="1706" y="826" font-size="14" fill="#111" font-weight="400" text-anchor="start">id</text>
+<text x="1650" y="848" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">UQ</text>
+<text x="1706" y="848" font-size="14" fill="#111" font-weight="400" text-anchor="start">name</text>
+<text x="1706" y="870" font-size="14" fill="#555" font-weight="400" text-anchor="start">percentage</text>
+<text x="1706" y="892" font-size="14" fill="#555" font-weight="400" text-anchor="start">is_active</text>
+<rect x="40" y="1520" width="230" height="122" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="40" y="1520" width="230" height="46" fill="#800000"/>
+<text x="52" y="1540" font-size="16" fill="#fff" font-weight="700" text-anchor="start">Permissions by Role</text>
+<text x="52" y="1557" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">role_permissions</text>
+<text x="50" y="1586" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK, ref</text>
+<text x="106" y="1586" font-size="14" fill="#111" font-weight="400" text-anchor="start">role</text>
+<text x="50" y="1608" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="106" y="1608" font-size="14" fill="#111" font-weight="400" text-anchor="start">module_key</text>
+<text x="106" y="1630" font-size="14" fill="#555" font-weight="400" text-anchor="start">is_allowed</text>
+<rect x="440" y="1520" width="230" height="122" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="440" y="1520" width="230" height="46" fill="#800000"/>
+<text x="452" y="1540" font-size="16" fill="#fff" font-weight="700" text-anchor="start">Permissions by User</text>
+<text x="452" y="1557" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">user_permissions</text>
+<text x="450" y="1586" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK, FK</text>
+<text x="506" y="1586" font-size="14" fill="#111" font-weight="400" text-anchor="start">user_id</text>
+<text x="450" y="1608" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="506" y="1608" font-size="14" fill="#111" font-weight="400" text-anchor="start">module_key</text>
+<text x="506" y="1630" font-size="14" fill="#555" font-weight="400" text-anchor="start">is_allowed</text>
+<rect x="840" y="1520" width="230" height="166" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="840" y="1520" width="230" height="46" fill="#800000"/>
+<text x="852" y="1540" font-size="16" fill="#fff" font-weight="700" text-anchor="start">User Monitoring</text>
+<text x="852" y="1557" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">user_sessions</text>
+<text x="850" y="1586" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="906" y="1586" font-size="14" fill="#111" font-weight="400" text-anchor="start">id</text>
+<text x="850" y="1608" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">UQ</text>
+<text x="906" y="1608" font-size="14" fill="#111" font-weight="400" text-anchor="start">session_id</text>
+<text x="850" y="1630" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">FK</text>
+<text x="906" y="1630" font-size="14" fill="#111" font-weight="400" text-anchor="start">user_id</text>
+<text x="906" y="1652" font-size="14" fill="#555" font-weight="400" text-anchor="start">login_at</text>
+<text x="906" y="1674" font-size="14" fill="#555" font-weight="400" text-anchor="start">logout_at</text>
+<rect x="1240" y="1520" width="230" height="122" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="1240" y="1520" width="230" height="46" fill="#800000"/>
+<text x="1252" y="1540" font-size="16" fill="#fff" font-weight="700" text-anchor="start">Unlock Codes</text>
+<text x="1252" y="1557" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">unlock_codes</text>
+<text x="1250" y="1586" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK, ref</text>
+<text x="1306" y="1586" font-size="14" fill="#111" font-weight="400" text-anchor="start">user_id</text>
+<text x="1306" y="1608" font-size="14" fill="#555" font-weight="400" text-anchor="start">code_hash</text>
+<text x="1306" y="1630" font-size="14" fill="#555" font-weight="400" text-anchor="start">expires_at</text>
+<rect x="1640" y="1520" width="230" height="144" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="1640" y="1520" width="230" height="46" fill="#800000"/>
+<text x="1652" y="1540" font-size="16" fill="#fff" font-weight="700" text-anchor="start">Database Backups</text>
+<text x="1652" y="1557" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">backup_log</text>
+<text x="1650" y="1586" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="1706" y="1586" font-size="14" fill="#111" font-weight="400" text-anchor="start">id</text>
+<text x="1650" y="1608" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">FK</text>
+<text x="1706" y="1608" font-size="14" fill="#111" font-weight="400" text-anchor="start">created_by</text>
+<text x="1706" y="1630" font-size="14" fill="#555" font-weight="400" text-anchor="start">file_name</text>
+<text x="1706" y="1652" font-size="14" fill="#555" font-weight="400" text-anchor="start">backup_type</text>
+<rect x="2040" y="1520" width="230" height="166" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="2040" y="1520" width="230" height="46" fill="#800000"/>
+<text x="2052" y="1540" font-size="16" fill="#fff" font-weight="700" text-anchor="start">Audit Trail</text>
+<text x="2052" y="1557" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">audit_trail</text>
+<text x="2050" y="1586" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="2106" y="1586" font-size="14" fill="#111" font-weight="400" text-anchor="start">id</text>
+<text x="2050" y="1608" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">ref</text>
+<text x="2106" y="1608" font-size="14" fill="#111" font-weight="400" text-anchor="start">user_id</text>
+<text x="2106" y="1630" font-size="14" fill="#555" font-weight="400" text-anchor="start">action</text>
+<text x="2106" y="1652" font-size="14" fill="#555" font-weight="400" text-anchor="start">module</text>
+<text x="2106" y="1674" font-size="14" fill="#555" font-weight="400" text-anchor="start">created_at</text>
+<rect x="2440" y="1270" width="230" height="100" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="2440" y="1270" width="230" height="46" fill="#800000"/>
+<text x="2452" y="1290" font-size="16" fill="#fff" font-weight="700" text-anchor="start">Shop Settings</text>
+<text x="2452" y="1307" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">settings</text>
+<text x="2450" y="1336" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="2506" y="1336" font-size="14" fill="#111" font-weight="400" text-anchor="start">setting_key</text>
+<text x="2506" y="1358" font-size="14" fill="#555" font-weight="400" text-anchor="start">setting_value</text>
+<rect x="2440" y="1395" width="230" height="122" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="2440" y="1395" width="230" height="46" fill="#800000"/>
+<text x="2452" y="1415" font-size="16" fill="#fff" font-weight="700" text-anchor="start">Live Refresh</text>
+<text x="2452" y="1432" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">change_log</text>
+<text x="2450" y="1461" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="2506" y="1461" font-size="14" fill="#111" font-weight="400" text-anchor="start">id</text>
+<text x="2506" y="1483" font-size="14" fill="#555" font-weight="400" text-anchor="start">module</text>
+<text x="2506" y="1505" font-size="14" fill="#555" font-weight="400" text-anchor="start">changed_at</text>
+<rect x="2440" y="1542" width="230" height="100" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="2440" y="1542" width="230" height="46" fill="#800000"/>
+<text x="2452" y="1562" font-size="16" fill="#fff" font-weight="700" text-anchor="start">Database Version</text>
+<text x="2452" y="1579" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">schema_version</text>
+<text x="2450" y="1608" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="2506" y="1608" font-size="14" fill="#111" font-weight="400" text-anchor="start">version</text>
+<text x="2506" y="1630" font-size="14" fill="#555" font-weight="400" text-anchor="start">description</text>
+<rect x="40" y="1270" width="2230" height="122" fill="#fff" stroke="#444" stroke-width="1.4"/><rect x="40" y="1270" width="2230" height="46" fill="#800000"/>
+<text x="52" y="1290" font-size="16" fill="#fff" font-weight="700" text-anchor="start">Users</text>
+<text x="52" y="1307" font-size="12" fill="#f3d6d3" font-weight="400" text-anchor="start">users</text>
+<text x="50" y="1336" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">PK</text>
+<text x="106" y="1336" font-size="14" fill="#111" font-weight="400" text-anchor="start">id</text>
+<text x="50" y="1358" font-size="11.5" fill="#800000" font-weight="700" text-anchor="start">UQ</text>
+<text x="106" y="1358" font-size="14" fill="#111" font-weight="400" text-anchor="start">username</text>
+<text x="106" y="1380" font-size="14" fill="#555" font-weight="400" text-anchor="start">full_name, role</text>
+<text x="40" y="1735" font-size="18" fill="#111" font-weight="700" text-anchor="start">How to read it</text>
+<path d="M40 1769 L115 1769" fill="none" stroke="#800000" stroke-width="3"/>
+<text x="132" y="1774" font-size="14" fill="#333" font-weight="400" text-anchor="start">The path of the product</text>
+<path d="M40 1801 L115 1801" fill="none" stroke="#444" stroke-width="1.6" stroke-dasharray="7 5"/>
+<text x="132" y="1806" font-size="14" fill="#333" font-weight="400" text-anchor="start">Dashed: a link kept by the program, with no foreign key (ref)</text>
+<rect x="40" y="1823" width="75" height="20" fill="#ffe3df"/>
+<text x="132" y="1838" font-size="14" fill="#333" font-weight="400" text-anchor="start">A quantity that goes up and down with the stock</text>
+<path d="M620 1769 L695 1769" fill="none" stroke="#444" stroke-width="1.6"/>
+<line x1="687" y1="1776" x2="687" y2="1762" stroke="#444" stroke-width="1.6"/>
+<line x1="681" y1="1776" x2="681" y2="1762" stroke="#444" stroke-width="1.6"/>
+<text x="712" y="1774" font-size="14" fill="#333" font-weight="400" text-anchor="start">Exactly one</text>
+<path d="M620 1801 L695 1801" fill="none" stroke="#444" stroke-width="1.6"/>
+<line x1="687" y1="1808" x2="687" y2="1794" stroke="#444" stroke-width="1.6"/>
+<circle cx="678" cy="1801" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<text x="712" y="1806" font-size="14" fill="#333" font-weight="400" text-anchor="start">Zero or one</text>
+<path d="M880 1769 L955 1769" fill="none" stroke="#444" stroke-width="1.6"/>
+<line x1="942" y1="1769" x2="955" y2="1777" stroke="#444" stroke-width="1.6"/>
+<line x1="942" y1="1769" x2="955" y2="1761" stroke="#444" stroke-width="1.6"/>
+<line x1="938" y1="1776" x2="938" y2="1762" stroke="#444" stroke-width="1.6"/>
+<text x="972" y="1774" font-size="14" fill="#333" font-weight="400" text-anchor="start">One or more</text>
+<path d="M880 1801 L955 1801" fill="none" stroke="#444" stroke-width="1.6"/>
+<line x1="942" y1="1801" x2="955" y2="1809" stroke="#444" stroke-width="1.6"/>
+<line x1="942" y1="1801" x2="955" y2="1793" stroke="#444" stroke-width="1.6"/>
+<circle cx="936" cy="1801" r="5" fill="#fff" stroke="#444" stroke-width="1.6"/>
+<text x="972" y="1806" font-size="14" fill="#333" font-weight="400" text-anchor="start">Zero or more</text>
+<text x="620" y="1838" font-size="14" fill="#333" font-weight="400" text-anchor="start">1 and M beside a diamond: one to many. The M side holds the link.</text>
+<text x="1240" y="1735" font-size="18" fill="#111" font-weight="700" text-anchor="start">Notes</text>
+<text x="1240" y="1769" font-size="14" fill="#333" font-weight="400" text-anchor="start">PK primary key.  FK foreign key.  UQ unique.  UQ1 unique together.  ref: link without a foreign key.</text>
+<text x="1240" y="1794" font-size="14" fill="#333" font-weight="400" text-anchor="start">inventory_movements.reference_id is the delivery or the sale that changed the stock (see reference_type).</text>
+<text x="1240" y="1819" font-size="14" fill="#333" font-weight="400" text-anchor="start">Many-to-many: deliveries and products through delivery_items; sales and products through sale_items.</text>
+<text x="1240" y="1844" font-size="14" fill="#333" font-weight="400" text-anchor="start">users and role_permissions match by role, many to many. unlock_codes is one to one: one code for each user.</text>
+<text x="1240" y="1869" font-size="14" fill="#333" font-weight="400" text-anchor="start">Other dashed links match a value: the VAT name and rate copied onto each sale, and the mobile number a text is sent to.</text>
+<text x="1240" y="1894" font-size="14" fill="#333" font-weight="400" text-anchor="start">Stand-alone tables have no link: shop settings, the live refresh signal, and the database version. Only the main columns are shown.</text>
+</svg>
