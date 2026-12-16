@@ -5,7 +5,7 @@ Imports System.Globalization
 
 ''' <summary>
 ''' The words beside the "Add to batch" button of a delivery: the profit with its margin, what one piece (or kilo) costs,
-''' and how the total cost was worked out. No database here.
+''' how the total cost was worked out, and selling prices to choose from. No database here.
 ''' </summary>
 Public Class CostPreview
 
@@ -47,7 +47,7 @@ Public Class CostPreview
         Dim per As String = If(Units.IsKilo(unit), "Per kilo", "Per piece")
         If price <= 0D Then
             r.Text = sum & Environment.NewLine & per & ": cost " & Currency.FormatCost(unitCost) & Environment.NewLine &
-                     "Type the selling price to see the profit."
+                     SellingPriceRules.SuggestedPrices(unitCost)
             Return r
         End If
 
@@ -57,7 +57,7 @@ Public Class CostPreview
         r.Profit = gain
         r.Text = If(gain < 0D, "Loss ", "Profit ") & Currency.Format(Math.Abs(gain)) & "  (" & MarginText(gain, sales) & " margin)" & Environment.NewLine &
                  per & ": cost " & Currency.FormatCost(unitCost) & If(gainEach < 0D, ", loss ", ", profit ") & Currency.FormatCost(Math.Abs(gainEach)) & Environment.NewLine &
-                 sum
+                 sum & Environment.NewLine & SellingPriceRules.SuggestedPrices(unitCost)
         Return r
     End Function
 

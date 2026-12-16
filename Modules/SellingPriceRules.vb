@@ -28,6 +28,23 @@ Public Module SellingPriceRules
         Return price - cost
     End Function
 
+    ''' <summary>The selling price that leaves this margin: cost 80 at 20% is 100. 0 when it cannot be worked out.</summary>
+    Public Function PriceForMargin(cost As Decimal, marginPercent As Decimal) As Decimal
+        If cost <= 0D OrElse marginPercent <= 0D OrElse marginPercent >= 100D Then Return 0D
+        Dim p As Decimal = Math.Round(cost / (1D - marginPercent / 100D), 2, MidpointRounding.AwayFromZero)
+        Return If(p > MaxPrice, 0D, p)
+    End Function
+
+    ''' <summary>Prices to choose from: "Sell at P88.89 for 10%, P100.00 for 20%, P114.29 for 30%". "" without a cost.</summary>
+    Public Function SuggestedPrices(cost As Decimal) As String
+        Dim parts As New Collections.Generic.List(Of String)()
+        For Each m As Decimal In New Decimal() {10D, 20D, 30D}
+            Dim p As Decimal = PriceForMargin(cost, m)
+            If p > 0D Then parts.Add(Money(p) & " for " & m.ToString("0", Globalization.CultureInfo.InvariantCulture) & "%")
+        Next
+        Return If(parts.Count = 0, "", "Sell at " & String.Join(", ", parts))
+    End Function
+
     ''' <summary>A delivery line's expected profit after its selling price changes.</summary>
     Public Function LineProfit(qty As Decimal, price As Decimal, lineCost As Decimal) As Decimal
         Return Math.Round(qty * price, 2, MidpointRounding.AwayFromZero) - lineCost

@@ -53,6 +53,21 @@ Public Class CostingAndTypingTests
     End Sub
 
     <TestMethod>
+    Public Sub SuggestedPrices_GiveTheirMargin()
+        Assert.AreEqual(100D, SellingPriceRules.PriceForMargin(80D, 20D))
+        Assert.AreEqual(5000D, SellingPriceRules.PriceForMargin(4500D, 10D))
+        Assert.AreEqual(416.67D, SellingPriceRules.PriceForMargin(333.3333D, 20D))
+        Assert.AreEqual(0D, SellingPriceRules.PriceForMargin(0D, 20D))
+        Assert.AreEqual(0D, SellingPriceRules.PriceForMargin(80D, 100D))
+        Assert.AreEqual("", SellingPriceRules.SuggestedPrices(0D))
+        Dim s As String = SellingPriceRules.SuggestedPrices(80D)
+        Assert.IsTrue(s.Contains("88.89 for 10%") AndAlso s.Contains("100.00 for 20%") AndAlso s.Contains("114.29 for 30%"))
+        ' by weight, shown before and after a price is typed
+        Assert.IsTrue(CostPreview.Make("kilo", "piece", 300D, 1D, 450D, 3000D, 0D).Text.Contains("5,625.00 for 20%"))
+        Assert.IsTrue(CostPreview.Make("kilo", "piece", 300D, 1D, 450D, 3000D, 5000D).Text.Contains("5,625.00 for 20%"))
+    End Sub
+
+    <TestMethod>
     Public Sub NumberBox_RefusesMoreThanItsMaximum()
         Assert.IsTrue(InputRules.StaysWithin(InputKind.Money, "50", 50D))
         Assert.IsTrue(InputRules.StaysWithin(InputKind.Money, "50.00", 50D))

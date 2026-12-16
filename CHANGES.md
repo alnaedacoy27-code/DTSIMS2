@@ -1,5 +1,11 @@
 # Changes added to DTSIMS2
 
+## Suggested selling prices
+
+- Delivery and Inventory > change selling price show the price to sell at for a 10%, 20% and 30% margin, in the green text.
+  Margin is the part of the selling price that is profit: cost 80 at 20% sells at 100.
+- Change selling price also shows the margin of the new price.
+
 ## Easier deliveries and products, and stricter number boxes
 
 - Delivery: beside "Add to batch" the first line is now the profit with its margin, then the cost and profit of one piece,

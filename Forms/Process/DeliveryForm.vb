@@ -550,10 +550,10 @@ Public Class DeliveryForm
                 y += rowH
             End If
             _btnAdd.Location = New Point(Math.Max(x + Theme.S(160), w - Theme.S(16) - _btnAdd.Width), y + Theme.S(22))
-            ' room for three full lines: the profit with its margin, the cost per piece, and the total cost
+            ' room for the profit with its margin, the cost per piece, the total cost and the suggested prices (2 lines when narrow)
             _lblPreview.Location = New Point(x, y + Theme.S(4))
             _lblPreview.Width = Math.Max(Theme.S(140), _btnAdd.Left - x - Theme.S(14))
-            _lblPreview.Height = Theme.LineHeight(Theme.Body13) * 3 + Theme.S(6)
+            _lblPreview.Height = Theme.LineHeight(Theme.Body13) * If(_lblPreview.Width >= Theme.S(480), 4, 5) + Theme.S(6)
 
             ' the lock message wraps to the panel width and the unlock link sits on its own line under it,
             ' so the link can never run off the edge of a narrow window

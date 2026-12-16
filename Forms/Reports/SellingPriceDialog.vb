@@ -59,21 +59,22 @@ Public Class SellingPriceDialog
         _preview.AutoSize = False
         _preview.Font = Theme.FontBase
         _preview.ForeColor = Theme.TextDark
-        _preview.SetBounds(x, Theme.S(244), Theme.S(480), Theme.S(44))
-        Message.SetBounds(x, Theme.S(290), Theme.S(480), Theme.S(36))
+        _preview.SetBounds(x, Theme.S(240), Theme.S(480), Theme.LineHeight(Theme.FontBase) * 3 + Theme.S(4))
+        Dim below As Integer = _preview.Bottom + Theme.S(2)
+        Message.SetBounds(x, below, Theme.S(480), Theme.S(36))
 
         _cancel.Text = "Cancel"
         _cancel.MakeSecondary()
         _cancel.Size = New Size(Theme.S(130), Theme.S(44))
-        _cancel.Location = New Point(Theme.S(240), Theme.S(332))
+        _cancel.Location = New Point(Theme.S(240), below + Theme.S(42))
         AddHandler _cancel.Click, Sub(s, e) DialogResult = DialogResult.Cancel
         _save.Text = "Save price"
         _save.Size = New Size(Theme.S(140), Theme.S(44))
-        _save.Location = New Point(Theme.S(380), Theme.S(332))
+        _save.Location = New Point(Theme.S(380), below + Theme.S(42))
         AddHandler _save.Click, AddressOf OnSave
 
         Controls.AddRange(New Control() {_lblItem, _lblNow, _price, _preview, _cancel, _save})
-        ClientSize = New Size(Theme.S(560), Theme.S(332) + Theme.S(44) + Theme.S(28))
+        ClientSize = New Size(Theme.S(560), _save.Bottom + Theme.S(28))
         AcceptButton = _save
         CancelButton = _cancel
         UpdatePreview()
@@ -92,14 +93,17 @@ Public Class SellingPriceDialog
     Private Sub UpdatePreview()
         Dim p As Decimal
         If Not Typed(p) OrElse p <= 0D Then
-            _preview.Text = ""
+            _preview.ForeColor = Theme.TextDark
+            _preview.Text = SellingPriceRules.SuggestedPrices(_cost)
             Return
         End If
         Dim profit As Decimal = SellingPriceRules.ProfitPerUnit(p, _cost)
-        _preview.ForeColor = If(SellingPriceRules.NotAboveCost(p, _cost), Theme.AlertRed, Theme.TextDark)
+        _preview.ForeColor = If(SellingPriceRules.NotAboveCost(p, _cost), Theme.AlertRed, If(_cost > 0D, Color.FromArgb(22, 130, 60), Theme.TextDark))
         _preview.Text = "New profit: " & Currency.FormatCost(profit) & " " & Units.Per(_unit) &
-                        "   (was " & Currency.FormatCost(SellingPriceRules.ProfitPerUnit(_oldPrice, _cost)) & ")"
+                        If(_cost > 0D, "  (" & CostPreview.MarginText(profit, p) & " margin)", "") &
+                        "   was " & Currency.FormatCost(SellingPriceRules.ProfitPerUnit(_oldPrice, _cost))
         If SellingPriceRules.NotAboveCost(p, _cost) Then _preview.Text &= Environment.NewLine & "This price is not higher than the cost."
+        If _cost > 0D Then _preview.Text &= Environment.NewLine & SellingPriceRules.SuggestedPrices(_cost)
     End Sub
 
     Private Sub OnSave(sender As Object, e As EventArgs)
