@@ -22,6 +22,8 @@ Public Class ProductEditForm
     Private ReadOnly _boxSize As New InputField("Pieces in 1 box (empty = not sold by box)", InputKind.WholeNumber, 480, False)
     Private _unitLocked As Boolean
     Private _oldBoxSize As Decimal?
+    Private _oldName As String = ""
+    Private _oldSize As String = ""
     Private ReadOnly _hint As New Label()
     Private ReadOnly _save As New MaroonButton()
     Private ReadOnly _cancel As New MaroonButton()
@@ -61,6 +63,8 @@ Public Class ProductEditForm
         LoadCategories(Convert.ToInt32(row("category_id")))
         _name.Value = row("name").ToString()
         _size.Value = row("measurement").ToString()
+        _oldName = _name.Value
+        _oldSize = _size.Value
         _barcode.Value = row("barcode").ToString()
         _barcode.Required = True
         _unit.Value = Units.Title(row("unit"))
@@ -88,6 +92,7 @@ Public Class ProductEditForm
         _unit.Value = Units.Title(Units.Piece)
         _boxSize.Location = New Point(Theme.S(40), Theme.S(332))
         _boxSize.MinNumber = 2D
+        _boxSize.MaxNumber = 10000D
         AddHandler _unit.ValueChanged, AddressOf OnUnitChanged
         _barcode.SwallowEnter = True      ' a scanner presses Enter after the code: do not submit the form
         AddHandler _barcode.EnterPressed, AddressOf OnBarcodeEnter
@@ -193,6 +198,9 @@ Public Class ProductEditForm
         ShowMessage("", False)
 
         Dim problem As String = InputField.CheckAll(_name, _size, _barcode)
+        ' only what was typed now: an older item with an odd name can still be edited
+        If problem.Length = 0 AndAlso _name.Value <> _oldName Then problem = ProductTextRules.Problem("Product name", _name.Value.Trim())
+        If problem.Length = 0 AndAlso _size.Value <> _oldSize Then problem = ProductTextRules.Problem("Size", _size.Value.Trim())
         If problem.Length > 0 Then
             ShowMessage(problem, True)
             Return

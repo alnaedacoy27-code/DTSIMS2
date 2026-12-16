@@ -544,19 +544,20 @@ Public Class DeliveryForm
             Next
 
             ' the preview and the Add button: at the end of the row if there is room, otherwise on their own row
-            If x + Theme.S(160) + _btnAdd.Width > w - Theme.S(16) Then
+            Dim previewW As Integer = Theme.S(340)
+            If x + previewW + _btnAdd.Width > w - Theme.S(16) Then
                 x = left
                 y += rowH
             End If
             _btnAdd.Location = New Point(Math.Max(x + Theme.S(160), w - Theme.S(16) - _btnAdd.Width), y + Theme.S(22))
-            ' room for three lines: the cost, the cost per piece, and the profit with its margin
+            ' room for three full lines: the profit with its margin, the cost per piece, and the total cost
             _lblPreview.Location = New Point(x, y + Theme.S(4))
             _lblPreview.Width = Math.Max(Theme.S(140), _btnAdd.Left - x - Theme.S(14))
-            _lblPreview.Height = Math.Min(Theme.LineHeight(Theme.Body13) * 3 + Theme.S(4), rowH - Theme.S(6))
+            _lblPreview.Height = Theme.LineHeight(Theme.Body13) * 3 + Theme.S(6)
 
             ' the lock message wraps to the panel width and the unlock link sits on its own line under it,
             ' so the link can never run off the edge of a narrow window
-            Dim lockTop As Integer = y + rowH
+            Dim lockTop As Integer = Math.Max(y + rowH, _lblPreview.Bottom + Theme.S(4))
             Dim lockW As Integer = Math.Max(Theme.S(300), w - left * 2)
             Dim textH As Integer = 0
             If _lblLock.Visible Then
@@ -1188,10 +1189,10 @@ Public Class DeliveryForm
         e.Handled = True
     End Sub
 
-    ''' <summary>"72 kg x ₱60.00 per kg = ₱4,320.00 (₱432.0000 per piece)"</summary>
+    ''' <summary>"72 kg x ₱60.00 per kg = ₱4,320.00 (₱432.00 per piece)"</summary>
     Private Shared Function KiloLineText(weightKg As Decimal, pricePerKg As Decimal, lineCost As Decimal, costPerPiece As Decimal) As String
         Return weightKg.ToString("0.###", CultureInfo.InvariantCulture) & " kg x " & Currency.Format(pricePerKg) & " per kg = " &
-               Currency.Format(lineCost) & " (" & Currency.Peso & costPerPiece.ToString("#,##0.0000", CultureInfo.InvariantCulture) & " per piece)"
+               Currency.Format(lineCost) & " (" & Currency.FormatCost(costPerPiece) & " per piece)"
     End Function
 
     Private Sub PaintItemCell(e As DataGridViewCellPaintingEventArgs, row As DataRowView)
@@ -1660,6 +1661,7 @@ Public Class DeliveryForm
         Dim unit As String = Units.Normalize(brief("unit"))
         _lblItemSub.Text = brief("category").ToString() & "   |   Barcode " & brief("barcode").ToString() &
                            "   |   " & Units.Title(unit) & "   |   In stock " & Units.Format(brief("qty_on_hand"), unit) &
+                           If(brief("box_size") Is DBNull.Value, "", "   |   " & BoxRules.PerBoxText(brief("box_size")) & " in a box") &
                            "   |   Current cost " & Currency.FormatCost(curCost) & " " & Units.Per(unit) & "   |   Current price " & Currency.Format(curPrice)
 
         SetEntryEnabled(True)
@@ -1806,54 +1808,28 @@ Public Class DeliveryForm
             Return
         End If
         Dim pack As Boolean = IsPackMode()
+        Dim byWeight As Boolean = IsWeightMode()
         Dim kilo As Boolean = IsKiloItem()
         Dim q As Decimal
         Dim c As Decimal
         Dim p As Decimal
         Dim pk As Decimal = 1D
-        If IsWeightMode() Then
-            ' by weight: kilos x price per kilo is the line cost, shared over the pieces
-            Dim kg As Decimal
-            If TryDec(_qty.Value, q) AndAlso TryDec(_weight.Value, kg) AndAlso TryDec(_cost.Value, c) AndAlso TryDec(_price.Value, p) AndAlso
-               p > 0D AndAlso WeightCost.Problem(q, kg, c).Length = 0 Then
-                Dim wLine As Decimal = WeightCost.LineCost(kg, c)
-                Dim wUnit As Decimal = WeightCost.UnitCost(q, kg, c)
-                Dim wProfit As Decimal = Units.LineTotal(q, p) - wLine
-                Dim wMargin As Decimal = (p - wUnit) / p * 100D
-                _lblPreview.Text = Currency.Format(c) & " per kg x " & kg.ToString("0.###", CultureInfo.InvariantCulture) & " kg = " & Currency.Format(wLine) & Environment.NewLine &
-                                   ChrW(&H2192) & " " & Currency.Peso & wUnit.ToString("#,##0.0000", CultureInfo.InvariantCulture) & " per piece" & Environment.NewLine &
-                                   "Profit " & Currency.Format(wProfit) & "  (" & wMargin.ToString("0.0", CultureInfo.InvariantCulture) & "% margin)"
-                _lblPreview.ForeColor = If(wProfit >= 0D, Color.FromArgb(22, 130, 60), Theme.AlertRed)
-            Else
-                _lblPreview.Text = ""
-            End If
+        Dim kg As Decimal
+        If pack AndAlso (Not TryDec(_packSize.Value, pk) OrElse Units.Problem(pk, _unit).Length > 0 OrElse (Not kilo AndAlso pk < 2D)) Then
+            _lblPreview.ForeColor = Theme.TextMuted
+            _lblPreview.Text = If(kilo, "Enter how many kilos are in 1 pack.", "Enter how many pieces are in 1 pack.")
             Return
         End If
-        If pack Then
-            If Not TryDec(_packSize.Value, pk) OrElse Units.Problem(pk, _unit).Length > 0 OrElse (Not kilo AndAlso pk < 2D) Then
-                _lblPreview.ForeColor = Theme.TextMuted
-                _lblPreview.Text = If(kilo, "Enter how many kilos are in 1 pack.", "Enter how many pieces are in 1 pack.")
-                Return
-            End If
-        End If
-
-        Dim qtyOk As Boolean = TryDec(_qty.Value, q) AndAlso q > 0D AndAlso
-                               Units.Problem(q, If(pack, Units.Piece, _unit)).Length = 0
-        If qtyOk AndAlso TryDec(_cost.Value, c) AndAlso c > 0D AndAlso TryDec(_price.Value, p) AndAlso p > 0D Then
-            Dim total As Decimal = Units.Round(q * pk, _unit)
-            Dim unit As Decimal = If(pack, Math.Round(c / pk, 4, MidpointRounding.AwayFromZero), c)
-            Dim lineCost As Decimal = Math.Round(If(pack, q * c, total * c), 2, MidpointRounding.AwayFromZero)
-            Dim profit As Decimal = Units.LineTotal(total, p) - lineCost
-            Dim margin As Decimal = (p - unit) / p * 100D
-            Dim line1 As String = If(pack,
-                Units.Format(total, _unit) & ", each " & If(kilo, "kg", "piece") & " costs " & Currency.FormatCost(unit) & "   |   Cost " & Currency.Format(lineCost),
-                If(kilo, Units.Format(total, _unit) & "   |   ", "") & "Line cost " & Currency.Format(lineCost))
-            _lblPreview.Text = line1 & Environment.NewLine &
-                               "Profit " & Currency.Format(profit) & "  (" & margin.ToString("0.0", CultureInfo.InvariantCulture) & "% margin)"
-            _lblPreview.ForeColor = If(profit >= 0D, Color.FromArgb(22, 130, 60), Theme.AlertRed)
-        Else
+        If Not TryDec(_qty.Value, q) OrElse Units.Problem(q, If(pack, Units.Piece, _unit)).Length > 0 OrElse Not TryDec(_cost.Value, c) OrElse
+           (byWeight AndAlso Not TryDec(_weight.Value, kg)) Then
             _lblPreview.Text = ""
+            Return
         End If
+        TryDec(_price.Value, p)
+        Dim shown As CostPreview = CostPreview.Make(CurrentModeKey(), _unit, q, pk, kg, c, p)
+        _lblPreview.Text = shown.Text
+        _lblPreview.ForeColor = If(Not shown.Profit.HasValue, Theme.TextMuted,
+                                   If(shown.Profit.Value > 0D, Color.FromArgb(22, 130, 60), Theme.AlertRed))
     End Sub
 
     Private Sub OnAdd(sender As Object, e As EventArgs)

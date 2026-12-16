@@ -121,6 +121,27 @@ Public Module CategoryRepository
 
 End Module
 
+''' <summary>Catches random typing in a product's name or size before it is saved. No database here.</summary>
+Public Module ProductTextRules
+
+    ' longer than any real word or size (1-1/2x1-1/2x3mm has 15)
+    Private Const LongestWord As Integer = 20
+
+    ''' <summary>"" when the text looks real, otherwise what is wrong.</summary>
+    Public Function Problem(caption As String, text As String) As String
+        For Each word As String In If(text, "").Split(" "c)
+            If word.Length > LongestWord Then Return caption & " has a word that is too long. Check the spelling, or put spaces between the words."
+            Dim run As Integer = 1
+            For i As Integer = 1 To word.Length - 1
+                run = If(Char.ToLowerInvariant(word(i)) = Char.ToLowerInvariant(word(i - 1)), run + 1, 1)
+                If run >= 4 AndAlso Char.IsLetter(word(i)) Then Return caption & " repeats the same letter. Check the spelling."
+            Next
+        Next
+        Return ""
+    End Function
+
+End Module
+
 Public Module ProductRepository
 
     Private Function EscapeLike(s As String) As String
@@ -131,7 +152,7 @@ Public Module ProductRepository
     Public Function GetProducts(search As String, categoryId As Integer) As DataTable
         Dim sql As String =
             "SELECT p.id, p.category_id, c.name AS category, p.name, p.measurement, p.unit, p.barcode, " &
-            "p.qty_on_hand, p.low_stock_threshold, p.box_size, p.box_price, p.created_at " &
+            "p.qty_on_hand, p.low_stock_threshold, p.box_size, p.box_price, p.selling_price, p.created_at " &
             "FROM products p INNER JOIN categories c ON c.id = p.category_id WHERE 1 = 1 "
 
         Dim prm As New Dictionary(Of String, Object)()

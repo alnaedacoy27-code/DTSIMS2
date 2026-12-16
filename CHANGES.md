@@ -1,5 +1,16 @@
 # Changes added to DTSIMS2
 
+## Easier deliveries and products, and stricter number boxes
+
+- Delivery: beside "Add to batch" the first line is now the profit with its margin, then the cost and profit of one piece,
+  then the total cost. Before, the margin line could be cut off. The cost shows 4,500.00 instead of 4,500.0000; extra
+  decimals appear only when they matter (333.3333). The calculation did not change.
+- "Choose a product" is wider and also shows the pieces per box and the selling price.
+- Products: a PER BOX column, and "Pieces in 1 box" in the details.
+- A number box refuses anything over its maximum while typing (a discount stops at 50%).
+- Payment methods: the account number takes only digits, spaces and dashes. An e-wallet number starting with 09 must have 11 digits.
+- Products: random typing in the name or size (a word over 20 characters, a letter repeated 4 times) is refused. Items already saved can still be edited.
+
 ## Receipt: the shop's address, BIR details and the right title
 
 - The shop's address is on every receipt. Settings > VAT > "Edit receipt details" (Superadmin) sets the registered name,

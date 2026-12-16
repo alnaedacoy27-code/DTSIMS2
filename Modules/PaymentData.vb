@@ -116,6 +116,10 @@ Public Module PaymentRepository
         If kind = "cash" Then Return ""
         If If(accountName, "").Trim().Length < 2 Then Return "Type the name of the account that will receive the money."
         If If(accountNumber, "").Trim().Length = 0 Then Return "Type the number of the account that will receive the money."
+        Dim digits As String = accountNumber.Replace(" ", "").Replace("-", "")
+        If kind = "ewallet" AndAlso digits.StartsWith("09", StringComparison.Ordinal) AndAlso digits.Length <> 11 Then
+            Return "A mobile number has 11 digits, for example 09171234567."
+        End If
         Return AccountNumberProblem(accountNumber)
     End Function
 

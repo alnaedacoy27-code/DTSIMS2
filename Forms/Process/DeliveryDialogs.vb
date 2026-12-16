@@ -203,7 +203,12 @@ Public Class ProductPickerDialog
     Public Property SelectedProductId As Integer
 
     Public Sub New(Optional initialText As String = "")
-        MyBase.New("Choose a product", "Pick the item you received. A barcode scan selects it straight away.", 780, 640)
+        MyBase.New("Choose a product", "Pick the item you received. A barcode scan selects it straight away.", 1180, 760)
+
+        ' wide enough for every column, but never larger than the screen
+        Dim wa As Rectangle = Screen.PrimaryScreen.WorkingArea
+        Dim w As Integer = Math.Min(Theme.S(1180), wa.Width - Theme.S(40))
+        Dim footer As Integer = Math.Min(Theme.S(690), Math.Max(Theme.S(430), wa.Height - Theme.S(140)))
 
         _search.Location = New Point(Theme.S(40), Theme.S(100))
         _search.SwallowEnter = True
@@ -212,13 +217,15 @@ Public Class ProductPickerDialog
         AddHandler _search.EnterPressed, AddressOf OnSearchEnter
 
         _grid.Location = New Point(Theme.S(40), Theme.S(182))
-        _grid.Size = New Size(Theme.S(700), Theme.S(330))
-        GridStyle.Apply(_grid, 44)
-        AddCol("name", "PRODUCT", "name", 32)
+        _grid.Size = New Size(w - Theme.S(80), footer - Theme.S(48) - Theme.S(182))
+        GridStyle.Apply(_grid, 48)
+        AddCol("name", "PRODUCT", "name", 30)
         AddCol("measurement", "SIZE", "measurement", 16)
-        AddCol("category", "CATEGORY", "category", 20)
-        AddCol("barcode", "BARCODE", "barcode", 20)
-        AddCol("qty_on_hand", "IN STOCK", "qty_on_hand", 12)
+        AddCol("category", "CATEGORY", "category", 15)
+        AddCol("barcode", "BARCODE", "barcode", 17)
+        AddCol("box_size", "PER BOX", "box_size", 9)
+        AddCol("qty_on_hand", "IN STOCK", "qty_on_hand", 10)
+        AddCol("selling_price", "PRICE", "selling_price", 12)
         AddHandler _grid.CellFormatting, AddressOf OnStockFormatting
         AddHandler _grid.CellDoubleClick, AddressOf OnGridDoubleClick
         AddHandler _grid.KeyDown, AddressOf OnGridKeyDown
@@ -231,22 +238,22 @@ Public Class ProductPickerDialog
         _newLink.VisitedLinkColor = Theme.Maroon
         _newLink.LinkBehavior = LinkBehavior.HoverUnderline
         _newLink.Cursor = Cursors.Hand
-        _newLink.Location = New Point(Theme.S(40), Theme.S(526))
+        _newLink.Location = New Point(Theme.S(40), footer - Theme.S(34))
         AddHandler _newLink.LinkClicked, AddressOf OnNewProduct
 
         ' Beside the buttons and ending before Cancel: the message box is never transparent, even when empty
-        Message.Location = New Point(Theme.S(40), Theme.S(560))
-        Message.Size = New Size(Theme.S(424), Theme.S(44))
+        Message.Location = New Point(Theme.S(40), footer)
+        Message.Size = New Size(w - Theme.S(356), Theme.S(44))
 
         _cancel.Text = "Cancel"
         _cancel.MakeSecondary()
         _cancel.Size = New Size(Theme.S(120), Theme.S(44))
-        _cancel.Location = New Point(Theme.S(480), Theme.S(560))
+        _cancel.Location = New Point(w - Theme.S(300), footer)
         AddHandler _cancel.Click, AddressOf OnCancel
 
         _select.Text = "Select"
         _select.Size = New Size(Theme.S(120), Theme.S(44))
-        _select.Location = New Point(Theme.S(620), Theme.S(560))
+        _select.Location = New Point(w - Theme.S(160), footer)
         AddHandler _select.Click, AddressOf OnSelect
 
         Controls.Add(_search)
@@ -254,7 +261,7 @@ Public Class ProductPickerDialog
         Controls.Add(_newLink)
         Controls.Add(_cancel)
         Controls.Add(_select)
-        ClientSize = New Size(Theme.S(780), Theme.S(560) + Theme.S(44) + Theme.S(26))
+        ClientSize = New Size(w, footer + Theme.S(44) + Theme.S(26))
         AcceptButton = _select
         CancelButton = _cancel
 
@@ -265,12 +272,22 @@ Public Class ProductPickerDialog
         Reload()
     End Sub
 
-    ' "12 pcs" / "2.5 kg"
+    ' "12 pcs" / "2.5 kg", "50 pcs" in a box, and the price
     Private Sub OnStockFormatting(sender As Object, e As DataGridViewCellFormattingEventArgs)
-        If e.RowIndex < 0 OrElse e.ColumnIndex < 0 OrElse _grid.Columns(e.ColumnIndex).Name <> "qty_on_hand" Then Return
+        If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
         Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
         If row Is Nothing Then Return
-        e.Value = Units.Format(e.Value, row("unit"))
+        Select Case _grid.Columns(e.ColumnIndex).Name
+            Case "qty_on_hand"
+                e.Value = Units.Format(e.Value, row("unit"))
+            Case "box_size"
+                e.Value = BoxRules.PerBoxText(row("box_size"))
+            Case "selling_price"
+                Dim price As Decimal = If(row("selling_price") Is DBNull.Value, 0D, Convert.ToDecimal(row("selling_price")))
+                e.Value = If(price > 0D, Currency.Format(price) & If(Units.IsKilo(row("unit")), " /kg", ""), "-")
+            Case Else
+                Return
+        End Select
         e.FormattingApplied = True
     End Sub
 

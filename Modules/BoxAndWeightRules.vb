@@ -72,6 +72,12 @@ Public Module BoxRules
         Return ""
     End Function
 
+    ''' <summary>The PER BOX cell of a product list: "50 pcs", or "-" when the item is not sold by the box.</summary>
+    Public Function PerBoxText(boxSize As Object) As String
+        If boxSize Is Nothing OrElse boxSize Is DBNull.Value Then Return "-"
+        Return Units.Format(boxSize, Units.Piece)
+    End Function
+
     ''' <summary>"" when the box price can be saved; otherwise what is wrong.</summary>
     Public Function PriceProblem(boxPrice As Decimal, boxSize As Decimal, piecePrice As Decimal) As String
         If boxPrice <= 0D Then Return "Type a box price above zero."

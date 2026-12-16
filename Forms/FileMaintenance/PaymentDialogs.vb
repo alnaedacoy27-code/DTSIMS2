@@ -14,7 +14,7 @@ Public Class PaymentMethodEditForm
     Private ReadOnly _name As New InputField("Name, e.g. GCash, Maya, BPI", InputKind.Title, 300, True)
     Private ReadOnly _kind As New ChoiceField("Type", 188)
     Private ReadOnly _accName As New InputField("Account name (receives the money)", InputKind.Title, 300, True)
-    Private ReadOnly _accNumber As New InputField("Account / mobile no.", InputKind.Text, 188, True)
+    Private ReadOnly _accNumber As New InputField("Account / mobile no.", InputKind.AccountNumber, 188, True)
     Private ReadOnly _needsRef As New CheckBox()
     Private ReadOnly _qr As New PictureBox()
     Private ReadOnly _qrNote As New Label()
@@ -73,7 +73,6 @@ Public Class PaymentMethodEditForm
         _accName.Location = New Point(x, Theme.S(184))
         _accName.MaxLength = 100
         _accNumber.Location = New Point(x + Theme.S(316), Theme.S(184))
-        _accNumber.MaxLength = 30
 
         _needsRef.AutoSize = True
         _needsRef.Font = Theme.FontBase

@@ -47,6 +47,7 @@ Public Class ProductsForm
     Private ReadOnly _vSize As Label
     Private ReadOnly _vBarcode As Label
     Private ReadOnly _vStock As Label
+    Private ReadOnly _vBox As Label
     Private ReadOnly _vThreshold As Label
     Private ReadOnly _vCreated As Label
     Private ReadOnly _btnEdit As New MaroonButton()
@@ -70,6 +71,7 @@ Public Class ProductsForm
         _vSize = ListScreen.Row(_scroll, "SIZE / MEASUREMENT")
         _vBarcode = ListScreen.Row(_scroll, "BARCODE", BigCodeFont, Theme.Maroon)
         _vStock = ListScreen.Row(_scroll, "IN STOCK")
+        _vBox = ListScreen.Row(_scroll, "PIECES IN 1 BOX")
         _vThreshold = ListScreen.Row(_scroll, "LOW-STOCK ALERT AT")
         _vCreated = ListScreen.Row(_scroll, "ADDED")
         BuildActions()
@@ -123,8 +125,10 @@ Public Class ProductsForm
         AddColumn("product", "PRODUCT", "name", 36)
         AddColumn("size", "SIZE", "measurement", 20)
         AddColumn("barcode", "BARCODE", "barcode", 26)
+        AddColumn("box", "PER BOX", "box_size", 14)
         AddColumn("stock", "IN STOCK", "qty_on_hand", 18)
         GridStyle.SetMinWidth(_grid.Columns("product"), Theme.S(180))
+        GridStyle.SetMinWidth(_grid.Columns("box"), Theme.S(90))
         GridStyle.SetMinWidth(_grid.Columns("stock"), Tags.Width("Low") + Theme.S(110))
 
         AddHandler _grid.CellPainting, AddressOf OnCellPainting
@@ -298,7 +302,7 @@ Public Class ProductsForm
     Private Sub OnCellPainting(sender As Object, e As DataGridViewCellPaintingEventArgs)
         If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
         Dim colName As String = _grid.Columns(e.ColumnIndex).Name
-        If colName <> "product" AndAlso colName <> "size" AndAlso colName <> "barcode" AndAlso colName <> "stock" Then Return
+        If colName <> "product" AndAlso colName <> "size" AndAlso colName <> "barcode" AndAlso colName <> "stock" AndAlso colName <> "box" Then Return
         Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
         If row Is Nothing Then Return
 
@@ -324,6 +328,11 @@ Public Class ProductsForm
             Case "barcode"
                 TextRenderer.DrawText(e.Graphics, row("barcode").ToString(), CodeFont,
                                       New Rectangle(c.X + Theme.S(10), c.Y, c.Width - Theme.S(14), c.Height), Theme.TextMuted, flags)
+
+            Case "box"
+                Dim boxed As Boolean = row("box_size") IsNot DBNull.Value
+                TextRenderer.DrawText(e.Graphics, BoxRules.PerBoxText(row("box_size")), Theme.Body14,
+                                      New Rectangle(c.X + Theme.S(10), c.Y, c.Width - Theme.S(14), c.Height), If(boxed, Theme.TextDark, Theme.TextMuted), flags)
 
             Case "stock"
                 Dim qty As Decimal = Convert.ToDecimal(row("qty_on_hand"))
@@ -375,6 +384,7 @@ Public Class ProductsForm
         _vSize.Text = If(m.Length = 0, "-", m)
         _vBarcode.Text = row("barcode").ToString()
         _vStock.Text = Units.Format(row("qty_on_hand"), row("unit")) & "   (" & Units.Title(row("unit")).ToLowerInvariant() & ")"
+        _vBox.Text = If(row("box_size") Is DBNull.Value, If(Units.IsKilo(row("unit")), "-", "Not set (Edit product)"), BoxRules.PerBoxText(row("box_size")))
         Dim limit As Decimal = Convert.ToDecimal(row("low_stock_threshold"))
         _vThreshold.Text = If(limit > 0D, Units.Format(limit, row("unit")), "Not set (Settings > Stock Threshold)")
         _vCreated.Text = Convert.ToDateTime(row("created_at")).ToString("MMM d, yyyy")

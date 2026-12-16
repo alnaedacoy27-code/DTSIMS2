@@ -41,6 +41,8 @@ Public Enum InputKind
     Digits
     ''' <summary>Letters, numbers and dash, in capitals (e.g. a PayPal transaction ID).</summary>
     Code
+    ''' <summary>A bank account or mobile number: digits, spaces and dashes.</summary>
+    AccountNumber
 End Enum
 
 ''' <summary>The rules behind InputKind. One place, so every form in the system behaves the same.</summary>
@@ -87,6 +89,8 @@ Public Module InputRules
                 Return 20
             Case InputKind.Digits, InputKind.Code
                 Return 40
+            Case InputKind.AccountNumber
+                Return 30
             Case Else
                 ' free text and search boxes (give a field more with .MaxLength when its column allows it)
                 Return 100
@@ -121,6 +125,8 @@ Public Module InputRules
                 Return IsAsciiLetter(c) OrElse IsDigit(c) OrElse c = "-"c
             Case InputKind.Phone
                 Return IsDigit(c) OrElse c = "+"c OrElse c = " "c OrElse c = "-"c OrElse c = "("c OrElse c = ")"c
+            Case InputKind.AccountNumber
+                Return IsDigit(c) OrElse c = " "c OrElse c = "-"c
             Case InputKind.Email
                 Return IsAsciiLetter(c) OrElse IsDigit(c) OrElse "._%+-@".IndexOf(c) >= 0
             Case InputKind.Title
@@ -145,7 +151,7 @@ Public Module InputRules
             If Not AllowedChar(kind, c) Then Return False
         Next
         Select Case kind
-            Case InputKind.PersonName, InputKind.Address, InputKind.Title, InputKind.Measurement
+            Case InputKind.PersonName, InputKind.Address, InputKind.Title, InputKind.Measurement, InputKind.AccountNumber
                 If proposed.StartsWith(" ") Then Return False
                 If proposed.Contains("  ") Then Return False
             Case InputKind.MobilePH
@@ -156,6 +162,14 @@ Public Module InputRules
                 Return WeightLive.IsMatch(proposed)
         End Select
         Return True
+    End Function
+
+    ''' <summary>False when a number box would go over its maximum: typing 982189892 as a discount stops at the first digit too many.</summary>
+    Public Function StaysWithin(kind As InputKind, proposed As String, maxNumber As Decimal) As Boolean
+        If kind <> InputKind.Money AndAlso kind <> InputKind.Weight AndAlso kind <> InputKind.WholeNumber Then Return True
+        Dim v As Decimal
+        If Not Decimal.TryParse(proposed, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, v) Then Return True
+        Return v <= maxNumber
     End Function
 
     ''' <summary>Pasted text: keep only what could have been typed.</summary>
@@ -280,6 +294,8 @@ End Module
 Friend Class FilteredTextBox
     Inherits TextBox
 
+    Public Property MaxNumber As Decimal = 999999999D
+
     Private Const WM_PASTE As Integer = &H302
 
     Public Property Kind As InputKind = InputKind.Text
@@ -301,7 +317,7 @@ Friend Class FilteredTextBox
     Protected Overrides Sub OnKeyPress(e As KeyPressEventArgs)
         If Not Char.IsControl(e.KeyChar) Then
             Dim proposed As String = Text.Remove(SelectionStart, SelectionLength).Insert(SelectionStart, e.KeyChar.ToString())
-            If Not InputRules.IsTextAllowed(Kind, proposed) Then e.Handled = True
+            If Not InputRules.IsTextAllowed(Kind, proposed) OrElse Not InputRules.StaysWithin(Kind, proposed, MaxNumber) Then e.Handled = True
         End If
         MyBase.OnKeyPress(e)
     End Sub
@@ -317,7 +333,8 @@ Friend Class FilteredTextBox
 
             For Each ch As Char In InputRules.Sanitize(Kind, clip)
                 Dim proposed As String = Text.Remove(SelectionStart, SelectionLength).Insert(SelectionStart, ch.ToString())
-                If proposed.Length <= MaxLength AndAlso InputRules.IsTextAllowed(Kind, proposed) Then
+                If proposed.Length <= MaxLength AndAlso InputRules.IsTextAllowed(Kind, proposed) AndAlso
+                   InputRules.StaysWithin(Kind, proposed, MaxNumber) Then
                     SelectedText = ch.ToString()
                 End If
             Next
@@ -345,7 +362,15 @@ Public Class InputField
     Private _invalid As Boolean
 
     Public Property MinNumber As Decimal = 0D
-    Public Property MaxNumber As Decimal = 999999999D
+    ''' <summary>The highest number the box takes: typing or pasting more is refused.</summary>
+    Public Property MaxNumber As Decimal
+        Get
+            Return _text.MaxNumber
+        End Get
+        Set(v As Decimal)
+            _text.MaxNumber = v
+        End Set
+    End Property
 
     ' Raised when Enter is pressed in this field and SwallowEnter is True (the form is not submitted)
     Public Event EnterPressed()
