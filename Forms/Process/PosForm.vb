@@ -1866,7 +1866,8 @@ Public Class PosForm
         Dim isError As Boolean = False
         Dim problem As String = ""
         Try
-            Await Task.Run(Sub() ReceiptRenderer.PrintReceipt(receipt))          ' checks the printer first; a Bluetooth printer takes a few seconds
+            Dim failed As Exception = Await PrinterTools.InBackground(Sub() ReceiptRenderer.PrintReceipt(receipt))          ' checks the printer first; a Bluetooth printer takes a few seconds
+            If failed IsNot Nothing Then Throw failed
         Catch ex As PrinterProblemException
             note = ""
             problem = ex.Message

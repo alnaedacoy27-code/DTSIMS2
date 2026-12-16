@@ -89,7 +89,8 @@ Public Class SalesReportForm
                 Return
             End If
             model.IsReprint = True
-            Await System.Threading.Tasks.Task.Run(Sub() ReceiptRenderer.PrintReceipt(model))
+            Dim failed As Exception = Await PrinterTools.InBackground(Sub() ReceiptRenderer.PrintReceipt(model))
+            If failed IsNot Nothing Then Throw failed
         Catch ex As Exception
             MessageBox.Show(OwnerOf(Me), "The receipt could not be printed." & vbCrLf & vbCrLf & ex.Message & vbCrLf & vbCrLf &
                             "Check the receipt printer in Utilities > Devices.", "Sales Report", MessageBoxButtons.OK, MessageBoxIcon.Warning)

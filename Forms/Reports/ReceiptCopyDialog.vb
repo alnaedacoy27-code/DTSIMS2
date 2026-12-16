@@ -150,7 +150,8 @@ Public Class ReceiptCopyDialog
         _btnPrint.Enabled = False
         _status.Text = "Printing..."
         Try
-            Await System.Threading.Tasks.Task.Run(Sub() ReceiptRenderer.PrintReceipt(_model))
+            Dim failed As Exception = Await PrinterTools.InBackground(Sub() ReceiptRenderer.PrintReceipt(_model))
+            If failed IsNot Nothing Then Throw failed
         Catch ex As Exception
             If IsDisposed Then Return          ' the window was closed while it was printing
             _status.Text = ""

@@ -93,7 +93,8 @@ Public Class PrintBarcodeDialog
         _print.Enabled = False
         Cursor = Cursors.WaitCursor
         Try
-            Await System.Threading.Tasks.Task.Run(Sub() BarcodeLabels.PrintLabels(_name, _size, _code, n))
+            Dim failed As Exception = Await PrinterTools.InBackground(Sub() BarcodeLabels.PrintLabels(_name, _size, _code, n))
+            If failed IsNot Nothing Then Throw failed
             AuditLog.Write("PRINT_BARCODE", "Products", "Printed " & n.ToString() & " barcode label(s): " & (_name & " " & _size).Trim() & " (" & _code & ")")
             ShowMessage("Sent " & n.ToString() & " label(s) to the printer.", False)
         Catch ex As Exception

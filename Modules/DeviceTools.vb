@@ -254,6 +254,22 @@ Public Module PrinterTools
     End Function
 
     ''' <summary>
+    ''' Prints away from the screen thread and hands back what went wrong (Nothing = sent). The problem is caught here, inside
+    ''' the background work: left to escape from it, Visual Studio stops at it as "User-Unhandled" although the screen shows it.
+    ''' </summary>
+    Public Function InBackground(print As Action) As System.Threading.Tasks.Task(Of Exception)
+        Return System.Threading.Tasks.Task.Run(
+            Function() As Exception
+                Try
+                    print()
+                    Return Nothing
+                Catch ex As Exception
+                    Return ex
+                End Try
+            End Function)
+    End Function
+
+    ''' <summary>
     ''' Stops a receipt or label before it is sent when the printer is unplugged, has no paper or its cover is open: otherwise
     ''' it waits in Windows and comes out later, by surprise. A printer that cannot say is printed on as always.
     ''' </summary>

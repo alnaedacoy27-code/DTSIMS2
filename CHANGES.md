@@ -9,6 +9,7 @@
   The same check stops barcode labels and reprints.
 - When no receipt printer is set up and the Windows default only makes files (PDF, OneNote), the app says so.
 - A printer that cannot answer is printed on as before.
+- A printer problem no longer pauses Visual Studio as "User-Unhandled" while the app is run from it.
 
 ## POS payment: nothing cut off, and commas while typing
 

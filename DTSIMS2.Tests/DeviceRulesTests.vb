@@ -100,4 +100,14 @@ Public Class DeviceRulesTests
         Assert.IsFalse(DeviceRules.IsFilePrinter("DARWIN-TRADING-POS-58"))
     End Sub
 
+    <TestMethod>
+    Public Sub PrintInBackground_HandsBackTheProblem_InsteadOfLettingItEscape()
+        Dim work As System.Threading.Tasks.Task(Of Exception) = PrinterTools.InBackground(Sub() Throw New PrinterProblemException("off"))
+        work.Wait()
+        Assert.IsFalse(work.IsFaulted)
+        Assert.IsInstanceOfType(work.Result, GetType(PrinterProblemException))
+        Assert.AreEqual("off", work.Result.Message)
+        Assert.IsNull(PrinterTools.InBackground(Sub() Return).Result)
+    End Sub
+
 End Class
