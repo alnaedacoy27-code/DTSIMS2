@@ -9,6 +9,14 @@ Imports DTSIMS2
 Public Class PosMathTests
 
     <TestMethod>
+    Public Sub DiscountOrSpecialPrice_NeverBoth()
+        Assert.AreEqual("", PosMath.OneReductionProblem(True, 0D))
+        Assert.AreEqual("", PosMath.OneReductionProblem(False, 50D))
+        Assert.AreEqual("", PosMath.OneReductionProblem(False, 0D))
+        Assert.AreNotEqual("", PosMath.OneReductionProblem(True, 50D))
+    End Sub
+
+    <TestMethod>
     Public Sub Round2_MidpointGoesAwayFromZero()
         Assert.AreEqual(1.01D, PosMath.Round2(1.005D))
         Assert.AreEqual(-1.01D, PosMath.Round2(-1.005D))

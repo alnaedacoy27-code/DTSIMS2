@@ -26,6 +26,12 @@ Public Module PosMath
         Return Math.Round(x, 2, MidpointRounding.AwayFromZero)
     End Function
 
+    ''' <summary>A sale takes a discount or a special price, never both. "" when fine, otherwise what to tell the cashier.</summary>
+    Public Function OneReductionProblem(hasDiscount As Boolean, specialAmount As Decimal) As String
+        If hasDiscount AndAlso specialAmount > 0D Then Return "Use a discount or a special price, not both. Remove one of them."
+        Return ""
+    End Function
+
     ''' <summary>
     ''' Prices already include VAT. Order: percentage discount on the subtotal, then the special price
     ''' (an amount off), then the VAT that is INSIDE the final total.
@@ -351,6 +357,9 @@ Public Module PosRepository
                             Return already
                         End If
                     End If
+
+                    Dim both As String = PosMath.OneReductionProblem(req.DiscountId > 0, req.SpecialAmount)
+                    If both.Length > 0 Then Return Reject(tx, SaleResult.Invalid, both)
 
                     ' ---- VAT and discount as they are right now
                     Dim vatName As String = "VAT"

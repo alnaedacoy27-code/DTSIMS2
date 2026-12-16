@@ -66,6 +66,8 @@ Public Class PosForm
     Private ReadOnly _btnSpecial As New MaroonButton()
     Private ReadOnly _valSpecial As New Label()
     Private ReadOnly _lnkSpecialX As New LinkLabel()
+    ''' <summary>Beside the discount or the special price, whichever cannot be used now: why not.</summary>
+    Private ReadOnly _lblOnlyOne As New Label()
     Private ReadOnly _lblVat As New Label()
     Private ReadOnly _valVat As New Label()
     Private ReadOnly _valTotal As New Label()
@@ -524,6 +526,10 @@ Public Class PosForm
         _lnkSpecialX.VisitedLinkColor = Theme.AlertRed
         _lnkSpecialX.Visible = False
         AddHandler _lnkSpecialX.LinkClicked, AddressOf OnRemoveSpecial
+        _lblOnlyOne.AutoSize = True
+        _lblOnlyOne.Font = Theme.FontSmall
+        _lblOnlyOne.ForeColor = Theme.TextMuted
+        _lblOnlyOne.Visible = False
 
         _lblVat.AutoSize = False
         _lblVat.Font = Theme.FontSmall
@@ -559,6 +565,8 @@ Public Class PosForm
         _summary.Controls.Add(_btnSpecial)
         _summary.Controls.Add(_valSpecial)
         _summary.Controls.Add(_lnkSpecialX)
+        _summary.Controls.Add(_lblOnlyOne)
+        _lblOnlyOne.BringToFront()
         _summary.Controls.Add(_lblVat)
         _summary.Controls.Add(_valVat)
         _summary.Controls.Add(totalCap)
@@ -1478,15 +1486,25 @@ Public Class PosForm
         _valDisc.Text = If(_totals.DiscountAmount > 0D, "-" & Currency.Format(_totals.DiscountAmount), "-")
         _valSpecial.Text = If(_totals.SpecialAmount > 0D, "-" & Currency.Format(_totals.SpecialAmount), "-")
         _lnkSpecialX.Visible = (_totals.SpecialAmount > 0D)
-        _btnSpecial.Text = If(_totals.SpecialAmount > 0D, "Special price (approved)", "Special price")
+        _btnSpecial.Text = If(_totals.SpecialAmount > 0D, "Price approved", "Special price")
         _lblVat.Text = If(_vatPct > 0D, "VAT included (" & Percent.Format(_vatPct) & ")", "VAT")
         _valVat.Text = If(_vatPct > 0D, Currency.Format(_totals.VatAmount), "-")
         _valTotal.Text = Currency.Format(_totals.Total)
         FitMoney(_valTotal)
         _btnProceed.Enabled = (_items.Count > 0)
         Dim usingPoints As Boolean = (_loy IsNot Nothing AndAlso _loy.Mode = "use")
-        _btnSpecial.Enabled = (_items.Count > 0 AndAlso Not usingPoints)
-        _cmbDiscount.Enabled = (_items.Count > 0 AndAlso Not usingPoints)
+        ' a discount or a special price, never both: using one locks the other
+        Dim hasDiscount As Boolean = (CurrentDiscountId() > 0)
+        Dim hasSpecial As Boolean = (_specialAmount > 0D)
+        _btnSpecial.Enabled = (_items.Count > 0 AndAlso Not usingPoints AndAlso Not hasDiscount)
+        _cmbDiscount.Enabled = (_items.Count > 0 AndAlso Not usingPoints AndAlso Not hasSpecial)
+        _lblOnlyOne.Visible = (hasDiscount OrElse hasSpecial)
+        ' the note takes the place of the empty amount
+        _valDisc.Visible = Not hasSpecial
+        _valSpecial.Visible = Not hasDiscount
+        _lblOnlyOne.Text = If(hasSpecial, "Not with a special price", "Not with a discount")
+        _lblOnlyOne.Location = If(hasSpecial, New Point(_cmbDiscount.Right + Theme.S(12), Theme.S(60)),
+                                              New Point(_btnSpecial.Right + Theme.S(12), Theme.S(114)))
         _lnkClear.Visible = (_items.Count > 0)
     End Sub
 
@@ -1504,8 +1522,8 @@ Public Class PosForm
     End Sub
 
     Private Sub OnSpecial(sender As Object, e As EventArgs)
-        If _items.Count = 0 Then Return
-        Dim before As SaleTotals = PosMath.Compute(SubtotalOf(), CostOf(), CurrentDiscountPct(), 0D, _vatPct)
+        If _items.Count = 0 OrElse CurrentDiscountId() > 0 Then Return
+        Dim before As SaleTotals = PosMath.Compute(SubtotalOf(), CostOf(), 0D, 0D, _vatPct)
         If before.Total <= 0.01D Then Return
 
         Using dlg As New SpecialPriceDialog(before.Total, before.CostTotal)
@@ -1573,7 +1591,7 @@ Public Class PosForm
                     Dim c As LoyaltyChoice = dlg.Choice
                     If c Is Nothing Then Return False
                     If c.Mode = "use" AndAlso hasDiscount Then
-                        If Not Confirm(Me, "POS", "Paying with points turns off the discount and the special price on this sale." & Environment.NewLine & "Continue?", MessageBoxIcon.Question) Then Return False
+                        If Not Confirm(Me, "POS", "Paying with points turns off the discount or special price on this sale." & Environment.NewLine & "Continue?", MessageBoxIcon.Question) Then Return False
                         ClearDiscountAndSpecial()
                     End If
                     _loy = c

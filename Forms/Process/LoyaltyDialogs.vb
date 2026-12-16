@@ -381,7 +381,7 @@ Public Class LoyaltyDialog
         _btnUse.Visible = True
         _btnUse.Enabled = (c.Balance >= 0.01D)
         _hint.Text = "Adding points: every " & Currency.Format(_spend) & " earns 1 point." & Environment.NewLine &
-                     "Using points: the discount and the special price are turned off." &
+                     "Using points: the discount or special price is turned off." &
                      If(_hasDiscount, " (the ones on this sale will be removed)", "")
     End Sub
 

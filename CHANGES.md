@@ -1,5 +1,10 @@
 # Changes added to DTSIMS2
 
+## POS: a discount or a special price, never both
+
+- Choosing a discount locks "Special price"; an approved special price locks the discount list. "No discount" or "remove" unlocks it.
+- Saving the sale checks it again. Old receipts that had both stay as they are.
+
 ## Suggested selling prices
 
 - Delivery and Inventory > change selling price show the price to sell at for a 10%, 20% and 30% margin, in the green text.
