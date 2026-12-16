@@ -74,6 +74,7 @@ Public Class NumberPadDialog
         ClientSize = New Size(Theme.S(440), Theme.S(566) + Theme.S(54) + Theme.S(24))
         AcceptButton = _save
         CancelButton = _cancel
+        EnterPressesMain = True
         ShowValue()
     End Sub
 

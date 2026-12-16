@@ -127,6 +127,7 @@ Public Class QtyDialog
         ClientSize = New Size(width, _save.Bottom + Theme.S(24))
         AcceptButton = _save
         CancelButton = _cancel
+        EnterPressesMain = True
         If kilo Then SetPesoMode(False) Else Refresh2()
     End Sub
 
@@ -316,6 +317,7 @@ Public Class SpecialPriceDialog
         ClientSize = New Size(Theme.S(480), Theme.S(676) + Theme.S(54) + Theme.S(24))
         AcceptButton = _apply
         CancelButton = _cancel
+        EnterPressesMain = True
         UpdateModeUi()
     End Sub
 

@@ -1,5 +1,10 @@
 # Changes added to DTSIMS2
 
+## POS: Enter presses the main button
+
+- In the number pad windows (quantity, weight, boxes, special price, use points), Enter now always presses the main button
+  ("Set boxes", "Apply"...). Before, it pressed the last number clicked again, so 4 became 44.
+
 ## POS: a discount or a special price, never both
 
 - Choosing a discount locks "Special price"; an approved special price locks the discount list. "No discount" or "remove" unlocks it.

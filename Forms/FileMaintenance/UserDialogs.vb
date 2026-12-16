@@ -183,6 +183,27 @@ Public Class ModalDialog
         Controls.Add(Message)
     End Sub
 
+    ''' <summary>
+    ''' For a window with a number pad: Enter always presses the main button (AcceptButton). Without this, Windows gives
+    ''' Enter to the last button clicked, so a number was typed again. Cancel reached with Tab still cancels.
+    ''' </summary>
+    Protected Property EnterPressesMain As Boolean
+
+    Protected Overrides Function ProcessCmdKey(ByRef msg As System.Windows.Forms.Message, keyData As Keys) As Boolean
+        If EnterPressesMain AndAlso keyData = Keys.Enter AndAlso AcceptButton IsNot Nothing AndAlso
+           Not (CancelButton IsNot Nothing AndAlso Object.ReferenceEquals(ActiveControl, CancelButton)) Then
+            AcceptButton.PerformClick()
+            Return True
+        End If
+        Return MyBase.ProcessCmdKey(msg, keyData)
+    End Function
+
+    Protected Overrides Sub OnShown(e As EventArgs)
+        MyBase.OnShown(e)
+        ' start on the main button, so the window shows what Enter will do
+        If EnterPressesMain Then ActiveControl = TryCast(AcceptButton, Control)
+    End Sub
+
     Protected Sub ShowMessage(text As String, isError As Boolean)
         Message.ForeColor = If(isError, Theme.AlertRed, Color.FromArgb(22, 130, 60))
         Message.Text = text
