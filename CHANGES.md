@@ -1,5 +1,14 @@
 # Changes added to DTSIMS2
 
+## POS: no more freezing
+
+- The product list is one control that draws only the cards in view. Before, every search, scan, sale and live refresh threw
+  away and rebuilt a separate control for each product: about a second each time with 300 products, now about 15 ms.
+- Searching and refreshing read the database in the background. The cart updates only the line that changed.
+- Two quick taps on a product count as two. A newly added line is always scrolled into view.
+- Payment and the receipt appear at once instead of sliding in.
+- Full screen stays: it was not the cause.
+
 ## POS: the printer and its paper are checked before a receipt is printed
 
 - "Sale complete" now says whether the receipt printer is ready: "Printer ready, paper is in.", or in red what is wrong

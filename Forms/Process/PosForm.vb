@@ -43,7 +43,7 @@ Public Class PosForm
     Private ReadOnly _btnBox As New MaroonButton()
     Private _boxMode As Boolean
     Private ReadOnly _cat As New ComboBox()
-    Private ReadOnly _tiles As New FlowLayoutPanel()
+    Private ReadOnly _tiles As New ProductGrid()
     Private ReadOnly _tilesNote As New Label()
     Private ReadOnly _footer As New Panel()
     Private ReadOnly _cardCount As New StatCard()
@@ -108,7 +108,6 @@ Public Class PosForm
     Private ReadOnly _discIds As New List(Of Integer)()
     Private ReadOnly _discPct As New List(Of Decimal)()
     Private ReadOnly _received As New AmountBuffer()
-    Private ReadOnly _slide As New SlideAnimator()
     Private ReadOnly _searchTimer As New Timer()
     Private ReadOnly _liveTimer As New Timer()
     Private ReadOnly _msgTimer As New Timer()
@@ -154,7 +153,7 @@ Public Class PosForm
         Controls.Add(_body)
         Controls.Add(_top)
 
-        _searchTimer.Interval = 250
+        _searchTimer.Interval = 150
         AddHandler _searchTimer.Tick, AddressOf OnSearchTimer
         _liveTimer.Interval = 700
         AddHandler _liveTimer.Tick, AddressOf OnLiveTimer
@@ -212,26 +211,6 @@ Public Class PosForm
         AddHandler _top.Resize, AddressOf OnTopResize
     End Sub
 
-    Private Sub OnTilesSized(sender As Object, e As EventArgs)
-        FitTiles()
-    End Sub
-
-    ''' <summary>Stretch the product tiles so each row uses the width (tiles stay between 236 and 300 wide).</summary>
-    Private Sub FitTiles()
-        If _tiles.Controls.Count = 0 Then Return
-        Dim minW As Integer = Theme.S(236)
-        Dim gap As Integer = Theme.S(12)
-        Dim avail As Integer = _tiles.ClientSize.Width - _tiles.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth
-        If avail < minW Then Return
-        Dim cols As Integer = Math.Max(1, (avail + gap) \ (minW + gap))
-        Dim w As Integer = Math.Max(minW, Math.Min(Theme.S(300), (avail + gap) \ cols - gap))
-        _tiles.SuspendLayout()
-        For Each c As Control In _tiles.Controls
-            If TypeOf c Is ProductTile Then c.Width = w
-        Next
-        _tiles.ResumeLayout()
-    End Sub
-
     Private Sub OnTopResize(sender As Object, e As EventArgs)
         _btnExit.Location = New Point(_top.ClientSize.Width - Theme.S(24) - _btnExit.Width, Theme.S(11))
         _lblClock.Location = New Point(_btnExit.Left - Theme.S(24) - _lblClock.Width, Theme.S(24))
@@ -275,12 +254,8 @@ Public Class PosForm
         AddHandler _toolbar.Resize, AddressOf OnToolbarResize
 
         _tiles.Dock = DockStyle.Fill
-        _tiles.AutoScroll = True
-        _tiles.WrapContents = True
-        _tiles.FlowDirection = FlowDirection.LeftToRight
-        _tiles.Padding = New Padding(Theme.S(16), Theme.S(14), Theme.S(8), Theme.S(8))
         _tiles.BackColor = _left.BackColor
-        AddHandler _tiles.SizeChanged, AddressOf OnTilesSized
+        AddHandler _tiles.ProductTapped, AddressOf AddToCart
 
         _tilesNote.Dock = DockStyle.Fill
         _tilesNote.TextAlign = ContentAlignment.MiddleCenter
@@ -892,8 +867,26 @@ Public Class PosForm
         ShowCategories(dt)
     End Sub
 
+    Private _catSig As String = Nothing
+    Private _discSig As String = Nothing
+
+    ''' <summary>Everything in a short list as one text, to see whether it changed.</summary>
+    Private Shared Function ListText(dt As DataTable) As String
+        If dt Is Nothing Then Return ""
+        Dim b As New System.Text.StringBuilder()
+        For Each r As DataRow In dt.Rows
+            For Each v As Object In r.ItemArray
+                b.Append(Convert.ToString(v)).Append(ChrW(31))
+            Next
+            b.Append(ChrW(30))
+        Next
+        Return b.ToString()
+    End Function
+
     ''' <summary>Fills the category list (Nothing = the read failed: keep at least "All categories").</summary>
     Private Sub ShowCategories(dt As DataTable)
+        Dim sig As String = ListText(dt)
+        If dt IsNot Nothing AndAlso sig = _catSig Then Return          ' the same list: an open drop-down stays open
         Dim keep As Integer = CurrentCategoryId()
         _loading = True
         Try
@@ -909,6 +902,7 @@ Public Class PosForm
                 If Convert.ToInt32(r("id")) = keep Then idx = _cat.Items.Count - 1
             Next
             _cat.SelectedIndex = idx
+            _catSig = sig
         Catch
             If _cat.Items.Count = 0 Then
                 _cat.Items.Add("All categories")
@@ -950,6 +944,8 @@ Public Class PosForm
 
     ''' <summary>Fills the discount list (Nothing = the read failed: keep at least "No discount").</summary>
     Private Sub ShowDiscounts(dt As DataTable)
+        Dim sig As String = ListText(dt)
+        If dt IsNot Nothing AndAlso sig = _discSig Then Return          ' the same list: an open drop-down stays open
         Dim keep As Integer = CurrentDiscountId()
         _loading = True
         Try
@@ -969,6 +965,7 @@ Public Class PosForm
                 If Convert.ToInt32(r("id")) = keep Then idx = _cmbDiscount.Items.Count - 1
             Next
             _cmbDiscount.SelectedIndex = idx
+            _discSig = sig
         Catch
             If _cmbDiscount.Items.Count = 0 Then
                 _cmbDiscount.Items.Add("No discount")
@@ -1005,8 +1002,35 @@ Public Class PosForm
         _cardAmount.Value = Currency.Format(s.Amount)
     End Sub
 
+    ''' <summary>Counts the reads of the product list: an answer that comes after a newer question is thrown away.</summary>
+    Private _tilesAsked As Integer
+
+    ''' <summary>Reads the products in the background: typing, scanning and selling go on meanwhile.</summary>
+    Private Async Sub LoadTilesSoon()
+        If _loading Then Return
+        _searchTimer.Stop()
+        _tilesAsked += 1
+        Dim mine As Integer = _tilesAsked
+        Dim search As String = _search.Value.Trim()
+        Dim categoryId As Integer = CurrentCategoryId()
+        Dim problem As String = ""
+        Dim dt As DataTable = Await Task.Run(
+            Function() As DataTable
+                Try
+                    Return PosRepository.GetSellable(search, categoryId)
+                Catch ex As Exception
+                    problem = ex.Message
+                    Return Nothing
+                End Try
+            End Function)
+        If IsDisposed OrElse mine <> _tilesAsked Then Return
+        ShowTiles(dt, problem)
+    End Sub
+
+    ''' <summary>Reads the products right now, for when the next step needs the answer.</summary>
     Private Sub LoadTiles()
         If _loading Then Return
+        _tilesAsked += 1
         Dim dt As DataTable = Nothing
         Dim problem As String = ""
         Try
@@ -1020,32 +1044,22 @@ Public Class PosForm
     ''' <summary>Shows the product tiles read for the current search and category (or why they could not be read).</summary>
     Private Sub ShowTiles(dt As DataTable, problem As String)
         If _loading Then Return
-        Dim scroll As Integer = _tiles.VerticalScroll.Value
         Try
             If dt Is Nothing Then Throw New InvalidOperationException(problem)
 
-            _tiles.SuspendLayout()
-            For i As Integer = _tiles.Controls.Count - 1 To 0 Step -1
-                Dim c As Control = _tiles.Controls(i)
-                _tiles.Controls.RemoveAt(i)
-                c.Dispose()
-            Next
+            Dim cards As New List(Of ProductCard)(dt.Rows.Count)
             For Each r As DataRow In dt.Rows
-                Dim t As New ProductTile()
-                t.ProductId = Convert.ToInt32(r("id"))
-                t.Title = r("name").ToString()
-                t.SizeText = r("measurement").ToString()
-                t.Category = r("category").ToString()
-                t.Price = Convert.ToDecimal(r("selling_price"))
-                t.Stock = Convert.ToDecimal(r("qty_on_hand"))
-                t.Unit = Units.Normalize(r("unit"))
-                t.Margin = New Padding(0, 0, Theme.S(12), Theme.S(12))
-                AddHandler t.Click, AddressOf OnTileClick
-                _tiles.Controls.Add(t)
+                Dim c As New ProductCard()
+                c.ProductId = Convert.ToInt32(r("id"))
+                c.Title = r("name").ToString()
+                c.SizeText = r("measurement").ToString()
+                c.Category = r("category").ToString()
+                c.Price = Convert.ToDecimal(r("selling_price"))
+                c.Stock = Convert.ToDecimal(r("qty_on_hand"))
+                c.Unit = Units.Normalize(r("unit"))
+                cards.Add(c)
             Next
-            _tiles.ResumeLayout()
-            FitTiles()
-            If scroll > 0 Then _tiles.AutoScrollPosition = New Point(0, scroll)
+            _tiles.ShowCards(cards)
 
             _tilesNote.Visible = (dt.Rows.Count = 0)
             If dt.Rows.Count = 0 Then
@@ -1066,13 +1080,12 @@ Public Class PosForm
     End Sub
 
     Private Sub OnSearchTimer(sender As Object, e As EventArgs)
-        _searchTimer.Stop()
-        LoadTiles()
+        LoadTilesSoon()
     End Sub
 
     Private Sub OnCategoryChanged(sender As Object, e As EventArgs)
         If _loading Then Return
-        LoadTiles()
+        LoadTilesSoon()
     End Sub
 
     ''' <summary>Everything the till shows from the database, read in one go away from the screen thread.</summary>
@@ -1197,19 +1210,19 @@ Public Class PosForm
 
         If id = 0 Then
             LoadTiles()
-            If _tiles.Controls.Count = 1 Then
-                id = DirectCast(_tiles.Controls(0), ProductTile).ProductId
+            If _tiles.Count = 1 Then
+                id = _tiles.Card(0).ProductId
             Else
                 ' no item at all: box mode ends here; several matches: it stays on so the tapped tile goes in as a box
-                If _tiles.Controls.Count = 0 Then SetBoxMode(False)
-                Toast(If(_tiles.Controls.Count = 0, "No item matches.", "Pick the item from the list."))
+                If _tiles.Count = 0 Then SetBoxMode(False)
+                Toast(If(_tiles.Count = 0, "No item matches.", "Pick the item from the list."))
                 Return
             End If
         End If
 
         AddToCart(id)
         _search.Value = ""
-        LoadTiles()
+        LoadTilesSoon()
         _search.FocusInput()
     End Sub
 
@@ -1233,12 +1246,6 @@ Public Class PosForm
         Return Nothing
     End Function
 
-    Private Sub OnTileClick(sender As Object, e As EventArgs)
-        Dim t As ProductTile = TryCast(sender, ProductTile)
-        If t Is Nothing Then Return
-        AddToCart(t.ProductId)
-    End Sub
-
     Private Sub AddToCart(productId As Integer)
         ' box mode is for this one item only: it turns off whether the box goes in or not
         Dim asBox As Boolean = _boxMode
@@ -1253,7 +1260,7 @@ Public Class PosForm
         End Try
         If row Is Nothing Then
             Toast("That item is out of stock.")
-            LoadTiles()
+            LoadTilesSoon()
             Return
         End If
 
@@ -1330,15 +1337,26 @@ Public Class PosForm
         UpdateTotals()
     End Sub
 
+    ''' <summary>Brings the lines on the screen in step with the cart: only what changed is touched.</summary>
     Private Sub RenderCart()
+        Dim added As CartLine = Nothing
         _cartList.SuspendLayout()
-        For i As Integer = _cartList.Controls.Count - 1 To 0 Step -1
-            Dim c As Control = _cartList.Controls(i)
-            _cartList.Controls.RemoveAt(i)
-            c.Dispose()
-        Next
         Dim w As Integer = Math.Max(Theme.S(200), _cartList.ClientSize.Width - Theme.S(4))
-        For Each it As CartItem In _items
+        For i As Integer = 0 To _items.Count - 1
+            Dim it As CartItem = _items(i)
+            ' lines of items that are gone from the cart stand in the way: take them out
+            While i < _cartList.Controls.Count AndAlso Not DirectCast(_cartList.Controls(i), CartLine).Shows(it) AndAlso
+                  _cartList.Controls.Count > _items.Count
+                RemoveLine(i)
+            End While
+            If i < _cartList.Controls.Count Then
+                Dim there As CartLine = DirectCast(_cartList.Controls(i), CartLine)
+                If there.Shows(it) Then
+                    there.UpdateNumbers()
+                    Continue For
+                End If
+                RemoveLine(i)
+            End If
             Dim line As New CartLine(it)
             line.Width = w
             line.Margin = New Padding(0)
@@ -1348,10 +1366,22 @@ Public Class PosForm
             AddHandler line.RemoveClicked, AddressOf OnLineRemove
             AddHandler line.SwitchClicked, AddressOf OnLineSwitch
             _cartList.Controls.Add(line)
+            If i < _cartList.Controls.Count - 1 Then _cartList.Controls.SetChildIndex(line, i)
+            added = line
         Next
+        While _cartList.Controls.Count > _items.Count
+            RemoveLine(_cartList.Controls.Count - 1)
+        End While
         _cartList.ResumeLayout()
+        If added IsNot Nothing Then _cartList.ScrollControlIntoView(added)          ' a long cart: the new line is never out of sight
         _cartEmpty.Visible = (_items.Count = 0)
         If _items.Count = 0 Then _cartEmpty.BringToFront()
+    End Sub
+
+    Private Sub RemoveLine(index As Integer)
+        Dim c As Control = _cartList.Controls(index)
+        _cartList.Controls.RemoveAt(index)
+        c.Dispose()
     End Sub
 
     Private Sub OnLineMinus(item As CartItem)
@@ -1630,7 +1660,14 @@ Public Class PosForm
         UpdatePayDisplay()
         _payOpen = True
         Me.ActiveControl = Nothing
-        _slide.SlideIn(_payPanel, _right)
+        ShowPanel(_payPanel)
+    End Sub
+
+    ''' <summary>Payment or the receipt covers the cart, at once: sliding it in only showed a few jerky steps on a till.</summary>
+    Private Sub ShowPanel(panel As Panel)
+        panel.SetBounds(0, 0, _right.ClientSize.Width, _right.ClientSize.Height)
+        panel.Visible = True
+        panel.BringToFront()
     End Sub
 
     Private Sub OnPayBack(sender As Object, e As EventArgs)
@@ -1640,7 +1677,7 @@ Public Class PosForm
     Private Sub ClosePay()
         If Not _payOpen Then Return
         _payOpen = False
-        _slide.SlideOut(_payPanel, _right)
+        _payPanel.Visible = False
         _search.FocusInput()
     End Sub
 
@@ -1846,13 +1883,13 @@ Public Class PosForm
         _lblRecMsg.Text = "Checking the printer..."
 
         ResetSale()
-        LoadTiles()
+        LoadTilesSoon()
         LoadStats()
 
         _receiptOpen = True
         _printerTimer.Start()
         AskPrinter()
-        _slide.SlideIn(_receiptPanel, _right)
+        ShowPanel(_receiptPanel)
     End Sub
 
     Private Async Sub OnPrintClicked(sender As Object, e As EventArgs)
@@ -1940,7 +1977,7 @@ Public Class PosForm
         _printerTimer.Stop()
         _payPanel.Visible = False
         _payPanel.Left = _right.ClientSize.Width
-        _slide.SlideOut(_receiptPanel, _right)
+        _receiptPanel.Visible = False
         _search.FocusInput()
     End Sub
 
@@ -1981,7 +2018,7 @@ Public Class PosForm
         ClearSpecial()
         RenderCart()
         UpdateTotals()
-        LoadTiles()
+        LoadTilesSoon()
     End Sub
 
     ' ------------------------------------------------------------------ cash drawer
@@ -2084,7 +2121,6 @@ Public Class PosForm
             _liveTimer.Dispose()
             _msgTimer.Dispose()
             _printerTimer.Dispose()
-            _slide.Dispose()
         End If
         MyBase.Dispose(disposing)
     End Sub

@@ -314,13 +314,19 @@ Public Class MainMenuForm
         _prevState = WindowState
         _prevBounds = Bounds
 
-        _menu.Visible = False
-        _marquee.Visible = False
-        _status.Visible = False
+        ' several size changes in a row: the POS is laid out once, at the end
+        _content.SuspendLayout()
+        Try
+            _menu.Visible = False
+            _marquee.Visible = False
+            _status.Visible = False
 
-        WindowState = FormWindowState.Normal
-        FormBorderStyle = FormBorderStyle.None
-        Bounds = Screen.FromControl(Me).Bounds
+            WindowState = FormWindowState.Normal
+            FormBorderStyle = FormBorderStyle.None
+            Bounds = Screen.FromControl(Me).Bounds
+        Finally
+            _content.ResumeLayout(True)
+        End Try
     End Sub
 
     Private Sub ExitPosMode()

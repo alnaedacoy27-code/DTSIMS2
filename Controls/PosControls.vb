@@ -1,6 +1,7 @@
 Option Strict On
 Option Explicit On
 
+Imports System.Collections.Generic
 Imports System.Drawing
 Imports System.Drawing.Drawing2D
 Imports System.Windows.Forms
@@ -232,15 +233,8 @@ Public Class NumpadPad
 
 End Class
 
-''' <summary>A product card on the POS: tap it to add one to the cart.</summary>
-Public Class ProductTile
-    Inherits Control
-
-    Private Shared ReadOnly NameFont As Font = Theme.MakeFont("Segoe UI Semibold", 11.0F)
-    Private Shared ReadOnly PriceFont As Font = Theme.MakeFont("Segoe UI Semibold", 15.0F)
-
-    Private _hover As Boolean
-
+''' <summary>What one product card shows.</summary>
+Public Class ProductCard
     Public Property ProductId As Integer
     Public Property Title As String = ""
     Public Property SizeText As String = ""
@@ -249,36 +243,186 @@ Public Class ProductTile
     Public Property Stock As Decimal
     Public Property Unit As String = Units.Piece
 
+    Public Function LooksLike(other As ProductCard) As Boolean
+        Return other IsNot Nothing AndAlso ProductId = other.ProductId AndAlso Price = other.Price AndAlso Stock = other.Stock AndAlso
+               Title = other.Title AndAlso SizeText = other.SizeText AndAlso Category = other.Category AndAlso Unit = other.Unit
+    End Function
+End Class
+
+''' <summary>Where the product cards stand: how many side by side and how wide. Sizes in, sizes out, so it can be tested.</summary>
+Public Structure CardLayout
+    Public Columns As Integer
+    Public CardWidth As Integer
+    Public CardHeight As Integer
+    Public Gap As Integer
+    Public Left As Integer
+    Public Top As Integer
+
+    ''' <summary>Cards stretch between narrowest and widest so each row uses the room.</summary>
+    Public Shared Function Fit(room As Integer, narrowest As Integer, widest As Integer, height As Integer, gap As Integer, left As Integer, top As Integer) As CardLayout
+        Dim l As CardLayout
+        l.Gap = gap
+        l.Left = left
+        l.Top = top
+        l.CardHeight = height
+        l.Columns = Math.Max(1, (room + gap) \ (narrowest + gap))
+        l.CardWidth = Math.Max(narrowest, Math.Min(widest, (room + gap) \ l.Columns - gap))
+        Return l
+    End Function
+
+    Public Function Bounds(index As Integer) As Rectangle
+        Return New Rectangle(Left + (index Mod Columns) * (CardWidth + Gap), Top + (index \ Columns) * (CardHeight + Gap), CardWidth, CardHeight)
+    End Function
+
+    ''' <summary>The card at a point, or -1 (between the cards, or past the last one).</summary>
+    Public Function IndexAt(x As Integer, y As Integer, count As Integer) As Integer
+        If x < Left OrElse y < Top Then Return -1
+        Dim col As Integer = (x - Left) \ (CardWidth + Gap)
+        If col >= Columns Then Return -1
+        Dim index As Integer = ((y - Top) \ (CardHeight + Gap)) * Columns + col
+        If index >= count OrElse Not Bounds(index).Contains(x, y) Then Return -1
+        Return index
+    End Function
+
+    Public Function FullHeight(count As Integer) As Integer
+        If count = 0 Then Return 0
+        Return Bounds(count - 1).Bottom + Gap
+    End Function
+End Structure
+
+''' <summary>
+''' The products to sell, as cards. One control draws only the cards in view: a separate control for each product made
+''' the POS freeze for a second or more at every search, scan and sale once there were a few hundred products.
+''' </summary>
+Public Class ProductGrid
+    Inherits ScrollableControl
+
+    Private Shared ReadOnly NameFont As Font = Theme.MakeFont("Segoe UI Semibold", 11.0F)
+    Private Shared ReadOnly PriceFont As Font = Theme.MakeFont("Segoe UI Semibold", 15.0F)
+
+    Private _cards As New List(Of ProductCard)()
+    Private _layout As CardLayout
+    Private _hover As Integer = -1
+    Private _pressed As Integer = -1
+
+    ''' <summary>A card was tapped.</summary>
+    Public Event ProductTapped(productId As Integer)
+
     Public Sub New()
         SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or
                  ControlStyles.OptimizedDoubleBuffer Or ControlStyles.ResizeRedraw, True)
-        Size = New Size(Theme.S(236), Theme.S(136))
-        Cursor = Cursors.Hand
+        AutoScroll = True
+        Arrange()
     End Sub
 
-    Protected Overrides Sub OnMouseEnter(e As EventArgs)
-        _hover = True
-        Invalidate()
-        MyBase.OnMouseEnter(e)
+    Public ReadOnly Property Count As Integer
+        Get
+            Return _cards.Count
+        End Get
+    End Property
+
+    Public ReadOnly Property Card(index As Integer) As ProductCard
+        Get
+            Return _cards(index)
+        End Get
+    End Property
+
+    ''' <summary>Shows these products and stays where the list was scrolled to. Only cards that changed are drawn again.</summary>
+    Public Sub ShowCards(cards As List(Of ProductCard))
+        Dim old As List(Of ProductCard) = _cards
+        _cards = cards
+        If old.Count <> cards.Count Then
+            _hover = -1
+            _pressed = -1
+            Arrange()
+            Invalidate()
+            Return
+        End If
+        For i As Integer = 0 To cards.Count - 1
+            If Not cards(i).LooksLike(old(i)) Then Invalidate(OnScreen(i))
+        Next
+    End Sub
+
+    Private Sub Arrange()
+        Dim left As Integer = Theme.S(16)
+        _layout = CardLayout.Fit(Width - left - Theme.S(8) - SystemInformation.VerticalScrollBarWidth, Theme.S(236), Theme.S(300),
+                                 Theme.S(136), Theme.S(12), left, Theme.S(14))
+        AutoScrollMinSize = New Size(0, _layout.FullHeight(_cards.Count))
+        VerticalScroll.SmallChange = Theme.S(50)
+    End Sub
+
+    Private Function OnScreen(index As Integer) As Rectangle
+        Dim r As Rectangle = _layout.Bounds(index)
+        r.Offset(0, AutoScrollPosition.Y)
+        Return r
+    End Function
+
+    Private Function CardAt(p As Point) As Integer
+        Return _layout.IndexAt(p.X, p.Y - AutoScrollPosition.Y, _cards.Count)
+    End Function
+
+    Private Sub SetHover(index As Integer)
+        If index = _hover Then Return
+        If _hover >= 0 AndAlso _hover < _cards.Count Then Invalidate(OnScreen(_hover))
+        _hover = index
+        If _hover >= 0 Then Invalidate(OnScreen(_hover))
+        Cursor = If(_hover >= 0, Cursors.Hand, Cursors.Default)
+    End Sub
+
+    Protected Overrides Sub OnSizeChanged(e As EventArgs)
+        MyBase.OnSizeChanged(e)
+        Arrange()
+    End Sub
+
+    Protected Overrides Sub OnMouseMove(e As MouseEventArgs)
+        MyBase.OnMouseMove(e)
+        SetHover(CardAt(e.Location))
     End Sub
 
     Protected Overrides Sub OnMouseLeave(e As EventArgs)
-        _hover = False
-        Invalidate()
         MyBase.OnMouseLeave(e)
+        SetHover(-1)
+    End Sub
+
+    Protected Overrides Sub OnMouseWheel(e As MouseEventArgs)
+        MyBase.OnMouseWheel(e)
+        SetHover(CardAt(e.Location))
+    End Sub
+
+    Protected Overrides Sub OnMouseDown(e As MouseEventArgs)
+        MyBase.OnMouseDown(e)
+        If e.Button = MouseButtons.Left Then _pressed = CardAt(e.Location)
+    End Sub
+
+    ''' <summary>Mouse up and not Click: Windows turns the second of two quick taps into a double-click, and it would be lost.</summary>
+    Protected Overrides Sub OnMouseUp(e As MouseEventArgs)
+        MyBase.OnMouseUp(e)
+        If e.Button <> MouseButtons.Left Then Return
+        Dim index As Integer = CardAt(e.Location)
+        Dim tapped As Boolean = (index >= 0 AndAlso index = _pressed)
+        _pressed = -1
+        If tapped Then RaiseEvent ProductTapped(_cards(index).ProductId)
     End Sub
 
     Protected Overrides Sub OnPaint(e As PaintEventArgs)
-        Dim g As Graphics = e.Graphics
-        g.SmoothingMode = SmoothingMode.AntiAlias
-        g.Clear(If(Parent IsNot Nothing, Parent.BackColor, Color.White))
+        MyBase.OnPaint(e)
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias
+        Dim rowHeight As Integer = _layout.CardHeight + _layout.Gap
+        Dim first As Integer = Math.Max(0, (e.ClipRectangle.Top - AutoScrollPosition.Y - _layout.Top) \ rowHeight) * _layout.Columns
+        For i As Integer = first To _cards.Count - 1
+            Dim r As Rectangle = OnScreen(i)
+            If r.Top > e.ClipRectangle.Bottom Then Exit For
+            If r.IntersectsWith(e.ClipRectangle) Then DrawCard(e.Graphics, r, _cards(i), i = _hover)
+        Next
+    End Sub
 
-        Dim rect As New Rectangle(1, 1, Width - Theme.S(3), Height - Theme.S(3))
+    Private Shared Sub DrawCard(g As Graphics, box As Rectangle, c As ProductCard, hover As Boolean)
+        Dim rect As New Rectangle(box.X + 1, box.Y + 1, box.Width - Theme.S(3), box.Height - Theme.S(3))
         Using path As GraphicsPath = Theme.RoundedRect(rect, 12)
-            Using fill As New SolidBrush(If(_hover, Theme.MaroonTint, Color.White))
+            Using fill As New SolidBrush(If(hover, Theme.MaroonTint, Color.White))
                 g.FillPath(fill, path)
             End Using
-            Using pen As New Pen(If(_hover, Theme.Maroon, Theme.BorderColor), If(_hover, 1.6F, 1.0F))
+            Using pen As New Pen(If(hover, Theme.Maroon, Theme.BorderColor), If(hover, 1.6F, 1.0F))
                 g.DrawPath(pen, path)
             End Using
         End Using
@@ -286,15 +430,16 @@ Public Class ProductTile
         ' every position is scaled, so the larger text sizes do not run into each other
         Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPadding
         Dim pad As Integer = Theme.S(14)
-        Dim inner As Integer = Width - pad * 2
-        TextRenderer.DrawText(g, Title, NameFont, New Rectangle(pad, Theme.S(10), inner, Theme.S(48)), Theme.TextDark, flags Or TextFormatFlags.WordBreak)
-        TextRenderer.DrawText(g, If(SizeText.Length > 0, SizeText, Category), Theme.FontSmall, New Rectangle(pad, Theme.S(60), inner, Theme.S(20)), Theme.TextMuted, flags)
-        Dim stockText As String = Units.Format(Stock, Unit) & " left"
+        Dim inner As Integer = box.Width - pad * 2
+        Dim x As Integer = box.X + pad
+        TextRenderer.DrawText(g, c.Title, NameFont, New Rectangle(x, box.Y + Theme.S(10), inner, Theme.S(48)), Theme.TextDark, flags Or TextFormatFlags.WordBreak)
+        TextRenderer.DrawText(g, If(c.SizeText.Length > 0, c.SizeText, c.Category), Theme.FontSmall, New Rectangle(x, box.Y + Theme.S(60), inner, Theme.S(20)), Theme.TextMuted, flags)
+        Dim stockText As String = Units.Format(c.Stock, c.Unit) & " left"
         Dim stockW As Integer = TextRenderer.MeasureText(stockText, Theme.FontSmall).Width + Theme.S(4)
-        Dim priceText As String = Currency.Format(Price) & If(Units.IsKilo(Unit), " /kg", "")
-        TextRenderer.DrawText(g, priceText, PriceFont, New Rectangle(pad, Theme.S(96), Math.Max(Theme.S(40), inner - stockW), Theme.S(30)), Theme.Maroon, flags)
-        TextRenderer.DrawText(g, stockText, Theme.FontSmall, New Rectangle(Width - pad - stockW, Theme.S(104), stockW, Theme.S(20)),
-                              If(Stock <= 5D, Theme.AlertRed, Theme.TextMuted),
+        Dim priceText As String = Currency.Format(c.Price) & If(Units.IsKilo(c.Unit), " /kg", "")
+        TextRenderer.DrawText(g, priceText, PriceFont, New Rectangle(x, box.Y + Theme.S(96), Math.Max(Theme.S(40), inner - stockW), Theme.S(30)), Theme.Maroon, flags)
+        TextRenderer.DrawText(g, stockText, Theme.FontSmall, New Rectangle(box.Right - pad - stockW, box.Y + Theme.S(104), stockW, Theme.S(20)),
+                              If(c.Stock <= 5D, Theme.AlertRed, Theme.TextMuted),
                               TextFormatFlags.Right Or TextFormatFlags.NoPadding)
     End Sub
 
@@ -326,6 +471,7 @@ Public Class CartLine
     Private ReadOnly _pc As New MaroonButton()
     Private ReadOnly _box As New MaroonButton()
     Private ReadOnly _tag As String
+    Private ReadOnly _boxLine As Boolean
 
     Public Sub New(item As CartItem)
         _item = item
@@ -338,8 +484,8 @@ Public Class CartLine
         SetupSmall(_plus, "+")
         SetupSmall(_remove, "X")
         _remove.MakeDanger()
-        _qty.Text = If(item.IsBox, PosCart.BoxCountText(item.Qty),
-                       If(item.IsKilo, Units.Format(item.Qty, item.Unit), Units.Number(item.Qty)))
+        _qty.Text = QtyText()
+        _boxLine = item.IsBox
         _qty.Height = Theme.S(42)
         _qty.Width = Theme.S(If(item.IsBox, 112, If(item.IsKilo, 104, 78)))
         _qty.Font = Theme.MakeFont("Segoe UI Semibold", If(item.IsBox, 12.0F, 13.0F))
@@ -368,6 +514,23 @@ Public Class CartLine
             Controls.Add(_box)
         End If
         PlaceButtons()
+    End Sub
+
+    Private Function QtyText() As String
+        Return If(_item.IsBox, PosCart.BoxCountText(_item.Qty),
+                  If(_item.IsKilo, Units.Format(_item.Qty, _item.Unit), Units.Number(_item.Qty)))
+    End Function
+
+    ''' <summary>True while this line can keep showing the item: same item, still sold the same way (piece or box).</summary>
+    Public Function Shows(item As CartItem) As Boolean
+        Return item Is _item AndAlso item.IsBox = _boxLine AndAlso PosCart.LineTag(item) = _tag
+    End Function
+
+    ''' <summary>The quantity, price or stock changed: show the new numbers on the same line.</summary>
+    Public Sub UpdateNumbers()
+        Dim t As String = QtyText()
+        If _qty.Text <> t Then _qty.Text = t
+        Invalidate()
     End Sub
 
     Private Sub SetupSmall(b As MaroonButton, text As String)
@@ -452,62 +615,6 @@ Public Class CartLine
         Using pen As New Pen(Color.FromArgb(238, 238, 238))
             g.DrawLine(pen, Theme.S(12), Height - 1, Width - Theme.S(12), Height - 1)
         End Using
-    End Sub
-
-End Class
-
-''' <summary>Slides a panel in from the right edge of its container (and back out).</summary>
-Public Class SlideAnimator
-
-    Private ReadOnly _timer As New Timer()
-    Private _panel As Control
-    Private _host As Control
-    Private _fromX As Integer
-    Private _toX As Integer
-    Private _started As DateTime
-    Private _hideAtEnd As Boolean
-    Private Const DurationMs As Double = 240.0
-
-    Public Sub New()
-        _timer.Interval = 15
-        AddHandler _timer.Tick, AddressOf OnTick
-    End Sub
-
-    Public Sub SlideIn(panel As Control, host As Control)
-        Start(panel, host, 0, False, True)
-    End Sub
-
-    Public Sub SlideOut(panel As Control, host As Control)
-        Start(panel, host, host.ClientSize.Width, True, False)
-    End Sub
-
-    Private Sub Start(panel As Control, host As Control, toX As Integer, hideAtEnd As Boolean, bringFront As Boolean)
-        _panel = panel
-        _host = host
-        If Not panel.Visible Then panel.Left = host.ClientSize.Width
-        panel.Visible = True
-        If bringFront Then panel.BringToFront()
-        _fromX = panel.Left
-        _toX = toX
-        _hideAtEnd = hideAtEnd
-        _started = DateTime.Now
-        _timer.Start()
-    End Sub
-
-    Private Sub OnTick(sender As Object, e As EventArgs)
-        Dim t As Double = Math.Min(1.0, (DateTime.Now - _started).TotalMilliseconds / DurationMs)
-        Dim ease As Double = 1.0 - Math.Pow(1.0 - t, 3)
-        _panel.Left = CInt(_fromX + (_toX - _fromX) * ease)
-        If t >= 1.0 Then
-            _timer.Stop()
-            _panel.Left = _toX
-            If _hideAtEnd Then _panel.Visible = False
-        End If
-    End Sub
-
-    Public Sub Dispose()
-        _timer.Stop()
-        _timer.Dispose()
     End Sub
 
 End Class

@@ -141,4 +141,22 @@ Public Class AccountAndChartRulesTests
         Assert.AreEqual("1,277.79", Loyalty.Fmt(1277.79D))
     End Sub
 
+    <TestMethod>
+    Public Sub ProductCards_FillTheRow_AndATapFindsTheRightOne()
+        ' 1000 wide: four cards of at least 236 with 12 between them, stretched to use the room
+        Dim l As CardLayout = CardLayout.Fit(1000, 236, 300, 136, 12, 16, 14)
+        Assert.AreEqual(4, l.Columns)
+        Assert.AreEqual(241, l.CardWidth)
+        For i As Integer = 0 To 9
+            Dim r As System.Drawing.Rectangle = l.Bounds(i)
+            Assert.AreEqual(i, l.IndexAt(r.Left, r.Top, 10))
+            Assert.AreEqual(i, l.IndexAt(r.Right - 1, r.Bottom - 1, 10))
+            Assert.AreEqual(-1, l.IndexAt(r.Right + 3, r.Top + 5, 10))          ' the gap sells nothing
+        Next
+        Assert.AreEqual(-1, l.IndexAt(l.Bounds(10).Left + 5, l.Bounds(10).Top + 5, 10))          ' past the last product
+        Assert.AreEqual(-1, l.IndexAt(2, 2, 10))
+        Assert.AreEqual(0, l.FullHeight(0))
+        Assert.AreEqual(1, CardLayout.Fit(50, 236, 300, 136, 12, 16, 14).Columns)          ' a very narrow window still shows one
+    End Sub
+
 End Class
