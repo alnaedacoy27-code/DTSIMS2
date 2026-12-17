@@ -190,12 +190,24 @@ Public Class ModalDialog
     Protected Property EnterPressesMain As Boolean
 
     Protected Overrides Function ProcessCmdKey(ByRef msg As System.Windows.Forms.Message, keyData As Keys) As Boolean
-        If EnterPressesMain AndAlso keyData = Keys.Enter AndAlso AcceptButton IsNot Nothing AndAlso
-           Not (CancelButton IsNot Nothing AndAlso Object.ReferenceEquals(ActiveControl, CancelButton)) Then
+        ' In every window: after clicking any other button (a number, Kilos, Pesos, a choice...), Enter still presses
+        ' the main button, not the button clicked last. In a number pad window this holds wherever the focus is.
+        Dim onOtherButton As Boolean = TypeOf FocusedControl() Is ButtonBase
+        If (EnterPressesMain OrElse onOtherButton) AndAlso keyData = Keys.Enter AndAlso AcceptButton IsNot Nothing AndAlso
+           Not (CancelButton IsNot Nothing AndAlso Object.ReferenceEquals(FocusedControl(), CancelButton)) Then
             AcceptButton.PerformClick()
             Return True
         End If
         Return MyBase.ProcessCmdKey(msg, keyData)
+    End Function
+
+    ''' <summary>The control that has the focus, also inside panels.</summary>
+    Private Function FocusedControl() As Control
+        Dim c As Control = ActiveControl
+        While TypeOf c Is ContainerControl AndAlso DirectCast(c, ContainerControl).ActiveControl IsNot Nothing
+            c = DirectCast(c, ContainerControl).ActiveControl
+        End While
+        Return c
     End Function
 
     Protected Overrides Sub OnShown(e As EventArgs)
