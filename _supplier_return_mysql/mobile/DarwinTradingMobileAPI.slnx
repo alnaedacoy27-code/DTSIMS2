@@ -1,4 +1,0 @@
-<Solution>
-  <Project Path="DarwinTradingMobileAPI.Tests/DarwinTradingMobileAPI.Tests.csproj" />
-  <Project Path="DarwinTradingMobileAPI/DarwinTradingMobileAPI.csproj" />
-</Solution>
