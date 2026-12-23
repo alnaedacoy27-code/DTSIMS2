@@ -1,5 +1,9 @@
 # Changes added to DTSIMS2
 
+## Inventory Report: no Net stock change
+
+- It was only Stock received minus Units sold, and both are already shown. Also gone from the PDF, Excel and print.
+
 ## Payment methods: the account number fits the type
 
 - E-wallet: a mobile number, 11 digits starting with 09. Bank transfer: 10 to 16 digits. Card and Other: 4 to 20 digits.

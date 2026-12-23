@@ -152,10 +152,6 @@ Public Module FigureHelp
         add(ir, "Adjustments (net)",
             "Every other stock correction in " & Period & " (anything that is not a delivery or a sale): added minus removed.",
             "The stock movement log: every line except 'Delivery received' and 'Sale'.")
-        add(ir, "Net stock change",
-            "Stock received - Units sold, plus any old adjustments. Above 0 means there is more stock than at the " &
-            "start of the period; below 0 means less.",
-            "The other figures on this screen.")
         add(ir, "Products moved",
             "How many different products (each size counts) had at least one stock movement in " & Period & ".",
             "The stock movement log.")

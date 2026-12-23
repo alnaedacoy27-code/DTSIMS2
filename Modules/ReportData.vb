@@ -434,11 +434,10 @@ Public Module ReportData
                                       "COALESCE(SUM(IF(p.unit = 'kilo', m.qty_change, 0)), 0) AS kgs " &
                                       "FROM inventory_movements m JOIN products p ON p.id = m.product_id WHERE " & MoveWhere & " GROUP BY m.movement_type", MoveParams(r))
         ' (0) = pieces, (1) = kilos
-        Dim received(1) As Decimal, sold(1) As Decimal, adj(1) As Decimal, net(1) As Decimal
+        Dim received(1) As Decimal, sold(1) As Decimal, adj(1) As Decimal
         For Each row As DataRow In t.Rows
             For i As Integer = 0 To 1
                 Dim q As Decimal = Dec(row(If(i = 0, "pcs", "kgs")))
-                net(i) += q
                 Select Case Txt(row("t"))
                     Case "delivery_in"
                         received(i) += q
@@ -451,17 +450,10 @@ Public Module ReportData
         Next
         ' nothing in the system makes adjustments any more: they show only for a period that still has old ones
         Dim hasAdj As Boolean = adj(0) <> 0D OrElse adj(1) <> 0D
-        Dim line As Func(Of Integer, String) =
-            Function(i As Integer) If(i = 0, "Pieces: ", "Kilos: ") & ReportCalc.N(received(i)) & " - " & ReportCalc.N(sold(i)) &
-                                   If(hasAdj, " + (" & ReportCalc.N(adj(i)) & ")", "") & " = " & ReportCalc.N(net(i))
-        Dim hasKilos As Boolean = received(1) <> 0D OrElse sold(1) <> 0D OrElse adj(1) <> 0D
         Dim moved As Decimal = Dec(Db.Scalar("SELECT COUNT(DISTINCT m.product_id) FROM inventory_movements m WHERE " & MoveWhere, MoveParams(r)))
         doc.Kpis.Add(New ReportKpi("Stock received", ReportFormat.NetPiecesAndKilos(received(0), received(1))))
         doc.Kpis.Add(New ReportKpi("Units sold", ReportFormat.NetPiecesAndKilos(sold(0), sold(1))))
         If hasAdj Then doc.Kpis.Add(New ReportKpi("Adjustments (net)", ReportFormat.NetPiecesAndKilos(adj(0), adj(1))))
-        doc.Kpis.Add(New ReportKpi("Net stock change", ReportFormat.NetPiecesAndKilos(net(0), net(1))).WithCalc(ReportCalc.Lines(
-            "Net stock change = received - sold" & If(hasAdj, " + adjustments", ""),
-            line(0), If(hasKilos, line(1), ""))))
         doc.Kpis.Add(New ReportKpi("Products moved", ReportFormat.Whole(moved)))
     End Sub
 
