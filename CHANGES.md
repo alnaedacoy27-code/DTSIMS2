@@ -1,5 +1,10 @@
 # Changes added to DTSIMS2
 
+## Products: the categories are a drop-down
+
+- The category buttons became one drop-down that scrolls (15 at a time), so many categories no longer push the product list
+  off the screen. Type the first letters to jump to a category.
+
 ## POS: Enter presses the main button
 
 - In the number pad windows (quantity, weight, boxes, special price, use points), Enter now always presses the main button

@@ -4,12 +4,13 @@ Option Explicit On
 Imports System.Collections.Generic
 Imports System.Data
 Imports System.Drawing
+Imports System.Linq
 Imports System.Windows.Forms
 
 ''' <summary>
 ''' File Maintenance > Products. Every size of a product is its own item with its own barcode.
 ''' Categories are managed from here (Categories button). Refreshes by itself (ILiveForm).
-''' Layout (the system's design): page header with the search and buttons, category chips and the list in a card,
+''' Layout (the system's design): page header with the search and buttons, the category drop-down and the list in a card,
 ''' the chosen product in a card on the right.
 ''' </summary>
 <System.ComponentModel.DesignerCategory("Code")>
@@ -24,8 +25,9 @@ Public Class ProductsForm
     Private Shared ReadOnly BigCodeFont As Font = Theme.MakeFont("Consolas", 14.0F, FontStyle.Bold)
 
     Private ReadOnly _header As New PageHeader("Products", "Everything you sell. Each size is its own item with its own barcode")
-    Private ReadOnly _filter As New ChipBar()
-    Private ReadOnly _filterGap As New Panel()
+    Private ReadOnly _filterRow As New Panel()
+    Private ReadOnly _filterBox As New Panel()
+    Private ReadOnly _filter As New ComboBox()
     Private ReadOnly _search As New SearchBox("Search name, size or barcode...")
     Private ReadOnly _categories As New MaroonButton()
     Private ReadOnly _add As New MaroonButton()
@@ -137,17 +139,21 @@ Public Class ProductsForm
 
         ListScreen.StyleEmpty(_empty)
 
-        ' the category filter: one chip per category (they wrap)
-        _filter.Dock = DockStyle.Top
+        ' the category filter: a drop-down that scrolls, so many categories never push the list off the screen
+        _filterRow.Dock = DockStyle.Top
+        _filterRow.Height = ListScreen.FieldHeight() + Theme.S(12)
+        _filterRow.BackColor = Color.White
+        ListScreen.StyleCombo(_filterBox, _filter)
+        _filterBox.SetBounds(0, 0, Theme.S(300), ListScreen.FieldHeight())
+        _filterRow.Controls.Add(_filterBox)
+        _filter.IntegralHeight = False   ' without this Windows ignores the 15-row limit
+        _filter.MaxDropDownItems = 15
         AddHandler _filter.SelectedIndexChanged, AddressOf OnFilterChanged
-        _filterGap.Dock = DockStyle.Top
-        _filterGap.Height = Theme.S(12)
-        _filterGap.BackColor = Color.White
+        AddHandler _filter.DropDownClosed, AddressOf OnFilterClosed
 
         _listHost.Controls.Add(_grid)
         _listHost.Controls.Add(_empty)
-        _listHost.Controls.Add(_filterGap)
-        _listHost.Controls.Add(_filter)
+        _listHost.Controls.Add(_filterRow)
         _listHost.Controls.Add(ListScreen.StatsRow("Products", _cardNames, _cardItems, _cardCats))
         _cardNames.Caption = "Products"
         _cardItems.Caption = "Sizes in total"
@@ -210,6 +216,11 @@ Public Class ProductsForm
         LoadProducts()
     End Sub
 
+    ''' <summary>After the drop-down closes the list gets the focus, so the mouse wheel scrolls the products and does not change the category.</summary>
+    Private Sub OnFilterClosed(sender As Object, e As EventArgs)
+        BeginInvoke(New MethodInvoker(Sub() _grid.Focus()))
+    End Sub
+
     Private Function CurrentCategoryId() As Integer
         Dim i As Integer = _filter.SelectedIndex
         If i <= 0 OrElse i >= _filterIds.Count Then Return 0
@@ -217,32 +228,40 @@ Public Class ProductsForm
     End Function
 
     Private Sub LoadFilter()
+        Dim names As New List(Of String)()
+        Dim ids As New List(Of Integer)()
+        names.Add("All categories")
+        ids.Add(0)
+        Try
+            For Each r As DataRow In CategoryRepository.GetAll().Rows
+                names.Add(r("name").ToString())
+                ids.Add(Convert.ToInt32(r("id")))
+            Next
+        Catch
+            ' database offline: keep the list that is there
+            If _filter.Items.Count > 0 Then Return
+            names.RemoveRange(1, names.Count - 1)
+            ids.RemoveRange(1, ids.Count - 1)
+        End Try
+
+        ' nothing changed: leave it alone, the person may have it open
+        If ids.SequenceEqual(_filterIds) AndAlso names.SequenceEqual(_filter.Items.Cast(Of String)()) Then Return
+
         Dim keep As Integer = CurrentCategoryId()
         _loading = True
+        _filter.BeginUpdate()
         Try
-            Dim names As New List(Of String)()
+            _filter.Items.Clear()
+            _filter.Items.AddRange(names.ToArray())
             _filterIds.Clear()
-            names.Add("All categories")
-            _filterIds.Add(0)
-            Dim selectIndex As Integer = 0
-            Try
-                For Each r As DataRow In CategoryRepository.GetAll().Rows
-                    names.Add(r("name").ToString())
-                    _filterIds.Add(Convert.ToInt32(r("id")))
-                    If Convert.ToInt32(r("id")) = keep Then selectIndex = names.Count - 1
-                Next
-            Catch
-                ' keep "All categories" only
-                names.RemoveRange(1, names.Count - 1)
-                _filterIds.RemoveRange(1, _filterIds.Count - 1)
-                selectIndex = 0
-            End Try
-            _filter.SetItems(names.ToArray())
-            _filter.SelectedIndex = selectIndex
+            _filterIds.AddRange(ids)
+            _filter.SelectedIndex = Math.Max(0, ids.IndexOf(keep))
         Finally
+            _filter.EndUpdate()
             _loading = False
         End Try
     End Sub
+
     Private Sub LoadProducts()
         If _loading Then Return
         _loading = True
