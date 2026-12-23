@@ -312,7 +312,7 @@ Public Class PaymentMethodsForm
                 AuditLog.Write(If(wasActive, "DEACTIVATE", "ACTIVATE"), "Payment Methods",
                                If(wasActive, "Deactivated", "Activated") & " payment method '" & name & "'")
             ElseIf result = SaveResult.Invalid Then
-                Notify(Me, "Payment Methods", "'" & name & "' has no account name or number yet. Choose Edit, add the account that will receive the money, then activate it.",
+                Notify(Me, "Payment Methods", "'" & name & "' needs a complete account name and number first. Choose Edit, correct the account that will receive the money, then activate it.",
                        MessageBoxIcon.Warning)
             End If
         Catch ex As Exception

@@ -14,7 +14,7 @@ Public Class PaymentMethodEditForm
     Private ReadOnly _name As New InputField("Name, e.g. GCash, Maya, BPI", InputKind.Title, 300, True)
     Private ReadOnly _kind As New ChoiceField("Type", 188)
     Private ReadOnly _accName As New InputField("Account name (receives the money)", InputKind.Title, 300, True)
-    Private ReadOnly _accNumber As New InputField("Account / mobile no.", InputKind.AccountNumber, 188, True)
+    Private ReadOnly _accNumber As New InputField("Mobile number", InputKind.MobilePH, 188, True)
     Private ReadOnly _needsRef As New CheckBox()
     Private ReadOnly _qr As New PictureBox()
     Private ReadOnly _qrNote As New Label()
@@ -54,7 +54,7 @@ Public Class PaymentMethodEditForm
         _name.Value = row("name").ToString()
         _kind.Value = PaymentRepository.KindText(row("kind").ToString())
         _accName.Value = If(row("account_name") Is DBNull.Value, "", row("account_name").ToString())
-        _accNumber.Value = If(row("account_number") Is DBNull.Value, "", row("account_number").ToString())
+        _accNumber.Value = If(row("account_number") Is DBNull.Value, "", PaymentRepository.DigitsOf(row("account_number").ToString()))
         _needsRef.Checked = Convert.ToInt32(row("needs_reference")) <> 0
         ShowQr()
     End Sub
@@ -73,6 +73,8 @@ Public Class PaymentMethodEditForm
         _accName.Location = New Point(x, Theme.S(184))
         _accName.MaxLength = 100
         _accNumber.Location = New Point(x + Theme.S(316), Theme.S(184))
+        AddHandler _kind.ValueChanged, AddressOf FitNumberToType
+        FitNumberToType()
 
         _needsRef.AutoSize = True
         _needsRef.Font = Theme.FontBase
@@ -128,6 +130,14 @@ Public Class PaymentMethodEditForm
         AcceptButton = _save
         CancelButton = _cancel
         ShowQr()
+    End Sub
+
+    ''' <summary>An e-wallet takes a mobile number, the others an account number; the box stops at the most digits that type has.</summary>
+    Private Sub FitNumberToType()
+        Dim kind As String = PaymentRepository.KindFromText(_kind.Value)
+        _accNumber.Caption = If(kind = "ewallet", "Mobile number", "Account number")
+        _accNumber.Kind = If(kind = "ewallet", InputKind.MobilePH, InputKind.Digits)
+        _accNumber.MaxLength = PaymentRepository.MostDigits(kind)
     End Sub
 
     Private Shared Sub StyleLink(l As LinkLabel, text As String, p As Point)

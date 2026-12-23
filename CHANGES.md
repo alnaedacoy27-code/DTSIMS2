@@ -1,5 +1,11 @@
 # Changes added to DTSIMS2
 
+## Payment methods: the account number fits the type
+
+- E-wallet: a mobile number, 11 digits starting with 09. Bank transfer: 10 to 16 digits. Card and Other: 4 to 20 digits.
+  The box stops at the most digits. Before, any 4 to 30 digits were accepted.
+- Methods saved before keep working at the POS; a wrong number must be corrected when the method is edited or turned on again.
+
 ## Products: the categories are a drop-down
 
 - The category buttons became one drop-down that scrolls (15 at a time), so many categories no longer push the product list

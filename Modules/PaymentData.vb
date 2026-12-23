@@ -76,7 +76,8 @@ End Class
 Public Module PaymentRepository
 
     Public Const MaxQrBytes As Long = 5L * 1024L * 1024L
-    Private ReadOnly AccountNumberRule As New Regex("^[0-9][0-9 \-]{2,28}[0-9]$")
+    Private ReadOnly MobileRule As New Regex("^09[0-9]{9}$")
+    Private ReadOnly DigitsRule As New Regex("^[0-9]+$")
     Private ReadOnly ReferenceRule As New Regex("^[A-Za-z0-9][A-Za-z0-9\-]{3,39}$")
 
     Public ReadOnly KindCodes As String() = {"ewallet", "bank", "card", "other"}
@@ -103,11 +104,31 @@ Public Module PaymentRepository
         Return "other"
     End Function
 
-    ''' <summary>"" when the account number is fine (empty is allowed), otherwise why not.</summary>
-    Public Function AccountNumberProblem(value As String) As String
-        Dim v As String = If(value, "").Trim()
-        If v.Length = 0 Then Return ""
-        If Not AccountNumberRule.IsMatch(v) Then Return "The account number can only have numbers, spaces and dashes (4 to 30 characters)."
+    ''' <summary>The fewest digits an account number of this type has: a mobile number, a bank account, anything else.</summary>
+    Public Function FewestDigits(kind As String) As Integer
+        Return If(kind = "ewallet", 11, If(kind = "bank", 10, 4))
+    End Function
+
+    ''' <summary>The most digits an account number of this type has. The box stops there.</summary>
+    Public Function MostDigits(kind As String) As Integer
+        Return If(kind = "ewallet", 11, If(kind = "bank", 16, 20))
+    End Function
+
+    ''' <summary>Only the digits: "0917 123-4567" is 09171234567.</summary>
+    Public Function DigitsOf(accountNumber As String) As String
+        Return If(accountNumber, "").Replace(" ", "").Replace("-", "")
+    End Function
+
+    ''' <summary>"" when the account number fits the type of payment, otherwise why not.</summary>
+    Public Function AccountNumberProblem(kind As String, value As String) As String
+        Dim digits As String = DigitsOf(value)
+        If kind = "ewallet" Then
+            Return If(MobileRule.IsMatch(digits), "", "An e-wallet uses a mobile number: 11 digits starting with 09, for example 09171234567.")
+        End If
+        If Not DigitsRule.IsMatch(digits) Then Return "The account number can only have numbers."
+        If digits.Length < FewestDigits(kind) OrElse digits.Length > MostDigits(kind) Then
+            Return If(kind = "bank", "A bank account number has ", "The account number must have ") & FewestDigits(kind) & " to " & MostDigits(kind) & " digits."
+        End If
         Return ""
     End Function
 
@@ -116,11 +137,7 @@ Public Module PaymentRepository
         If kind = "cash" Then Return ""
         If If(accountName, "").Trim().Length < 2 Then Return "Type the name of the account that will receive the money."
         If If(accountNumber, "").Trim().Length = 0 Then Return "Type the number of the account that will receive the money."
-        Dim digits As String = accountNumber.Replace(" ", "").Replace("-", "")
-        If kind = "ewallet" AndAlso digits.StartsWith("09", StringComparison.Ordinal) AndAlso digits.Length <> 11 Then
-            Return "A mobile number has 11 digits, for example 09171234567."
-        End If
-        Return AccountNumberProblem(accountNumber)
+        Return AccountNumberProblem(kind, accountNumber)
     End Function
 
     ''' <summary>"" when the reference number is fine, otherwise why not (any 4 to 40 letters, numbers or dashes).</summary>

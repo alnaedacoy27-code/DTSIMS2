@@ -89,6 +89,23 @@ Public Class CostingAndTypingTests
     End Sub
 
     <TestMethod>
+    Public Sub AccountNumber_FitsTheTypeOfPayment()
+        Dim check = Function(kind As String, number As String) PaymentRepository.AccountProblem(kind, "Darwin Trading", number)
+        Assert.AreEqual("", check("ewallet", "0917-123-4567"))
+        Assert.AreNotEqual("", check("ewallet", "091712345678"))
+        Assert.AreNotEqual("", check("ewallet", "6789876578765787687"))
+        Assert.AreNotEqual("", check("ewallet", "12345678901"))
+        Assert.AreEqual("", check("bank", "1234567890"))
+        Assert.AreEqual("", check("bank", "1234 5678 9012 3456"))
+        Assert.AreNotEqual("", check("bank", "123456789"))
+        Assert.AreNotEqual("", check("bank", "12345678901234567"))
+        Assert.AreEqual("", check("other", "1234"))
+        Assert.AreNotEqual("", check("other", "123"))
+        Assert.AreNotEqual("", check("card", "123456789012345678901"))
+        Assert.AreNotEqual("", check("bank", "12345abcde"))
+    End Sub
+
+    <TestMethod>
     Public Sub ProductText_RandomTypingIsRefused()
         Assert.AreEqual("", ProductTextRules.Problem("Product name", "L bar"))
         Assert.AreEqual("", ProductTextRules.Problem("Product name", "Galvanized Tie Wire #16"))
