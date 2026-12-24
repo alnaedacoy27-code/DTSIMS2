@@ -14,6 +14,8 @@ Public Class AutoBackupState
     ''' <summary>The one computer that makes the daily backup, or "" when none is chosen yet.</summary>
     Public Property Computer As String = ""
     Public Property CopyFolder As String = ""
+    ''' <summary>The ID of the drive the second copy goes to (its letter can change), or "".</summary>
+    Public Property CopyDrive As String = ""
     Public Property LastDaily As DateTime?
     ''' <summary>The newest backup of any kind.</summary>
     Public Property LastAny As DateTime?
@@ -47,6 +49,7 @@ Public Module AutoBackup
     Private Const KeyComputer As String = "auto_backup_computer"
     Private Const KeyProblem As String = "auto_backup_problem"
     Private Const KeyCopyFolder As String = "backup_copy_folder"
+    Private Const KeyCopyDrive As String = "backup_copy_drive"
     Private Const KeyCopyLast As String = "backup_copy_last"
     Private Const KeyCopyProblem As String = "backup_copy_problem"
 
@@ -94,8 +97,8 @@ Public Module AutoBackup
     ' ------------------------------------------------------------------ settings
     Public Function ReadState() As AutoBackupState
         Dim s As New AutoBackupState()
-        Dim dt As DataTable = Db.Table("SELECT setting_key, setting_value FROM settings WHERE setting_key IN (@a, @b, @c, @d, @e, @f)",
-            Db.Params("@a", KeyOn, "@b", KeyComputer, "@c", KeyProblem, "@d", KeyCopyFolder, "@e", KeyCopyLast, "@f", KeyCopyProblem))
+        Dim dt As DataTable = Db.Table("SELECT setting_key, setting_value FROM settings WHERE setting_key IN (@a, @b, @c, @d, @e, @f, @g)",
+            Db.Params("@a", KeyOn, "@b", KeyComputer, "@c", KeyProblem, "@d", KeyCopyFolder, "@e", KeyCopyLast, "@f", KeyCopyProblem, "@g", KeyCopyDrive))
         For Each r As DataRow In dt.Rows
             Dim v As String = If(r("setting_value") Is DBNull.Value, "", r("setting_value").ToString().Trim())
             Select Case r("setting_key").ToString()
@@ -107,6 +110,8 @@ Public Module AutoBackup
                     s.Problem = v
                 Case KeyCopyFolder
                     s.CopyFolder = v
+                Case KeyCopyDrive
+                    s.CopyDrive = v
                 Case KeyCopyLast
                     Dim d As DateTime
                     If DateTime.TryParseExact(v, StampFormat, Inv, DateTimeStyles.None, d) Then s.LastCopy = d
@@ -143,6 +148,7 @@ Public Module AutoBackup
     ''' <summary>"" stops the second copy.</summary>
     Public Sub SetCopyFolder(folder As String)
         Save(KeyCopyFolder, folder.Trim())
+        Save(KeyCopyDrive, DriveId(folder.Trim()))
         Save(KeyCopyLast, "")
         Save(KeyCopyProblem, "")
     End Sub
@@ -184,7 +190,7 @@ Public Module AutoBackup
 
                 Dim copyProblem As String = ""
                 If s.CopyFolder.Length > 0 Then
-                    copyProblem = CopyNewest(folder, s.CopyFolder)
+                    copyProblem = CopyNewest(folder, s)
                     If Save(KeyCopyProblem, copyProblem) AndAlso copyProblem.Length > 0 Then
                         AuditLog.Write("ERROR", "Database Settings", "The second copy of the backup was not made: " & copyProblem)
                     End If
@@ -223,8 +229,9 @@ Public Module AutoBackup
     End Function
 
     ''' <summary>Copies the newest daily backup when the second place does not have it yet, and checks the copy.</summary>
-    Private Function CopyNewest(folder As String, copyFolder As String) As String
+    Private Function CopyNewest(folder As String, s As AutoBackupState) As String
         Dim temp As String = ""
+        Dim copyFolder As String = s.CopyFolder
         Try
             Dim newest As BackupInfo = Nothing
             For Each b As BackupInfo In BackupService.ListBackups(folder)
@@ -236,7 +243,23 @@ Public Module AutoBackup
             If newest Is Nothing Then Return ""
             Dim wrongPlace As String = AutoBackupRules.CopyFolderProblem(copyFolder, folder)
             If wrongPlace.Length > 0 Then Return wrongPlace
+            If s.CopyDrive.Length > 0 AndAlso DriveId(copyFolder) <> s.CopyDrive Then
+                Dim moved As String = FindDrive(s.CopyDrive)
+                If moved.Length > 0 Then
+                    ' the same drive with another letter
+                    copyFolder = Path.Combine(moved, copyFolder.Substring(Path.GetPathRoot(copyFolder).Length))
+                    wrongPlace = AutoBackupRules.CopyFolderProblem(copyFolder, folder)
+                    If wrongPlace.Length > 0 Then Return wrongPlace
+                    Save(KeyCopyFolder, copyFolder)
+                End If
+            End If
             If Not Directory.Exists(Path.GetPathRoot(copyFolder)) Then Return copyFolder & " is not connected. Plug in the drive."
+            Dim here As String = DriveId(copyFolder)
+            If Not AutoBackupRules.IsOwnDrive(s.CopyDrive, here, here <> s.CopyDrive AndAlso HasOurBackups(copyFolder), s.LastCopy.HasValue) Then
+                Return "The drive in " & Path.GetPathRoot(copyFolder) & " is not the one you chose, so nothing was copied to it. " &
+                       "Plug in the right one, or press Second copy... to use this one."
+            End If
+            If s.CopyDrive.Length = 0 Then Save(KeyCopyDrive, here)
 
             Dim place As String = AutoBackupRules.CopyTarget(copyFolder)
             Directory.CreateDirectory(place)
@@ -255,6 +278,48 @@ Public Module AutoBackup
             If temp.Length > 0 Then TryDelete(temp)
             Return ex.Message
         End Try
+    End Function
+
+    ''' <summary>The number Windows gives a drive when it is formatted; it stays the same when the letter changes. "" for a network folder or no drive.</summary>
+    Private Function DriveId(folder As String) As String
+        Try
+            Dim root As String = Path.GetPathRoot(folder)
+            If String.IsNullOrEmpty(root) OrElse root.StartsWith("\\") Then Return ""
+            Dim kind As DriveType = New DriveInfo(root).DriveType
+            If kind <> DriveType.Removable AndAlso kind <> DriveType.Fixed Then Return ""
+            Dim serial As UInteger = 0
+            Dim longest As UInteger = 0
+            Dim flags As UInteger = 0
+            If Not GetVolumeInformation(root.TrimEnd("\"c) & "\", Nothing, 0UI, serial, longest, flags, Nothing, 0UI) Then Return ""
+            Return If(serial = 0UI, "", serial.ToString("X8", Inv))
+        Catch
+            Return ""
+        End Try
+    End Function
+
+    ''' <summary>Where the drive with this ID is now ("E:\"), or "" when it is not plugged in.</summary>
+    Private Function FindDrive(id As String) As String
+        For Each d As DriveInfo In DriveInfo.GetDrives()
+            If DriveId(d.Name) = id Then Return d.Name
+        Next
+        Return ""
+    End Function
+
+    ''' <summary>True when a daily backup made by this system is already there.</summary>
+    Private Function HasOurBackups(copyFolder As String) As Boolean
+        For Each d As String In New String() {AutoBackupRules.CopyTarget(copyFolder), copyFolder}
+            If Not Directory.Exists(d) Then Continue For
+            For Each f As String In Directory.GetFiles(d, "DARWIN-TRADING_*_auto*.sql")
+                If AutoBackupRules.IsDailyFile(BackupService.ReadInfo(f)) AndAlso BackupService.SignatureState(f) = "signed" Then Return True
+            Next
+        Next
+        Return False
+    End Function
+
+    <System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet:=System.Runtime.InteropServices.CharSet.Unicode, SetLastError:=True)>
+    Private Function GetVolumeInformation(root As String, name As System.Text.StringBuilder, nameSize As UInteger, ByRef serial As UInteger,
+                                          ByRef longest As UInteger, ByRef flags As UInteger, fileSystem As System.Text.StringBuilder,
+                                          fileSystemSize As UInteger) As Boolean
     End Function
 
     ''' <summary>Deletes daily backups beyond the newest ones, and halves left when the app was closed while saving.</summary>

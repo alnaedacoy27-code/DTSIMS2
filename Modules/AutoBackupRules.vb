@@ -58,6 +58,16 @@ Public Module AutoBackupRules
         Return BackupService.DailyFolder(chosen)
     End Function
 
+    ''' <summary>
+    ''' True when the second copy may be saved on the drive that is plugged in now. chosenId: the drive the owner chose
+    ''' ("" when chosen before this was remembered); hereId: the drive in that place now ("" for a network folder).
+    ''' A drive that already holds this shop's daily backups is also the owner's, so two USB drives can take turns.
+    ''' </summary>
+    Public Function IsOwnDrive(chosenId As String, hereId As String, hasOurBackups As Boolean, copiedBefore As Boolean) As Boolean
+        If hereId.Length = 0 OrElse hereId = chosenId OrElse hasOurBackups Then Return True
+        Return chosenId.Length = 0 AndAlso Not copiedBefore
+    End Function
+
     ''' <summary>True when both folders are on the same drive (both are lost when that drive breaks).</summary>
     Public Function SameDrive(a As String, b As String) As Boolean
         Try

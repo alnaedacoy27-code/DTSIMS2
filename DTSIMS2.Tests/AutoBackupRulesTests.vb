@@ -75,6 +75,19 @@ Public Class AutoBackupRulesTests
     End Sub
 
     <TestMethod>
+    Public Sub IsOwnDrive_RefusesAStrangeUsb()
+        Assert.IsTrue(AutoBackupRules.IsOwnDrive("A1", "A1", False, True), "the chosen one")
+        Assert.IsFalse(AutoBackupRules.IsOwnDrive("A1", "B2", False, True), "another one with the same letter")
+        Assert.IsFalse(AutoBackupRules.IsOwnDrive("A1", "B2", False, False))
+        Assert.IsTrue(AutoBackupRules.IsOwnDrive("A1", "B2", True, True), "the owner's other one, with our backups")
+        Assert.IsTrue(AutoBackupRules.IsOwnDrive("", "", False, True), "a network folder")
+        ' chosen before the drive was remembered
+        Assert.IsTrue(AutoBackupRules.IsOwnDrive("", "A1", True, True))
+        Assert.IsTrue(AutoBackupRules.IsOwnDrive("", "A1", False, False))
+        Assert.IsFalse(AutoBackupRules.IsOwnDrive("", "A1", False, True))
+    End Sub
+
+    <TestMethod>
     Public Sub ShortPath_FitsOnTheScreen()
         Assert.AreEqual("E:\Backups", AutoBackupRules.ShortPath("E:\Backups"))
         Assert.AreEqual("C:\...\Backups", AutoBackupRules.ShortPath("C:\Users\somebody\Documents\Shop\Backups"))

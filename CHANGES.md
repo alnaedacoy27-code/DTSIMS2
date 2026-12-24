@@ -27,6 +27,8 @@
 - The switch in Daily backups turns it on or off (Superadmin only, as the whole screen).
 - "Second copy" also saves each daily backup on a USB drive or another computer, and checks the copy. It goes in a "Daily Backups" folder there, made when missing. When the drive was not
   plugged in, it is made a few seconds after it is plugged in (and checked every 10 minutes).
+- The chosen USB drive is remembered by its ID: it is found when its letter changes, and nothing is copied to a strange drive.
+  A drive that already has this shop's daily backups is accepted too, so two USB drives can take turns.
 - Admins see a red warning in the moving line after 3 days without a backup or without a second copy.
 - It works in the background, so selling goes on. No database change is needed.
 

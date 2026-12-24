@@ -233,49 +233,53 @@ Public Class DatabaseSettingsForm
         _tileSaved.SetBounds(left, top, tileW, PickTile.TileHeight())
         _tileDaily.SetBounds(left + tileW + gap, top, tileW, PickTile.TileHeight())
 
-        ' reset: the button on the right, the text beside it
-        Dim resetW As Integer = inner - _btnReset.Width - Theme.S(16)
+        ' reset: the text and the button right after it
+        Dim resetW As Integer = Math.Min(inner - _btnReset.Width - Theme.S(24),
+                                         TextRenderer.MeasureText(_lblReset.Text, _lblReset.Font).Width + Theme.S(8))
         _lblResetTitle.SetBounds(p, Theme.S(12), resetW, Theme.LineHeight(Theme.Body14Semi) + Theme.S(2))
         _lblReset.SetBounds(p, _lblResetTitle.Bottom, resetW, TextHeight(_lblReset, resetW))
         Dim resetH As Integer = _lblReset.Bottom + Theme.S(12) + shadow
-        _btnReset.Location = New Point(p + inner - _btnReset.Width, (resetH - shadow - _btnReset.Height) \ 2)
+        _btnReset.Location = New Point(p + resetW + Theme.S(24), (resetH - shadow - _btnReset.Height) \ 2)
 
-        ' the card of the chosen tile: title, where the backups are, and the buttons beside it (under it when narrow)
-        _lblTitle.SetBounds(p, Theme.S(14), inner - _dailySwitch.Width - bgap, Theme.LineHeight(Theme.Value16) + Theme.S(4))
-        _dailySwitch.Location = New Point(p + inner - _dailySwitch.Width, _lblTitle.Top + (_lblTitle.Height - _dailySwitch.Height) \ 2)
+        ' the card of the chosen tile: title (the switch beside it), where the backups are, then its buttons in one row
+        Dim titleW As Integer = TextRenderer.MeasureText(_lblTitle.Text, _lblTitle.Font).Width + Theme.S(8)
+        _lblTitle.SetBounds(p, Theme.S(14), titleW, Theme.LineHeight(Theme.Value16) + Theme.S(4))
+        _dailySwitch.Location = New Point(_lblTitle.Right, _lblTitle.Top + (_lblTitle.Height - _dailySwitch.Height) \ 2)
         Dim y As Integer = _lblTitle.Bottom + Theme.S(4)
+        _lblInfo.SetBounds(p, y, inner, TextHeight(_lblInfo, inner))
+        y = _lblInfo.Bottom
+        If _lblProblem.Text.Length > 0 Then
+            _lblProblem.SetBounds(p, y + Theme.S(2), inner, TextHeight(_lblProblem, inner))
+            y = _lblProblem.Bottom
+        End If
+        y += Theme.S(8)
+
         Dim buttons As List(Of MaroonButton) = SettingButtons()
         Dim btnH As Integer = _btnOpen.Height
-        Dim buttonsW As Integer = 0
-        For Each b As MaroonButton In buttons
-            buttonsW += b.Width + bgap
-        Next
-        Dim beside As Boolean = inner - buttonsW - gap >= Theme.S(400)
-        Dim textW As Integer = If(beside, inner - buttonsW - gap, inner)
-        _lblInfo.SetBounds(p, y, textW, TextHeight(_lblInfo, textW))
-        Dim textBottom As Integer = _lblInfo.Bottom
-        If _lblProblem.Text.Length > 0 Then
-            _lblProblem.SetBounds(p, textBottom + Theme.S(2), textW, TextHeight(_lblProblem, textW))
-            textBottom = _lblProblem.Bottom
-        End If
-        Dim bx As Integer = If(beside, p + inner - buttonsW + bgap, p)
-        Dim by As Integer = If(beside, y, textBottom + Theme.S(8))
-        For Each b As MaroonButton In buttons
-            If bx > p AndAlso bx + b.Width > p + inner Then
-                bx = p
-                by += btnH + bgap
-            End If
-            b.Location = New Point(bx, by)
-            bx = b.Right + bgap
-        Next
-        y = Math.Max(textBottom, If(buttons.Count > 0, by + btnH, 0)) + Theme.S(10)
-
+        Dim x As Integer = p
         If Not _showDaily Then
+            ' the note and Create backup come first; the folder buttons follow when they fit, or go under them
+            Dim folderW As Integer = 0
+            For Each b As MaroonButton In buttons
+                folderW += bgap + b.Width
+            Next
+            Dim noteRoom As Integer = inner - bgap - _btnCreate.Width
+            If noteRoom - folderW >= Theme.S(200) Then noteRoom -= folderW
             _note.Location = New Point(p, y)
-            _note.Width = Math.Min(Theme.S(460), inner - _btnCreate.Width - gap)
-            _btnCreate.Location = New Point(_note.Right + gap, _note.Top + Theme.S(22) + (Theme.S(42) - _btnCreate.Height) \ 2)
-            y = _note.Bottom + Theme.S(4)
+            _note.Width = Math.Min(Theme.S(400), noteRoom)
+            y = _note.Top + Theme.S(22) + (Theme.S(42) - btnH) \ 2       ' level with the box, under its caption
+            _btnCreate.Location = New Point(_note.Right + bgap, y)
+            x = _btnCreate.Right + bgap
         End If
+        For Each b As MaroonButton In buttons
+            If x > p AndAlso x + b.Width > p + inner Then
+                x = p
+                y += btnH + Theme.S(12)
+            End If
+            b.Location = New Point(x, y)
+            x = b.Right + bgap
+        Next
+        If buttons.Count > 0 OrElse Not _showDaily Then y += btnH + Theme.S(12)
 
         Dim detailH As Integer = Theme.LineHeight(Theme.Small12) + Theme.S(4)
         Dim below As Integer = Theme.S(8) + detailH + Theme.S(8) + btnH + Theme.S(16) + shadow
@@ -288,7 +292,7 @@ Public Class DatabaseSettingsForm
         Dim btnY As Integer = _lblDetail.Bottom + Theme.S(8)
         _btnRestore.Location = New Point(p, btnY)
         _btnRestoreFile.Location = New Point(_btnRestore.Right + bgap, btnY)
-        _btnDelete.Location = New Point(p + inner - _btnDelete.Width, btnY)
+        _btnDelete.Location = New Point(_btnRestoreFile.Right + bgap, btnY)
 
         Dim listH As Integer = y + gridH + below
         _cardList.SetBounds(left, top + PickTile.TileHeight() + gap, w, listH)
