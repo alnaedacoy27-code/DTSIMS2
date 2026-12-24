@@ -52,6 +52,10 @@ Public Class ReceiptModel
     Public Property HasPointsBalance As Boolean
     ''' <summary>True for a copy printed later from the Sales Report: the receipt is stamped so it cannot pass as the original.</summary>
     Public Property IsReprint As Boolean
+    ''' <summary>When the sale was voided (cancelled); Nothing for a good sale. A voided receipt is stamped VOID.</summary>
+    Public Property VoidedAt As DateTime?
+    Public Property VoidApprovedBy As String = ""
+    Public Property VoidReason As String = ""
 End Class
 
 ''' <summary>
@@ -192,6 +196,12 @@ Public Module ReceiptRenderer
             End If
             p.Rule()
             If invoice Then p.Center("SALES INVOICE", p.Big) Else p.Center("SALES RECEIPT", p.Bold)
+            If m.VoidedAt.HasValue Then
+                p.Center("*** VOID ***", p.Big)
+                p.Center("Voided " & m.VoidedAt.Value.ToString("MMM d, yyyy h:mm tt", CultureInfo.InvariantCulture), p.Small)
+                p.Center("Approved by " & m.VoidApprovedBy, p.Small)
+                p.Center("Reason: " & m.VoidReason, p.Small)
+            End If
             If m.IsReprint Then
                 p.Center("*** REPRINT / COPY ***", p.Bold)
                 p.Center("Printed " & DateTime.Now.ToString("MMM d, yyyy h:mm tt", CultureInfo.InvariantCulture), p.Small)

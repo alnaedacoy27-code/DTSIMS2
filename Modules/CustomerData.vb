@@ -58,11 +58,14 @@ Public Module CustomerRepository
     Private Const Cols As String =
         "c.id, c.card_number, c.name, c.contact_number, c.address, c.points_balance, c.last_purchase_at, c.created_at"
 
+    ' a voided sale and its correction are not points earned or used
+    Private Const NotVoided As String = " AND NOT EXISTS (SELECT 1 FROM sales v WHERE v.id = l.sale_id AND v.voided_at IS NOT NULL)"
+
     Public Function GetAll(search As String) As DataTable
         Dim sql As String =
             "SELECT " & Cols & ", " &
-            "COALESCE((SELECT SUM(l.points) FROM points_ledger l WHERE l.customer_id = c.id AND l.points > 0), 0) AS earned_total, " &
-            "COALESCE(-(SELECT SUM(l.points) FROM points_ledger l WHERE l.customer_id = c.id AND l.points < 0), 0) AS used_total " &
+            "COALESCE((SELECT SUM(l.points) FROM points_ledger l WHERE l.customer_id = c.id AND l.points > 0" & NotVoided & "), 0) AS earned_total, " &
+            "COALESCE(-(SELECT SUM(l.points) FROM points_ledger l WHERE l.customer_id = c.id AND l.points < 0" & NotVoided & "), 0) AS used_total " &
             "FROM customers c WHERE 1 = 1 "
         Dim prm As New Dictionary(Of String, Object)()
         If Not String.IsNullOrWhiteSpace(search) Then

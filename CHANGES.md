@@ -1,5 +1,16 @@
 # Changes added to DTSIMS2
 
+## Void a wrong sale (database version 17)
+
+- Reports > Sales Report > Receipts > Void sale: type the reason, then an Admin or the Superadmin approves it. It cancels the
+  whole receipt and cannot be undone.
+- The items go back to stock and to the deliveries they came from, and the customer's points are put right.
+- The receipt stays in the list with the status VOID, and its copy is stamped VOID with the date, who approved it and why.
+  It counts in no sales total, dashboard figure, promotions or loss report.
+- A GCash or bank reference on a voided sale can be used again on the correct sale.
+- The Inventory Report shows "Sale voided" in Movements. The Audit Trail records every void.
+- Every laptop must be updated together. The phone and the mobile server need no update.
+
 ## Daily backup
 
 - One computer makes a backup by itself every day while the system is open. It is the first one where the Superadmin logs in

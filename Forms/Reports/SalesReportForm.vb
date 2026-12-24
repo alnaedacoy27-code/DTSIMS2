@@ -72,6 +72,54 @@ Public Class SalesReportForm
         Return If(view = 1, "Print copy", "")
     End Function
 
+    Protected Overrides Function RowAction3Text(view As Integer) As String
+        Return If(view = 1, "Void sale", "")
+    End Function
+
+    ''' <summary>Voids the selected sale: why, then an Admin's approval (an Admin who is logged in approves it themselves).</summary>
+    Protected Overrides Sub OnRowAction3(view As Integer, row As DataRowView)
+        Dim saleId As Integer = Convert.ToInt32(row("id"))
+        Try
+            Dim model As ReceiptModel = PosRepository.LoadReceipt(saleId)
+            If model Is Nothing Then
+                Notify(Me, "Void sale", "This sale could not be found any more.", MessageBoxIcon.Information)
+                Return
+            End If
+            If model.VoidedAt.HasValue Then
+                Notify(Me, "Void sale", "Receipt " & model.ReceiptNo & " is already voided.", MessageBoxIcon.Information)
+                Return
+            End If
+
+            Dim reason As String
+            Using dlg As New VoidSaleDialog(model)
+                If dlg.ShowDialog(OwnerOf(Me)) <> DialogResult.OK Then Return
+                reason = dlg.Reason
+            End Using
+            Dim approverId As Integer = AppSession.UserId
+            Dim role As String = Permissions.NormalizeRole(AppSession.Role)
+            If role <> "admin" AndAlso role <> "superadmin" Then
+                Using ap As New ApprovalDialog("Void " & model.ReceiptNo & ", " & Currency.Format(model.Total) & ".", "void", "Sales Report")
+                    If ap.ShowDialog(OwnerOf(Me)) <> DialogResult.OK Then Return
+                    approverId = ap.ApproverId
+                End Using
+            End If
+
+            Dim done As VoidOutcome = SaleVoid.VoidSale(saleId, reason, AppSession.UserId, approverId)
+            If Not done.Done Then
+                Notify(Me, "Void sale", done.Message, MessageBoxIcon.Warning)
+                Return
+            End If
+            RefreshData()
+            Notify(Me, "Sale voided", "Receipt " & done.ReceiptNo & " is voided and its items are back in stock." &
+                   If(done.MoneyBack > 0D, vbCrLf & vbCrLf & "If the customer already paid, " & Currency.Format(done.MoneyBack) & " (" & done.PaidWith &
+                      ") goes back to them, or counts toward the correct sale.", "") &
+                   If(done.PointsNotTaken > 0D, vbCrLf & vbCrLf & Loyalty.Fmt(done.PointsNotTaken) &
+                      " points from this sale were already spent and could not be taken back.", ""), MessageBoxIcon.Information)
+        Catch ex As Exception
+            Notify(Me, "Void sale", "The sale could not be voided." & vbCrLf & ex.Message, MessageBoxIcon.Warning)
+        End Try
+    End Sub
+
     Protected Overrides Function SearchEnabled(view As Integer) As Boolean
         Return view = 1
     End Function

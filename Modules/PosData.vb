@@ -169,7 +169,7 @@ Public Module PosRepository
     Public Function GetMyStats(userId As Integer) As MyStats
         Dim dt As DataTable = Db.Table(
             "SELECT COUNT(*) AS n, COALESCE(SUM(total), 0) AS amount FROM sales " &
-            "WHERE cashier_id = @u AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)", Db.Params("@u", userId))
+            "WHERE cashier_id = @u AND voided_at IS NULL AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)", Db.Params("@u", userId))
         Dim s As New MyStats()
         If dt.Rows.Count > 0 Then
             s.Count = Convert.ToInt32(dt.Rows(0)("n"))
@@ -190,7 +190,7 @@ Public Module PosRepository
             "SELECT s.id, s.receipt_no, s.created_at, s.cashier_name, s.subtotal, s.discount_name, s.discount_amount, " &
             "s.special_discount_amount, s.special_approved_name, s.vat_name, s.vat_percent, s.vat_amount, s.total, " &
             "s.amount_paid, s.change_amount, s.customer_name, s.points_used, s.points_value, s.points_earned, " &
-            "COALESCE(s.payment_method, '') AS payment_method, COALESCE(s.payment_reference, '') AS payment_reference, " &
+            "COALESCE(s.payment_method, '') AS payment_method, COALESCE(s.payment_reference, s.voided_payment_reference, '') AS payment_reference, s.voided_at, s.void_approved_name, s.void_reason, " &
             "COALESCE((SELECT l.balance_after FROM points_ledger l WHERE l.sale_id = s.id ORDER BY l.id DESC LIMIT 1), " &
             "(SELECT c.points_balance FROM customers c WHERE c.id = s.customer_id)) AS points_balance " &
             "FROM sales s WHERE s.id = @id", Db.Params("@id", saleId))
@@ -201,6 +201,11 @@ Public Module PosRepository
         m.Shop = ReceiptDetailsRepository.Load()
         m.ReceiptNo = r("receipt_no").ToString()
         m.SoldAt = Convert.ToDateTime(r("created_at"))
+        If r("voided_at") IsNot DBNull.Value Then
+            m.VoidedAt = Convert.ToDateTime(r("voided_at"))
+            m.VoidApprovedBy = r("void_approved_name").ToString()
+            m.VoidReason = r("void_reason").ToString()
+        End If
         m.CashierName = If(r("cashier_name") Is DBNull.Value, "", r("cashier_name").ToString())
         m.Subtotal = Convert.ToDecimal(r("subtotal"))
         m.DiscountName = If(r("discount_name") Is DBNull.Value, "", r("discount_name").ToString())

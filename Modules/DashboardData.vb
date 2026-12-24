@@ -120,14 +120,14 @@ Public Module DashboardData
         Dim prm As Dictionary(Of String, Object) = Db.Params("@month", MonthStart())
         m.GivenMonth = Dec(Db.Scalar(
             "SELECT COALESCE(SUM(s.discount_amount + s.special_discount_amount), 0) " &
-            "FROM sales s WHERE s.created_at >= @month", prm))
+            "FROM sales s WHERE s.voided_at IS NULL AND s.created_at >= @month", prm))
 
         ' latest receipts with a discount or special price
         m.Losses = Db.Table(
             "SELECT s.created_at AS at, " &
             "CASE WHEN s.special_discount_amount > 0 THEN 'Special price' ELSE COALESCE(s.discount_name, 'Discount') END AS kind, " &
             "s.receipt_no AS detail, (s.discount_amount + s.special_discount_amount) AS amount " &
-            "FROM sales s WHERE (s.discount_amount + s.special_discount_amount) > 0 " &
+            "FROM sales s WHERE s.voided_at IS NULL AND (s.discount_amount + s.special_discount_amount) > 0 " &
             "ORDER BY s.created_at DESC LIMIT 6")
         m.Losses.Columns.Add("when_text", GetType(String))
         For Each row As DataRow In m.Losses.Rows
@@ -155,7 +155,8 @@ Public Module DashboardData
         Dim lastMonth As DateTime = month.AddMonths(-1)
         Dim lastMonthSameDay As DateTime = lastMonth.AddDays(Math.Min(today.Day, DateTime.DaysInMonth(lastMonth.Year, lastMonth.Month)))
         Dim week As DateTime = today.AddDays(-6)
-        Dim own As String = If(m.OwnSalesOnly, " AND s.cashier_id = @u", "")
+        ' voided sales count nowhere
+        Dim own As String = " AND s.voided_at IS NULL" & If(m.OwnSalesOnly, " AND s.cashier_id = @u", "")
         Dim prm As Dictionary(Of String, Object) = Db.Params("@today", today, "@yday", yday, "@month", month,
                                                               "@lm", lastMonth, "@lmd", lastMonthSameDay, "@week", week, "@u", userId)
 
@@ -196,11 +197,11 @@ Public Module DashboardData
         If m.ShowCosts AndAlso Not m.OwnSalesOnly Then
             For Each d As DataRow In Db.Table("SELECT DATE_FORMAT(s.created_at, '%Y-%m-%d') AS k, SUM(si.qty * si.cost_price) AS c " &
                                               "FROM sale_items si JOIN sales s ON s.id = si.sale_id " &
-                                              "WHERE s.created_at >= @week GROUP BY 1", prm).Rows
+                                              "WHERE s.voided_at IS NULL AND s.created_at >= @week GROUP BY 1", prm).Rows
                 costPerDay(d("k").ToString()) = Dec(d("c"))
             Next
             m.ProfitMonth = m.SalesMonth - Dec(Db.Scalar("SELECT COALESCE(SUM(si.qty * si.cost_price), 0) FROM sale_items si " &
-                                                         "JOIN sales s ON s.id = si.sale_id WHERE s.created_at >= @month", prm))
+                                                         "JOIN sales s ON s.id = si.sale_id WHERE s.voided_at IS NULL AND s.created_at >= @month", prm))
         End If
 
         Dim series As New ChartSeries("Sales", Theme.Maroon)

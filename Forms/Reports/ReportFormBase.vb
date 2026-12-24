@@ -44,6 +44,14 @@ Public MustInherit Class ReportFormBase
     Protected Overridable Sub OnRowAction2(view As Integer, row As DataRowView)
     End Sub
 
+    ''' <summary>Text of a third button for the selected row (e.g. "Void sale"). Empty = none.</summary>
+    Protected Overridable Function RowAction3Text(view As Integer) As String
+        Return ""
+    End Function
+
+    Protected Overridable Sub OnRowAction3(view As Integer, row As DataRowView)
+    End Sub
+
     Protected Overridable Function SearchEnabled(view As Integer) As Boolean
         Return False
     End Function
@@ -109,6 +117,7 @@ Public MustInherit Class ReportFormBase
     Private ReadOnly _views As New ChipBar()
     Private ReadOnly _btnAction As New MaroonButton()
     Private ReadOnly _btnAction2 As New MaroonButton()
+    Private ReadOnly _btnAction3 As New MaroonButton()
     Private ReadOnly _search As New SearchBox("Search this list...")
 
     ' ---- body
@@ -253,6 +262,12 @@ Public MustInherit Class ReportFormBase
         _btnAction2.Enabled = False
         AddHandler _btnAction2.Click, AddressOf OnAction2Click
 
+        _btnAction3.MakeSecondary()
+        RecordHeader.StyleSmall(_btnAction3)
+        _btnAction3.Visible = False
+        _btnAction3.Enabled = False
+        AddHandler _btnAction3.Click, AddressOf OnAction3Click
+
         _search.Size = New Size(Theme.S(260), RowHeight())
         _search.Visible = False
         AddHandler _search.SearchChanged, AddressOf OnSearchChanged
@@ -260,6 +275,7 @@ Public MustInherit Class ReportFormBase
         _viewBar.Controls.Add(_views)
         _viewBar.Controls.Add(_btnAction)
         _viewBar.Controls.Add(_btnAction2)
+        _viewBar.Controls.Add(_btnAction3)
         _viewBar.Controls.Add(_search)
         AddHandler _viewBar.Resize, AddressOf OnViewBarResize
         OnViewBarResize(Me, EventArgs.Empty)
@@ -269,11 +285,17 @@ Public MustInherit Class ReportFormBase
         Dim h As Integer = RowHeight()
         Dim x As Integer = _viewBar.ClientSize.Width
         If _search.Visible Then
+            ' on a narrow window the search box gives way, so the tabs are not cut off
+            Dim others As Integer = _views.NaturalWidth() + Theme.S(16)
+            For Each b As MaroonButton In New MaroonButton() {_btnAction2, _btnAction, _btnAction3}
+                If b.Visible Then others += b.FitWidth() + Theme.S(8)
+            Next
+            _search.Width = Math.Max(Theme.S(120), Math.Min(Theme.S(260), x - others))
             x -= _search.Width
             _search.Location = New Point(x, 0)
             x -= Theme.S(8)
         End If
-        For Each b As MaroonButton In New MaroonButton() {_btnAction2, _btnAction}
+        For Each b As MaroonButton In New MaroonButton() {_btnAction2, _btnAction, _btnAction3}
             If b.Visible Then
                 b.Width = b.FitWidth()
                 x -= b.Width
@@ -417,6 +439,9 @@ Public MustInherit Class ReportFormBase
         Dim action2Text As String = RowAction2Text(_view)
         _btnAction2.Text = action2Text
         _btnAction2.Visible = action2Text.Length > 0
+        Dim action3Text As String = RowAction3Text(_view)
+        _btnAction3.Text = action3Text
+        _btnAction3.Visible = action3Text.Length > 0
         _search.Visible = SearchEnabled(_view)
         OnViewBarResize(Me, EventArgs.Empty)
         _viewBar.Visible = (ViewNames.Length > 1) OrElse _btnAction.Visible OrElse _btnAction2.Visible OrElse _search.Visible
@@ -591,6 +616,7 @@ Public MustInherit Class ReportFormBase
         Dim has As Boolean = SelectedRow() IsNot Nothing
         _btnAction.Enabled = _btnAction.Visible AndAlso has
         _btnAction2.Enabled = _btnAction2.Visible AndAlso has
+        _btnAction3.Enabled = _btnAction3.Visible AndAlso has
     End Sub
 
     Private Sub OnActionClick(sender As Object, e As EventArgs)
@@ -606,6 +632,13 @@ Public MustInherit Class ReportFormBase
         Dim row As DataRowView = SelectedRow()
         If row Is Nothing Then Return
         OnRowAction2(_view, row)
+    End Sub
+
+    Private Sub OnAction3Click(sender As Object, e As EventArgs)
+        If RowAction3Text(_view).Length = 0 Then Return
+        Dim row As DataRowView = SelectedRow()
+        If row Is Nothing Then Return
+        OnRowAction3(_view, row)
     End Sub
 
     Private Sub OnGridDoubleClick(sender As Object, e As DataGridViewCellEventArgs)

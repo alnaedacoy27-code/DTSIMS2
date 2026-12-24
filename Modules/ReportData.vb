@@ -106,7 +106,9 @@ Public Module ReportData
     ' =====================================================================================
     '  SALES
     ' =====================================================================================
-    Private Const SalesWhere As String = "s.created_at >= @f AND s.created_at < @t AND (@c = 0 OR s.cashier_id = @c)"
+    ' every total leaves voided sales out; only the list of receipts shows them, marked VOID
+    Private Const SalesListWhere As String = "s.created_at >= @f AND s.created_at < @t AND (@c = 0 OR s.cashier_id = @c)"
+    Private Const SalesWhere As String = SalesListWhere & " AND s.voided_at IS NULL"
 
     Private Function SalesParams(r As DateRange, cashierId As Integer) As Dictionary(Of String, Object)
         Return Db.Params("@f", r.From, "@t", r.ToExclusive, "@c", cashierId)
@@ -305,8 +307,9 @@ Public Module ReportData
                                    "Receipt " & Txt(big.Rows(0)("receipt_no")) & ", " &
                                    Convert.ToDateTime(big.Rows(0)("created_at")).ToString("MMM d, yyyy h:mm tt", Inv) & ": " &
                                    ReportCalc.P(Dec(big.Rows(0)("total"))))
+        Dim voided As Decimal = Dec(Db.Scalar("SELECT COUNT(*) FROM sales s WHERE " & SalesListWhere & " AND s.voided_at IS NOT NULL", prm))
         doc.Kpis.Add(New ReportKpi("Transactions", ReportFormat.Whole(n)).WithCalc(ReportCalc.Lines(
-            "Transactions = number of receipts", ReportCalc.Count(n, "receipt", "receipts") & " in the list below.")))
+            "Transactions = number of receipts", ReportCalc.Count(n, "receipt", "receipts") & " in the list below" & If(voided > 0D, ", without the voided ones.", "."))))
         doc.Kpis.Add(New ReportKpi("Total sales", ReportFormat.Peso(sales)).WithCalc(ReportCalc.Lines(
             "Total sales = regular prices - discounts - special prices",
             ReportCalc.P(regular) & If(d1 > 0D, " - " & ReportCalc.P(d1), "") & If(d2 > 0D, " - " & ReportCalc.P(d2), "") & " = " & ReportCalc.P(sales))))
@@ -318,20 +321,22 @@ Public Module ReportData
         doc.Kpis.Add(New ReportKpi("Discounts given", ReportFormat.Peso(Dec(agg.Rows(0)("disc")))).WithCalc(ReportCalc.Lines(
             "Discounts given = discounts + special prices",
             ReportCalc.P(d1) & " + " & ReportCalc.P(d2) & " = " & ReportCalc.P(d1 + d2))))
+        If voided > 0D Then doc.Kpis.Add(New ReportKpi("Voided", ReportFormat.Whole(voided)))
 
-        Dim dt As DataTable = Db.Table("SELECT s.id, s.receipt_no, s.created_at, COALESCE(s.cashier_name, '') AS cashier, COALESCE(s.customer_name, '') AS customer, " &
+        Dim dt As DataTable = Db.Table("SELECT s.id, IF(s.voided_at IS NULL, '', 'VOID') AS status, s.receipt_no, s.created_at, COALESCE(s.cashier_name, '') AS cashier, COALESCE(s.customer_name, '') AS customer, " &
                                        "(SELECT COALESCE(SUM(si.qty), 0) FROM sale_items si WHERE si.sale_id = s.id) AS items, " &
                                        "(s.discount_amount + s.special_discount_amount) AS discount, s.total, s.amount_paid, " &
-                                       "CONCAT(COALESCE(s.payment_method, 'Cash'), IF(s.payment_reference IS NULL, '', CONCAT(' ', s.payment_reference))) AS paid_with " &
-                                       "FROM sales s WHERE " & SalesWhere & " ORDER BY s.created_at DESC, s.id DESC LIMIT " & (MaxRows + 1), prm)
+                                       "CONCAT(COALESCE(s.payment_method, 'Cash'), COALESCE(CONCAT(' ', COALESCE(s.payment_reference, s.voided_payment_reference)), '')) AS paid_with " &
+                                       "FROM sales s WHERE " & SalesListWhere & " ORDER BY s.created_at DESC, s.id DESC LIMIT " & (MaxRows + 1), prm)
         If dt.Rows.Count > MaxRows Then
             dt.Rows.RemoveAt(dt.Rows.Count - 1)
             doc.TruncatedNote = "Showing the latest " & MaxRows.ToString("N0", Inv) & " sales of this period. Choose a shorter period to see the rest."
         End If
 
-        doc.ScreenHint = "Select a sale, then choose View receipt or Print copy (or double-click it)."
+        doc.ScreenHint = "Select a sale, then choose View receipt, Print copy or Void sale."
         doc.TableTitle = "All sales (double-click a row to see the receipt)"
         doc.Columns.Add(New ReportColumn("RECEIPT NO", "receipt_no", ColKind.Text, 14, 130))
+        If voided > 0D Then doc.Columns.Add(New ReportColumn("STATUS", "status", ColKind.Text, 7, 80))
         doc.Columns.Add(New ReportColumn("DATE & TIME", "created_at", ColKind.Stamp, 17, 170))
         doc.Columns.Add(New ReportColumn("CASHIER", "cashier", ColKind.Text, 14, 120))
         doc.Columns.Add(New ReportColumn("CUSTOMER", "customer", ColKind.Text, 15, 130))
@@ -416,6 +421,8 @@ Public Module ReportData
                 Return "Delivery received"
             Case "sale_out"
                 Return "Sale"
+            Case "sale_void"
+                Return "Sale voided"
             Case "loss_out"
                 Return "Loss"
             Case "adjustment"
@@ -535,12 +542,12 @@ Public Module ReportData
         AddMovementKpis(doc, r)
 
         Dim dt As DataTable = Db.Table("SELECT m.id, m.created_at, p.name AS product, p.measurement AS size, IF(p.unit = 'kilo', 'kg', 'pcs') AS unit_txt, " &
-                                       "m.movement_type AS mtype, m.qty_change, m.balance_after, " &
-                                       "CASE WHEN m.reference_type = 'sale' THEN s.receipt_no WHEN m.reference_type = 'delivery' THEN d.batch_no " &
+                                       "IF(m.reference_type = 'sale_void', 'sale_void', m.movement_type) AS mtype, m.qty_change, m.balance_after, " &
+                                       "CASE WHEN m.reference_type IN ('sale', 'sale_void') THEN s.receipt_no WHEN m.reference_type = 'delivery' THEN d.batch_no " &
                                        "WHEN m.reference_type = 'supplier_return' THEN CONCAT('Return #', m.reference_id) ELSE '' END AS ref, " &
                                        "COALESCE(u.full_name, '') AS by_user " &
                                        "FROM inventory_movements m JOIN products p ON p.id = m.product_id " &
-                                       "LEFT JOIN sales s ON m.reference_type = 'sale' AND s.id = m.reference_id " &
+                                       "LEFT JOIN sales s ON m.reference_type IN ('sale', 'sale_void') AND s.id = m.reference_id " &
                                        "LEFT JOIN deliveries d ON m.reference_type = 'delivery' AND d.id = m.reference_id " &
                                        "LEFT JOIN users u ON u.id = m.user_id " &
                                        "WHERE " & MoveWhere & " ORDER BY m.created_at DESC, m.id DESC LIMIT " & (MaxRows + 1), MoveParams(r))
@@ -734,7 +741,7 @@ Public Module LossData
 
     ' Points are a way to pay for a sale, not a discount or loss.
     Private Const AnyConcession As String = "(s.discount_amount > 0 OR s.special_discount_amount > 0)"
-    Private Const InRange As String = "s.created_at >= @f AND s.created_at < @t"
+    Private Const InRange As String = "s.created_at >= @f AND s.created_at < @t AND s.voided_at IS NULL"
     Private Const GivenUp As String = "(s.discount_amount + s.special_discount_amount)"
     Private Const ReasonSql As String = "CONCAT_WS(' + ', IF(s.discount_amount > 0, COALESCE(s.discount_name, 'Discount'), NULL), " &
                                         "IF(s.special_discount_amount > 0, 'Special price', NULL))"

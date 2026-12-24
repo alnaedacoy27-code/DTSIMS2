@@ -56,8 +56,25 @@ Public Module SchemaUpgrade
             UpgradeTo16(conn)
             v = 16
         End If
+        If v = 16 Then
+            UpgradeTo17(conn)
+            v = 17
+        End If
         Return v
     End Function
+
+    ' 17: a wrong sale can be voided. The receipt stays, with who voided it, who approved it and why. Its payment reference
+    ' moves to its own column, so the correct sale can use the same GCash / bank reference.
+    Private Sub UpgradeTo17(conn As MySqlConnection)
+        AddColumnIfMissing(conn, "sales", "voided_at", "datetime DEFAULT NULL")
+        AddColumnIfMissing(conn, "sales", "voided_by", "int DEFAULT NULL")
+        AddColumnIfMissing(conn, "sales", "voided_by_name", "varchar(100) DEFAULT NULL")
+        AddColumnIfMissing(conn, "sales", "void_approved_by", "int DEFAULT NULL")
+        AddColumnIfMissing(conn, "sales", "void_approved_name", "varchar(100) DEFAULT NULL")
+        AddColumnIfMissing(conn, "sales", "void_reason", "varchar(200) DEFAULT NULL")
+        AddColumnIfMissing(conn, "sales", "voided_payment_reference", "varchar(60) DEFAULT NULL")
+        Exec(conn, "INSERT IGNORE INTO schema_version (version, description) VALUES (17, 'Sales can be voided')")
+    End Sub
 
     ' 16: purchase orders and supplier returns are gone from the PC and the phone: their tables, and the two columns that
     ' linked a delivery to an order, are removed. Old stock movements keep their numbers ("Return #12").
