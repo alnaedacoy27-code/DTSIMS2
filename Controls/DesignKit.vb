@@ -1458,3 +1458,107 @@ Public Module ListScreen
     End Sub
 
 End Module
+
+''' <summary>
+''' A tile that is picked: small caption, a figure and a grey (or red) line. The chosen one is marked in maroon.
+''' A click, the space bar or Enter raises Click; the screen then sets Chosen.
+''' </summary>
+<System.ComponentModel.DesignerCategory("Code")>
+Public Class PickTile
+    Inherits Control
+
+    Private ReadOnly _caption As String
+    Private _value As String = ""
+    Private _info As String = ""
+    Private _isProblem As Boolean
+    Private _chosen As Boolean
+
+    Public Sub New(caption As String)
+        _caption = caption
+        SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer Or
+                 ControlStyles.ResizeRedraw Or ControlStyles.Selectable Or ControlStyles.StandardClick, True)
+        SetStyle(ControlStyles.StandardDoubleClick, False)
+        TabStop = True
+        Cursor = Cursors.Hand
+        AccessibleRole = AccessibleRole.RadioButton
+        AccessibleName = caption
+    End Sub
+
+    ''' <summary>The figure and the line under it (red when something is wrong).</summary>
+    Public Overloads Sub Show(value As String, info As String, isProblem As Boolean)
+        _value = value
+        _info = info
+        _isProblem = isProblem
+        AccessibleDescription = value & ". " & info
+        Invalidate()
+    End Sub
+
+    <System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)>
+    Public Property Chosen As Boolean
+        Get
+            Return _chosen
+        End Get
+        Set(v As Boolean)
+            _chosen = v
+            Invalidate()
+        End Set
+    End Property
+
+    Public Shared Function TileHeight() As Integer
+        Return Theme.S(12) * 2 + Theme.LineHeight(Theme.Small12Semi) + Theme.LineHeight(Theme.Value16) + Theme.LineHeight(Theme.Small12) + Theme.S(6)
+    End Function
+
+    Protected Overrides Sub OnMouseDown(e As MouseEventArgs)
+        Focus()
+        MyBase.OnMouseDown(e)
+    End Sub
+
+    Protected Overrides Function IsInputKey(keyData As Keys) As Boolean
+        Return keyData = Keys.Enter OrElse MyBase.IsInputKey(keyData)
+    End Function
+
+    Protected Overrides Sub OnKeyDown(e As KeyEventArgs)
+        MyBase.OnKeyDown(e)
+        If e.KeyCode = Keys.Space OrElse e.KeyCode = Keys.Enter Then
+            e.Handled = True
+            OnClick(EventArgs.Empty)
+        End If
+    End Sub
+
+    Protected Overrides Sub OnGotFocus(e As EventArgs)
+        MyBase.OnGotFocus(e)
+        Invalidate()
+    End Sub
+
+    Protected Overrides Sub OnLostFocus(e As EventArgs)
+        MyBase.OnLostFocus(e)
+        Invalidate()
+    End Sub
+
+    Protected Overrides Sub OnPaint(e As PaintEventArgs)
+        Dim g As Graphics = e.Graphics
+        g.Clear(ClassicLook.BackBehind(Me))
+        g.SmoothingMode = SmoothingMode.AntiAlias
+        Using path As GraphicsPath = Theme.RoundedRect(New Rectangle(1, 1, Width - 3, Height - 3), Theme.S(Theme.CardRadius))
+            Using b As New SolidBrush(If(_chosen, Theme.ChosenBack, Color.White))
+                g.FillPath(b, path)
+            End Using
+            Using p As New Pen(If(_chosen, Theme.Maroon, Theme.CardLine), If(_chosen, 2.0F, 1.0F))
+                g.DrawPath(p, path)
+            End Using
+        End Using
+        Dim flags As TextFormatFlags = TextFormatFlags.Left Or TextFormatFlags.NoPadding Or TextFormatFlags.EndEllipsis Or
+                                       TextFormatFlags.NoPrefix Or TextFormatFlags.SingleLine
+        Dim x As Integer = Theme.S(18)
+        Dim w As Integer = Width - 2 * x
+        Dim y As Integer = Theme.S(12)
+        TextRenderer.DrawText(g, _caption.ToUpperInvariant(), Theme.Small12Semi, New Rectangle(x, y, w, Theme.LineHeight(Theme.Small12Semi) + 2),
+                              If(_chosen, Theme.Maroon, Theme.HeaderText), flags)
+        y += Theme.LineHeight(Theme.Small12Semi) + Theme.S(3)
+        TextRenderer.DrawText(g, _value, Theme.Value16, New Rectangle(x, y, w, Theme.LineHeight(Theme.Value16) + 2), Theme.TextDark, flags)
+        y += Theme.LineHeight(Theme.Value16) + Theme.S(3)
+        TextRenderer.DrawText(g, _info, Theme.Small12, New Rectangle(x, y, w, Theme.LineHeight(Theme.Small12) + 2),
+                              If(_isProblem, Theme.AlertRed, Theme.TextMuted), flags)
+        If Focused AndAlso ShowFocusCues Then ControlPaint.DrawFocusRectangle(g, New Rectangle(5, 5, Width - 11, Height - 11))
+    End Sub
+End Class

@@ -1,5 +1,12 @@
 # Changes added to DTSIMS2
 
+## Database Settings: two tiles, one table
+
+- Click "Saved backups" or "Daily backups": the table shows only those, with their own settings above it. Restore and Delete
+  work on the selected backup of either one.
+- The daily tile turns red when a backup or its second copy was not made. Reset has its own strip at the bottom.
+- Gone because they were double: "New folder" ("Change folder" can make one too) and "Refresh" (click the tile again).
+
 ## Void a wrong sale (database version 17)
 
 - Reports > Sales Report > Receipts > Void sale: type the reason, then an Admin or the Superadmin approves it. It cancels the
@@ -16,9 +23,8 @@
 - One computer makes a backup by itself every day while the system is open. It is the first one where the Superadmin logs in
   after this update; "Use this computer" in Settings > Database Settings changes it. The newest 30 daily backups are kept.
   Backups made by hand and before a restore or reset are never deleted by this.
-- Daily backups have their own folder, "Daily Backups", inside the backup folder; older ones are moved there. The card shows
-  where it is, and "Open folder" opens it.
-- The switch on the Daily backup card turns it on or off (Superadmin only, as the whole screen).
+- Daily backups have their own folder, "Daily Backups", inside the backup folder; older ones are moved there. "Open folder" opens it.
+- The switch in Daily backups turns it on or off (Superadmin only, as the whole screen).
 - "Second copy" also saves each daily backup on a USB drive or another computer, and checks the copy. When the drive was not
   plugged in, it is made a few seconds after it is plugged in (and checked every 10 minutes).
 - Admins see a red warning in the moving line after 3 days without a backup or without a second copy.

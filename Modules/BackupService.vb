@@ -183,18 +183,6 @@ Public Module BackupService
                     "ON DUPLICATE KEY UPDATE setting_value = @v", Db.Params("@v", folder.Trim()))
     End Sub
 
-    ''' <summary>"" when the name can be a folder name, otherwise why not.</summary>
-    Public Function FolderNameProblem(name As String) As String
-        Dim n As String = If(name, "").Trim()
-        If n.Length = 0 Then Return "Type a name for the new folder."
-        If n.Length > 60 Then Return "The folder name can be at most 60 characters."
-        If n.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 Then Return "A folder name cannot contain \ / : * ? "" < > |"
-        If n.EndsWith(".") OrElse n.StartsWith(".") Then Return "A folder name cannot start or end with a dot."
-        Dim reserved As String() = {"CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "LPT1", "LPT2", "LPT3"}
-        If Array.IndexOf(reserved, n.ToUpperInvariant()) >= 0 Then Return "Windows does not allow that folder name."
-        Return ""
-    End Function
-
     ' ================================================================== list / read
     ''' <summary>Every DARWIN TRADING backup in the folder (and, for the default folder, the old "DTSIMS2 Backups" one), newest first. Other .sql files are ignored.</summary>
     Public Function ListBackups(folder As String) As List(Of BackupInfo)

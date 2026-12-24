@@ -11,10 +11,10 @@ Imports System.Windows.Forms
 
 ''' <summary>
 ''' Settings > Database Settings (Superadmin only).
-'''   Backup folder:  choose, make a new one, open it.
-'''   Daily backup:   one computer makes it by itself every day and copies it to a second place (AutoBackup).
-'''   Create backup:  saves everything into one .sql file.
-'''   Saved backups:  restore (the current system is backed up first) or delete (to the Recycle Bin).
+'''   Two tiles choose what the table shows, each with its own settings above the table:
+'''     Saved backups:  made with Create backup (one .sql file with everything) or before a restore or reset.
+'''     Daily backups:  one computer makes them by itself every day and copies them to a second place (AutoBackup).
+'''   The selected backup can be restored (the current system is backed up first) or deleted (to the Recycle Bin).
 '''   Reset:          full or chosen parts (the current system is backed up first).
 ''' Every action asks for the Superadmin password and a typed confirmation word.
 ''' </summary>
@@ -26,57 +26,45 @@ Public Class DatabaseSettingsForm
     ''' <summary>A restore finished: the main window logs out (the users may have changed).</summary>
     Public Event RestoreFinished()
 
-    Private Shared ReadOnly Green As Color = Color.FromArgb(22, 130, 60)
-
     Private ReadOnly _header As New PageHeader("Database Settings", "Back up, restore and reset the system. Every action asks for your password and a typed confirmation.")
     Private ReadOnly _busyText As New Label()
     Private ReadOnly _busyBar As New ProgressBar()
 
     Private ReadOnly _body As New Panel()
 
-    ' backup folder
-    Private ReadOnly _cardFolder As Panel = MakeCard()
-    Private ReadOnly _lblFolder As New Label()
-    Private ReadOnly _lblFolderState As New Label()
-    Private ReadOnly _btnChange As New MaroonButton()
-    Private ReadOnly _btnNewFolder As New MaroonButton()
+    ' the two tiles: the one that is chosen decides what the table shows
+    Private ReadOnly _tileSaved As New PickTile("Saved backups")
+    Private ReadOnly _tileDaily As New PickTile("Daily backups")
+    Private _showDaily As Boolean
+
+    ' the chosen backups: their settings, the table and what can be done with the selected one
+    Private ReadOnly _cardList As Panel = MakeCard()
+    Private ReadOnly _lblTitle As New Label()
+    Private ReadOnly _lblInfo As New Label()
+    Private ReadOnly _lblProblem As New Label()
     Private ReadOnly _btnOpen As New MaroonButton()
-
-    ' daily backup
-    Private ReadOnly _cardDaily As Panel = MakeCard()
-    Private ReadOnly _lblDaily As New Label()
-    Private ReadOnly _lblDailyInfo As New Label()
-    Private ReadOnly _lblDailyProblem As New Label()
-    Private ReadOnly _dailySwitch As New OnOffSwitch()
-    Private ReadOnly _btnDailyHere As New MaroonButton()
-    Private ReadOnly _btnDailyOpen As New MaroonButton()
-    Private ReadOnly _btnCopy As New MaroonButton()
-    Private ReadOnly _btnCopyStop As New MaroonButton()
-    Private _daily As New AutoBackupState()
-
-    ' create
-    Private ReadOnly _cardCreate As Panel = MakeCard()
-    Private ReadOnly _lblCreate As New Label()
+    Private ReadOnly _btnChange As New MaroonButton()
     Private ReadOnly _note As New InputField("Note (optional)", InputKind.Text, 300, False)
     Private ReadOnly _btnCreate As New MaroonButton()
-
-    ' reset
-    Private ReadOnly _cardReset As Panel = MakeCard()
-    Private ReadOnly _lblReset As New Label()
-    Private ReadOnly _btnReset As New MaroonButton()
-
-    ' list
-    Private ReadOnly _cardList As Panel = MakeCard()
-    Private ReadOnly _lblCount As New Label()
+    Private ReadOnly _dailySwitch As New OnOffSwitch()
+    Private ReadOnly _btnDailyHere As New MaroonButton()
+    Private ReadOnly _btnCopy As New MaroonButton()
+    Private ReadOnly _btnCopyStop As New MaroonButton()
     Private ReadOnly _grid As New DataGridView()
     Private ReadOnly _lblDetail As New Label()
     Private ReadOnly _btnRestore As New MaroonButton()
     Private ReadOnly _btnRestoreFile As New MaroonButton()
     Private ReadOnly _btnDelete As New MaroonButton()
-    Private ReadOnly _btnRefresh As New MaroonButton()
 
-    Private ReadOnly _captions As New List(Of Label)()
+    ' reset
+    Private ReadOnly _cardReset As Panel = MakeCard()
+    Private ReadOnly _lblResetTitle As New Label()
+    Private ReadOnly _lblReset As New Label()
+    Private ReadOnly _btnReset As New MaroonButton()
+
+    Private _daily As New AutoBackupState()
     Private _folder As String = ""
+    Private _readError As String = ""
     Private _backups As New List(Of BackupInfo)()
 
     Public Sub New()
@@ -108,13 +96,12 @@ Public Class DatabaseSettingsForm
         _body.BackColor = Theme.PageBack
         AddHandler _body.Resize, Sub(s, e) LayoutCards()
 
-        BuildFolderCard()
-        BuildDailyCard()
-        BuildCreateCard()
-        BuildResetCard()
+        AddHandler _tileSaved.Click, Sub(s, e) Choose(False)
+        AddHandler _tileDaily.Click, Sub(s, e) Choose(True)
         BuildListCard()
+        BuildResetCard()
 
-        _body.Controls.AddRange(New Control() {_cardFolder, _cardDaily, _cardCreate, _cardReset, _cardList})
+        _body.Controls.AddRange(New Control() {_tileSaved, _tileDaily, _cardList, _cardReset})
         Controls.Add(_body)
         Controls.Add(_header)
     End Sub
@@ -124,18 +111,6 @@ Public Class DatabaseSettingsForm
     Private Shared Function MakeCard() As Panel
         Return New CardPanel()
     End Function
-
-    Private Sub AddCaption(card As Panel, text As String)
-        Dim l As New Label()
-        l.AutoSize = True
-        l.Font = Theme.Small12Semi
-        l.ForeColor = Theme.HeaderText
-        l.BackColor = Color.White
-        l.Text = text
-        l.Location = New Point(Pad(), Theme.S(18))
-        card.Controls.Add(l)
-        _captions.Add(l)
-    End Sub
 
     ''' <summary>Space between a card's edge and its text.</summary>
     Private Shared Function Pad() As Integer
@@ -157,32 +132,27 @@ Public Class DatabaseSettingsForm
         RecordHeader.StyleSmall(b)
     End Sub
 
-    Private Sub BuildFolderCard()
-        AddCaption(_cardFolder, "BACKUP FOLDER")
-        StyleText(_lblFolder, Theme.Value16, Theme.TextDark)
-        _lblFolder.AutoEllipsis = True
-        StyleText(_lblFolderState, Theme.Small12, Theme.TextMuted)
+    Private Sub BuildListCard()
+        StyleText(_lblTitle, Theme.Value16, Theme.TextDark)
+        StyleText(_lblInfo, Theme.Small12, Theme.TextMuted)
+        StyleText(_lblProblem, Theme.Small12, Theme.AlertRed)
+        StyleText(_lblDetail, Theme.Small12, Theme.TextMuted)
 
-        StyleButton(_btnChange, "Change folder", "secondary")
-        StyleButton(_btnNewFolder, "New folder", "secondary")
         StyleButton(_btnOpen, "Open folder", "secondary")
+        AddHandler _btnOpen.Click, Sub(s, e) OpenFolder(ShownFolder())
+
+        ' saved backups
+        StyleButton(_btnChange, "Change folder", "secondary")
         AddHandler _btnChange.Click, AddressOf OnChangeFolder
-        AddHandler _btnNewFolder.Click, AddressOf OnNewFolder
-        AddHandler _btnOpen.Click, AddressOf OnOpenFolder
+        _note.MaxLength = 100
+        _note.SwallowEnter = True
+        AddHandler _note.EnterPressed, Sub() OnCreate(Me, EventArgs.Empty)
+        StyleButton(_btnCreate, "Create backup", "primary")
+        AddHandler _btnCreate.Click, AddressOf OnCreate
 
-        _cardFolder.Controls.AddRange(New Control() {_lblFolder, _lblFolderState, _btnChange, _btnNewFolder, _btnOpen})
-    End Sub
-
-    Private Sub BuildDailyCard()
-        AddCaption(_cardDaily, "DAILY BACKUP")
-        StyleText(_lblDaily, Theme.Value16, Theme.TextDark)
-        StyleText(_lblDailyInfo, Theme.Small12, Theme.TextMuted)
-        StyleText(_lblDailyProblem, Theme.Small12, Theme.AlertRed)
-
+        ' daily backups
         _dailySwitch.AccessibleName = "Daily backup"
         StyleButton(_btnDailyHere, "Use this computer", "secondary")
-        StyleButton(_btnDailyOpen, "Open folder", "secondary")
-        AddHandler _btnDailyOpen.Click, Sub(s, e) OpenFolder(BackupService.DailyFolder(_folder))
         StyleButton(_btnCopy, "Second copy...", "secondary")
         StyleButton(_btnCopyStop, "Stop second copy", "secondary")
         AddHandler _dailySwitch.Click, AddressOf OnDailyOnOff
@@ -190,65 +160,34 @@ Public Class DatabaseSettingsForm
         AddHandler _btnCopy.Click, AddressOf OnCopyFolder
         AddHandler _btnCopyStop.Click, AddressOf OnCopyStop
 
-        _cardDaily.Controls.AddRange(New Control() {_lblDaily, _lblDailyInfo, _lblDailyProblem, _dailySwitch, _btnDailyHere, _btnDailyOpen, _btnCopy, _btnCopyStop})
-    End Sub
-
-    Private Sub BuildCreateCard()
-        AddCaption(_cardCreate, "CREATE A BACKUP")
-        StyleText(_lblCreate, Theme.Body14, Theme.TextDark)
-        _lblCreate.Text = "Saves every record (products, stock, sales, customers, users, settings) into one .sql file in the backup folder."
-
-        _note.MaxLength = 100
-        _note.SwallowEnter = True
-        AddHandler _note.EnterPressed, Sub() OnCreate(Me, EventArgs.Empty)
-
-        StyleButton(_btnCreate, "Create backup", "primary")
-        AddHandler _btnCreate.Click, AddressOf OnCreate
-
-        _cardCreate.Controls.AddRange(New Control() {_lblCreate, _note, _btnCreate})
-    End Sub
-
-    Private Sub BuildResetCard()
-        AddCaption(_cardReset, "RESET THE SYSTEM")
-        StyleText(_lblReset, Theme.Body14, Theme.TextDark)
-        _lblReset.Text = "Start fresh: clear everything, or only the parts you choose. " &
-                         "A backup is made first and the Superadmin account is always kept."
-
-        StyleButton(_btnReset, "Reset system...", "danger")
-        AddHandler _btnReset.Click, AddressOf OnReset
-
-        _cardReset.Controls.AddRange(New Control() {_lblReset, _btnReset})
-    End Sub
-
-    Private Sub BuildListCard()
-        AddCaption(_cardList, "SAVED BACKUPS")
-        _lblCount.AutoSize = False
-        _lblCount.TextAlign = ContentAlignment.MiddleRight
-        _lblCount.Font = Theme.Small12
-        _lblCount.ForeColor = Theme.TextMuted
-        _lblCount.BackColor = Color.White
-
         GridStyle.Apply(_grid, 44)
-        _grid.Columns.Add(TextColumn("file", "File", 34))
-        _grid.Columns.Add(TextColumn("created", "Made on", 22))
-        _grid.Columns.Add(TextColumn("kind", "Type", 14))
-        _grid.Columns.Add(TextColumn("size", "Size", 10))
-        _grid.Columns.Add(TextColumn("note", "Note", 20))
+        _grid.Columns.Add(TextColumn("created", "Made on", 26))
+        _grid.Columns.Add(TextColumn("kind", "Type", 16))
+        _grid.Columns.Add(TextColumn("size", "Size", 12))
+        _grid.Columns.Add(TextColumn("note", "Note", 30))
+        _grid.Columns.Add(TextColumn("file", "File", 42))
         AddHandler _grid.SelectionChanged, Sub(s, e) UpdateSelection()
         AddHandler _grid.CellDoubleClick, Sub(s, e) If e.RowIndex >= 0 Then OnRestore(Me, EventArgs.Empty)
-
-        StyleText(_lblDetail, Theme.Small12, Theme.TextMuted)
 
         StyleButton(_btnRestore, "Restore", "primary")
         StyleButton(_btnRestoreFile, "Restore from file...", "secondary")
         StyleButton(_btnDelete, "Delete", "danger")
-        StyleButton(_btnRefresh, "Refresh", "secondary")
         AddHandler _btnRestore.Click, AddressOf OnRestore
         AddHandler _btnRestoreFile.Click, AddressOf OnRestoreFromFile
         AddHandler _btnDelete.Click, AddressOf OnDelete
-        AddHandler _btnRefresh.Click, Sub(s, e) LoadAll()
 
-        _cardList.Controls.AddRange(New Control() {_lblCount, _grid, _lblDetail, _btnRestore, _btnRestoreFile, _btnDelete, _btnRefresh})
+        _cardList.Controls.AddRange(New Control() {_lblTitle, _dailySwitch, _lblInfo, _lblProblem, _btnOpen, _btnChange, _btnDailyHere, _btnCopy,
+                                                   _btnCopyStop, _note, _btnCreate, _grid, _lblDetail, _btnRestore, _btnRestoreFile, _btnDelete})
+    End Sub
+
+    Private Sub BuildResetCard()
+        StyleText(_lblResetTitle, Theme.Body14Semi, Theme.TextDark)
+        _lblResetTitle.Text = "Reset the system"
+        StyleText(_lblReset, Theme.Small12, Theme.TextMuted)
+        _lblReset.Text = "Clears everything, or only the parts you choose. A backup is made first and the Superadmin account is always kept."
+        StyleButton(_btnReset, "Reset system...", "danger")
+        AddHandler _btnReset.Click, AddressOf OnReset
+        _cardReset.Controls.AddRange(New Control() {_lblResetTitle, _lblReset, _btnReset})
     End Sub
 
     Private Shared Function TextColumn(name As String, header As String, weight As Single) As DataGridViewTextBoxColumn
@@ -274,114 +213,88 @@ Public Class DatabaseSettingsForm
     End Function
 
     ''' <summary>
-    ''' Two columns that fill the width: actions on the left, the backup list on the right. When both do not fit
-    ''' (a small window or Large text) the list goes under the actions and the page scrolls down.
+    ''' From top to bottom: the two tiles, the card of the chosen one (it takes the height that is left) and Reset.
+    ''' In a small window the page scrolls.
     ''' </summary>
     Private Sub LayoutCards()
         Dim mLeft As Integer = Theme.S(38)
         Dim mRight As Integer = Theme.S(24)
-        Dim gap As Integer = Theme.S(16)
+        Dim gap As Integer = Theme.S(12)
+        Dim bgap As Integer = Theme.S(8)
         Dim p As Integer = Pad()
         Dim shadow As Integer = Theme.S(3)
-        Dim bgap As Integer = Theme.S(8)
-        Dim leftMin As Integer = Theme.S(420)
-        ' Restore, Restore from file, Delete and Refresh side by side
-        Dim rightMin As Integer = _btnRestore.Width + _btnRestoreFile.Width + _btnDelete.Width + _btnRefresh.Width + 3 * bgap + Theme.S(24) + 2 * p + shadow
-        Dim avail As Integer = _body.ClientSize.Width - mLeft - mRight - gap
-        Dim stacked As Boolean = avail < leftMin + rightMin
-        Dim leftW As Integer
-        Dim rightW As Integer
-        If stacked Then
-            leftW = Math.Max(rightMin, avail + gap)
-            rightW = leftW
-        Else
-            leftW = Math.Max(leftMin, Math.Min(CInt(avail * 0.42), avail - rightMin))
-            rightW = avail - leftW
-        End If
+        Dim w As Integer = Math.Max(Theme.S(560), _body.ClientSize.Width - mLeft - mRight)
+        Dim inner As Integer = w - 2 * p - shadow
         ' SetBounds works in scrolled coordinates
         Dim top As Integer = Theme.S(2) + _body.AutoScrollPosition.Y
-        Dim m As Integer = mLeft + _body.AutoScrollPosition.X
+        Dim left As Integer = mLeft + _body.AutoScrollPosition.X
 
-        Dim inner As Integer = leftW - 2 * p - shadow
-        Dim capBottom As Integer = Theme.S(18) + Theme.LineHeight(Theme.Small12Semi) + Theme.S(6)
-        Dim btnH As Integer = _btnChange.Height
+        Dim tileW As Integer = (w - shadow - gap) \ 2
+        _tileSaved.SetBounds(left, top, tileW, PickTile.TileHeight())
+        _tileDaily.SetBounds(left + tileW + gap, top, tileW, PickTile.TileHeight())
 
-        ' backup folder: the folder, how many backups, the three buttons
-        _lblFolder.SetBounds(p, capBottom, inner, Theme.LineHeight(Theme.Value16) + Theme.S(2))
-        _lblFolderState.SetBounds(p, _lblFolder.Bottom, inner, Theme.LineHeight(Theme.Small12) + Theme.S(2))
-        Dim by As Integer = _lblFolderState.Bottom + Theme.S(12)
-        _btnChange.Location = New Point(p, by)
-        _btnNewFolder.Location = New Point(_btnChange.Right + bgap, by)
-        _btnOpen.Location = New Point(_btnNewFolder.Right + bgap, by)
-        If _btnOpen.Right > p + inner Then
-            ' narrow card: the third button goes under the first
-            _btnOpen.Location = New Point(p, by + btnH + bgap)
-        End If
-        Dim folderH As Integer = Math.Max(_btnOpen.Bottom, _btnChange.Bottom) + Theme.S(20) + shadow
+        ' reset: the button on the right, the text beside it
+        Dim resetW As Integer = inner - _btnReset.Width - Theme.S(16)
+        _lblResetTitle.SetBounds(p, Theme.S(12), resetW, Theme.LineHeight(Theme.Body14Semi) + Theme.S(2))
+        _lblReset.SetBounds(p, _lblResetTitle.Bottom, resetW, TextHeight(_lblReset, resetW))
+        Dim resetH As Integer = _lblReset.Bottom + Theme.S(12) + shadow
+        _btnReset.Location = New Point(p + inner - _btnReset.Width, (resetH - shadow - _btnReset.Height) \ 2)
 
-        ' daily backup: how it is set, what is wrong (if anything) and the buttons that apply now
-        _dailySwitch.Location = New Point(p + inner - _dailySwitch.Width, Theme.S(18) + (Theme.LineHeight(Theme.Small12Semi) - _dailySwitch.Height) \ 2)
-        _lblDaily.SetBounds(p, capBottom, inner, TextHeight(_lblDaily, inner))
-        _lblDailyInfo.SetBounds(p, _lblDaily.Bottom, inner, TextHeight(_lblDailyInfo, inner))
-        Dim dy As Integer = _lblDailyInfo.Bottom
-        If _lblDailyProblem.Text.Length > 0 Then
-            _lblDailyProblem.SetBounds(p, dy + Theme.S(4), inner, TextHeight(_lblDailyProblem, inner) + Theme.LineHeight(Theme.Small12))   ' a long folder name can need one more line
-            dy = _lblDailyProblem.Bottom
-        End If
-        If DailyButtons().Count > 0 Then dy += Theme.S(12)
-        Dim dx As Integer = p
-        For Each b As MaroonButton In DailyButtons()
-            If dx > p AndAlso dx + b.Width > p + inner Then
-                dx = p
-                dy += btnH + bgap
-            End If
-            b.Location = New Point(dx, dy)
-            dx = b.Right + bgap
+        ' the card of the chosen tile: title, where the backups are, and the buttons beside it (under it when narrow)
+        _lblTitle.SetBounds(p, Theme.S(14), inner - _dailySwitch.Width - bgap, Theme.LineHeight(Theme.Value16) + Theme.S(4))
+        _dailySwitch.Location = New Point(p + inner - _dailySwitch.Width, _lblTitle.Top + (_lblTitle.Height - _dailySwitch.Height) \ 2)
+        Dim y As Integer = _lblTitle.Bottom + Theme.S(4)
+        Dim buttons As List(Of MaroonButton) = SettingButtons()
+        Dim btnH As Integer = _btnOpen.Height
+        Dim buttonsW As Integer = 0
+        For Each b As MaroonButton In buttons
+            buttonsW += b.Width + bgap
         Next
-        Dim dailyH As Integer = dy + If(DailyButtons().Count > 0, btnH, 0) + Theme.S(20) + shadow
-
-        ' create a backup: the explanation, the note and the button beside it
-        _lblCreate.SetBounds(p, capBottom, inner, TextHeight(_lblCreate, inner))
-        _note.Location = New Point(p, _lblCreate.Bottom + Theme.S(8))
-        _btnCreate.Location = New Point(p + inner - _btnCreate.Width, _note.Top + Theme.S(22) + (Theme.S(42) - _btnCreate.Height) \ 2)
-        _note.Width = Math.Max(Theme.S(160), _btnCreate.Left - Theme.S(12) - p)
-        Dim createH As Integer = _note.Bottom + Theme.S(12) + shadow
-
-        ' reset: the explanation and the button
-        _lblReset.SetBounds(p, capBottom, inner, TextHeight(_lblReset, inner))
-        _btnReset.Location = New Point(p, _lblReset.Bottom + Theme.S(12))
-        Dim resetH As Integer = _btnReset.Bottom + Theme.S(20) + shadow
-
-        _cardFolder.SetBounds(m, top, leftW, folderH)
-        _cardDaily.SetBounds(m, _cardFolder.Bottom + gap, leftW, dailyH)
-        _cardCreate.SetBounds(m, _cardDaily.Bottom + gap, leftW, createH)
-        _cardReset.SetBounds(m, _cardCreate.Bottom + gap, leftW, resetH)
-
-        Dim leftBottom As Integer = _cardReset.Bottom
-        Dim bottomPad As Integer = Theme.S(18)
-        Dim listH As Integer = If(stacked, Theme.S(360), Math.Max(leftBottom - top, _body.ClientSize.Height - Theme.S(2) - bottomPad))
-        If stacked Then
-            _cardList.SetBounds(m, leftBottom + gap, rightW, listH)
-        Else
-            _cardList.SetBounds(m + leftW + gap, top, rightW, listH)
+        Dim beside As Boolean = inner - buttonsW - gap >= Theme.S(400)
+        Dim textW As Integer = If(beside, inner - buttonsW - gap, inner)
+        _lblInfo.SetBounds(p, y, textW, TextHeight(_lblInfo, textW))
+        Dim textBottom As Integer = _lblInfo.Bottom
+        If _lblProblem.Text.Length > 0 Then
+            _lblProblem.SetBounds(p, textBottom + Theme.S(2), textW, TextHeight(_lblProblem, textW))
+            textBottom = _lblProblem.Bottom
         End If
-        _body.AutoScrollMinSize = New Size(_cardList.Right - m + mLeft + mRight,
-                                           Math.Max(leftBottom, _cardList.Bottom) - _body.AutoScrollPosition.Y + bottomPad)
+        Dim bx As Integer = If(beside, p + inner - buttonsW + bgap, p)
+        Dim by As Integer = If(beside, y, textBottom + Theme.S(8))
+        For Each b As MaroonButton In buttons
+            If bx > p AndAlso bx + b.Width > p + inner Then
+                bx = p
+                by += btnH + bgap
+            End If
+            b.Location = New Point(bx, by)
+            bx = b.Right + bgap
+        Next
+        y = Math.Max(textBottom, If(buttons.Count > 0, by + btnH, 0)) + Theme.S(10)
 
-        ' inside the list card
-        Dim lw As Integer = rightW - 2 * p - shadow
-        Dim countW As Integer = Theme.S(220)
-        _lblCount.SetBounds(p + lw - countW, Theme.S(18), countW, Theme.LineHeight(Theme.Small12Semi))
-        Dim btnY As Integer = listH - shadow - Theme.S(20) - btnH
+        If Not _showDaily Then
+            _note.Location = New Point(p, y)
+            _note.Width = Math.Min(Theme.S(460), inner - _btnCreate.Width - gap)
+            _btnCreate.Location = New Point(_note.Right + gap, _note.Top + Theme.S(22) + (Theme.S(42) - _btnCreate.Height) \ 2)
+            y = _note.Bottom + Theme.S(4)
+        End If
+
         Dim detailH As Integer = Theme.LineHeight(Theme.Small12) + Theme.S(4)
-        _lblDetail.SetBounds(p, btnY - Theme.S(8) - detailH, lw, detailH)
-        _grid.SetBounds(p, capBottom, lw, Math.Max(Theme.S(120), _lblDetail.Top - Theme.S(8) - capBottom))
+        Dim below As Integer = Theme.S(8) + detailH + Theme.S(8) + btnH + Theme.S(16) + shadow
+        Dim bottomPad As Integer = Theme.S(14)
+        Dim listTop As Integer = Theme.S(2) + PickTile.TileHeight() + gap
+        Dim free As Integer = _body.ClientSize.Height - listTop - gap - resetH - bottomPad
+        Dim gridH As Integer = Math.Max(Theme.S(190), free - y - below)
+        _grid.SetBounds(p, y, inner, gridH)
+        _lblDetail.SetBounds(p, _grid.Bottom + Theme.S(8), inner, detailH)
+        Dim btnY As Integer = _lblDetail.Bottom + Theme.S(8)
         _btnRestore.Location = New Point(p, btnY)
         _btnRestoreFile.Location = New Point(_btnRestore.Right + bgap, btnY)
-        _btnRefresh.Location = New Point(p + lw - _btnRefresh.Width, btnY)
-        _btnDelete.Location = New Point(_btnRefresh.Left - bgap - _btnDelete.Width, btnY)
-    End Sub
+        _btnDelete.Location = New Point(p + inner - _btnDelete.Width, btnY)
 
+        Dim listH As Integer = y + gridH + below
+        _cardList.SetBounds(left, top + PickTile.TileHeight() + gap, w, listH)
+        _cardReset.SetBounds(left, _cardList.Bottom + gap, w, resetH)
+        _body.AutoScrollMinSize = New Size(mLeft + Theme.S(560) + mRight, listTop + listH + gap + resetH + bottomPad)
+    End Sub
 
     ' ==================================================================== data
     Public ReadOnly Property WatchedTables As String() Implements ILiveForm.WatchedTables
@@ -401,65 +314,147 @@ Public Class DatabaseSettingsForm
         LoadAll()
     End Sub
 
+    ''' <summary>Reads everything again. selectPath: the backup to select (its tile is chosen too).</summary>
     Private Sub LoadAll(Optional selectPath As String = Nothing)
+        Dim keep As String = If(selectPath, SelectedPath())
         _folder = BackupService.GetFolder()
-        _lblFolder.Text = _folder
-        ShowDaily()
-        LoadBackups(selectPath)
-    End Sub
-
-    ' ==================================================================== daily backup
-    Private Sub ShowDaily()
         Try
             _daily = AutoBackup.ReadState()
         Catch
-            Return          ' database offline: keep what is showing
+            ' database offline: keep what is showing
         End Try
-        Dim info As New List(Of String)()
-        If Not _daily.IsOn Then
-            _lblDaily.Text = "Turned off"
-            info.Add("Backups are only made when you press Create backup.")
-        ElseIf _daily.Computer.Length = 0 Then
-            _lblDaily.Text = "No computer chosen yet"
-            info.Add("Press ""Use this computer"" on the computer that is open every day.")
-        Else
-            _lblDaily.Text = "Made by " & If(_daily.IsThisComputer, "this computer", _daily.Computer)
-            info.Add("Once a day while the system is open there. Keeps the newest " & AutoBackupRules.KeepCount & ".")
+        _readError = ""
+        Try
+            _backups = BackupService.ListBackups(_folder)
+        Catch ex As Exception
+            _backups = New List(Of BackupInfo)()
+            _readError = ex.Message
+        End Try
+        If selectPath IsNot Nothing Then
+            For Each b As BackupInfo In _backups
+                If SamePath(b.FilePath, selectPath) Then _showDaily = AutoBackupRules.IsDailyFile(b)
+            Next
         End If
-        If _daily.IsThisComputer Then
-            Dim where As String = BackupService.DailyFolder(_folder)
-            info.Add("Saved in: " & If(where.Length <= 90, where, AutoBackupRules.ShortPath(where)))
-        End If
-        If _daily.LastDaily.HasValue Then info.Add("Last daily backup: " & AutoBackupRules.WhenText(_daily.LastDaily.Value, _daily.Now))
-        If _daily.IsOn AndAlso _daily.Computer.Length > 0 Then
-            If _daily.CopyFolder.Length = 0 Then
-                info.Add("Second copy: none. Choose a USB drive, so a broken computer does not take the backups with it.")
-            Else
-                info.Add("Second copy: " & AutoBackupRules.ShortPath(_daily.CopyFolder) & If(_daily.LastCopy.HasValue, ", has the backup of " &
-                         AutoBackupRules.WhenText(_daily.LastCopy.Value, _daily.Now), ", nothing copied yet"))
-            End If
-        End If
-        _lblDailyInfo.Text = String.Join(Environment.NewLine, info.ToArray())
-
-        Dim problems As New List(Of String)()
-        If _daily.IsOn AndAlso _daily.Problem.Length > 0 Then problems.Add("Not made: " & _daily.Problem)
-        If _daily.IsOn AndAlso _daily.CopyFolder.Length > 0 AndAlso _daily.CopyProblem.Length > 0 Then problems.Add("Not copied: " & _daily.CopyProblem)
-        _lblDailyProblem.Text = String.Join(Environment.NewLine, problems.ToArray())
-        _lblDailyProblem.Visible = (problems.Count > 0)
-
-        _dailySwitch.IsOn = _daily.IsOn
-        Dim shown As List(Of MaroonButton) = DailyButtons()
-        For Each b As MaroonButton In New MaroonButton() {_btnDailyHere, _btnDailyOpen, _btnCopy, _btnCopyStop}
-            b.Visible = shown.Contains(b)
-        Next
+        ShowTiles()
+        ShowSettings()
+        ShowRows(keep)
         LayoutCards()
     End Sub
 
+    ''' <summary>A tile was clicked. The files are read again, so this is also how to refresh the list.</summary>
+    Private Sub Choose(daily As Boolean)
+        If BackupService.IsBusy Then Return
+        _showDaily = daily
+        LoadAll()
+    End Sub
+
+    Private Shared Function SamePath(a As String, b As String) As Boolean
+        Return String.Equals(a, b, StringComparison.OrdinalIgnoreCase)
+    End Function
+
+    ''' <summary>The backups of one tile, newest first.</summary>
+    Private Function BackupsOf(daily As Boolean) As List(Of BackupInfo)
+        Return _backups.FindAll(Function(b) AutoBackupRules.IsDailyFile(b) = daily)
+    End Function
+
+    Private Function ShownFolder() As String
+        Return If(_showDaily, BackupService.DailyFolder(_folder), _folder)
+    End Function
+
+    ''' <summary>The daily backups are made, and kept, on another computer.</summary>
+    Private Function DailyIsElsewhere() As Boolean
+        Return _daily.Computer.Length > 0 AndAlso Not _daily.IsThisComputer
+    End Function
+
+    Private Function DailyProblems() As String
+        Dim l As New List(Of String)()
+        If _daily.IsOn AndAlso _daily.Problem.Length > 0 Then l.Add("Not made: " & _daily.Problem)
+        If _daily.IsOn AndAlso _daily.CopyFolder.Length > 0 AndAlso _daily.CopyProblem.Length > 0 Then l.Add("Second copy not made: " & _daily.CopyProblem)
+        Return String.Join(Environment.NewLine, l.ToArray())
+    End Function
+
+    Private Shared Function CountText(count As Integer) As String
+        Return If(count = 0, "No backups yet", If(count = 1, "1 backup", count & " backups"))
+    End Function
+
+    Private Sub ShowTiles()
+        Dim saved As List(Of BackupInfo) = BackupsOf(False)
+        If _readError.Length > 0 Then
+            _tileSaved.Show("Cannot be read", "Click to see why", True)
+        Else
+            _tileSaved.Show(CountText(saved.Count), If(saved.Count = 0, "Made when you press Create backup",
+                            "Latest: " & AutoBackupRules.WhenText(saved(0).CreatedAt, DateTime.Now)), False)
+        End If
+
+        Dim daily As List(Of BackupInfo) = BackupsOf(True)
+        Dim value As String = If(daily.Count = 0 AndAlso DailyIsElsewhere(), "Kept on " & _daily.Computer, CountText(daily.Count))
+        Dim latest As String = If(_daily.LastDaily.HasValue, "Latest: " & AutoBackupRules.WhenText(_daily.LastDaily.Value, _daily.Now), "Made by itself once a day")
+        If Not _daily.IsOn Then
+            _tileDaily.Show(value, "Turned off", False)
+        ElseIf DailyProblems().Length > 0 Then
+            _tileDaily.Show(value, "Needs attention: click to see", True)
+        ElseIf _daily.Computer.Length = 0 Then
+            _tileDaily.Show(value, "No computer chosen yet", False)
+        Else
+            _tileDaily.Show(value, latest, False)
+        End If
+        _tileSaved.Chosen = Not _showDaily
+        _tileDaily.Chosen = _showDaily
+    End Sub
+
+    ''' <summary>The top of the card: where the chosen backups are, how they are made and the buttons for that.</summary>
+    Private Sub ShowSettings()
+        Dim folder As String = ShownFolder()
+        Dim where As String = "Saved in: " & If(folder.Length <= 90, folder, AutoBackupRules.ShortPath(folder))
+        Dim info As New List(Of String)()
+        Dim problem As String = ""
+        If _showDaily Then
+            _lblTitle.Text = "Daily backups"
+            If Not _daily.IsOn Then
+                info.Add("Turned off. Backups are only made when you press Create backup.")
+            ElseIf _daily.Computer.Length = 0 Then
+                info.Add("Press ""Use this computer"" on the computer that is open every day.")
+            Else
+                info.Add("Made by " & If(_daily.IsThisComputer, "this computer", _daily.Computer) &
+                         " once a day, while the system is open there. The newest " & AutoBackupRules.KeepCount & " are kept.")
+            End If
+            If _daily.IsThisComputer Then info.Add(where)
+            If _daily.IsOn AndAlso _daily.Computer.Length > 0 Then
+                If _daily.CopyFolder.Length = 0 Then
+                    info.Add("Second copy: none. Choose a USB drive, so a broken computer does not take the backups with it.")
+                Else
+                    info.Add("Second copy: " & AutoBackupRules.ShortPath(_daily.CopyFolder) & If(_daily.LastCopy.HasValue, ", has the backup of " &
+                             AutoBackupRules.WhenText(_daily.LastCopy.Value, _daily.Now), ", nothing copied yet"))
+                End If
+            End If
+            problem = DailyProblems()
+        Else
+            _lblTitle.Text = "Saved backups"
+            info.Add("Made when you press Create backup, and by the system before a restore or reset.")
+            info.Add(where)
+        End If
+        If _readError.Length > 0 Then problem = "The folder cannot be read: " & _readError
+        _lblInfo.Text = String.Join(Environment.NewLine, info.ToArray())
+        _lblProblem.Text = problem
+        _lblProblem.Visible = (problem.Length > 0)
+
+        _dailySwitch.IsOn = _daily.IsOn
+        _dailySwitch.Visible = _showDaily
+        _note.Visible = Not _showDaily
+        _btnCreate.Visible = Not _showDaily
+        Dim shown As List(Of MaroonButton) = SettingButtons()
+        For Each b As MaroonButton In New MaroonButton() {_btnOpen, _btnChange, _btnDailyHere, _btnCopy, _btnCopyStop}
+            b.Visible = shown.Contains(b)
+        Next
+    End Sub
+
     ''' <summary>The buttons that apply now. The second copy is a folder of the backup computer, so it is chosen there.</summary>
-    Private Function DailyButtons() As List(Of MaroonButton)
+    Private Function SettingButtons() As List(Of MaroonButton)
         Dim l As New List(Of MaroonButton)()
-        If _daily.IsThisComputer AndAlso Directory.Exists(BackupService.DailyFolder(_folder)) Then l.Add(_btnDailyOpen)
-        If _daily.IsOn Then
+        If Directory.Exists(ShownFolder()) Then l.Add(_btnOpen)
+        If Not _showDaily Then
+            l.Add(_btnChange)
+        ElseIf _daily.IsOn Then
             If _daily.IsThisComputer Then
                 l.Add(_btnCopy)
                 If _daily.CopyFolder.Length > 0 Then l.Add(_btnCopyStop)
@@ -529,39 +524,20 @@ Public Class DatabaseSettingsForm
         ChangeDaily("Second copy of the backup stopped", Sub() AutoBackup.SetCopyFolder(""))
     End Sub
 
-    Private Sub LoadBackups(Optional selectPath As String = Nothing)
-        Dim keep As String = If(selectPath, SelectedPath())
-        Dim readError As String = ""
-        Try
-            _backups = BackupService.ListBackups(_folder)
-        Catch ex As Exception
-            _backups = New List(Of BackupInfo)()
-            readError = ex.Message
-        End Try
-
-        _lblFolderState.ForeColor = Theme.TextMuted
-        If readError.Length > 0 Then
-            _lblFolderState.ForeColor = Theme.AlertRed
-            _lblFolderState.Text = "The folder cannot be read: " & readError
-        ElseIf Directory.Exists(_folder) Then
-            _lblFolderState.Text = If(_backups.Count = 1, "1 backup", _backups.Count & " backups (daily ones are in Daily Backups)")
-        Else
-            _lblFolderState.Text = "Not on this computer yet: it is made with the first backup."
-        End If
-        _btnOpen.Enabled = Directory.Exists(_folder)
-
+    ''' <summary>The table: the backups of the chosen tile, with the same one selected as before when it is still there.</summary>
+    Private Sub ShowRows(keep As String)
+        ' every daily backup has the same type and note
+        _grid.Columns("kind").Visible = Not _showDaily
+        _grid.Columns("note").Visible = Not _showDaily
         _grid.Rows.Clear()
-        For Each b As BackupInfo In _backups
-            Dim i As Integer = _grid.Rows.Add(b.FileName, b.CreatedAt.ToString("MMM d, yyyy  h:mm tt"), b.KindDisplay, b.SizeDisplay, b.Note)
+        For Each b As BackupInfo In BackupsOf(_showDaily)
+            Dim i As Integer = _grid.Rows.Add(b.CreatedAt.ToString("MMM d, yyyy  h:mm tt"), b.KindDisplay, b.SizeDisplay, b.Note, b.FileName)
             _grid.Rows(i).Tag = b
-            If b.Kind <> "manual" Then _grid.Rows(i).DefaultCellStyle.ForeColor = Theme.TextMuted
         Next
-        _lblCount.Text = If(_backups.Count = 0, "", If(_backups.Count = 1, "1 backup", _backups.Count & " backups"))
 
         _grid.ClearSelection()
         For Each r As DataGridViewRow In _grid.Rows
-            Dim b As BackupInfo = DirectCast(r.Tag, BackupInfo)
-            If keep IsNot Nothing AndAlso String.Equals(b.FilePath, keep, StringComparison.OrdinalIgnoreCase) Then
+            If keep IsNot Nothing AndAlso SamePath(DirectCast(r.Tag, BackupInfo).FilePath, keep) Then
                 r.Selected = True
                 _grid.CurrentCell = r.Cells(0)
                 Exit For
@@ -586,12 +562,18 @@ Public Class DatabaseSettingsForm
         Dim idle As Boolean = Not BackupService.IsBusy
         _btnRestore.Enabled = idle AndAlso b IsNot Nothing
         _btnDelete.Enabled = idle AndAlso b IsNot Nothing
-        If b Is Nothing Then
-            _lblDetail.Text = If(_backups.Count = 0, "No backups yet. Create one on the left.", "")
+        If b IsNot Nothing Then
+            _lblDetail.Text = "Selected: " & b.CreatedAt.ToString("MMM d, yyyy h:mm tt") & "  |  " &
+                              b.RowCount.ToString("N0") & " records in " & b.TableCount & " tables" &
+                              If(b.CreatedBy.Length > 0, "  |  by " & b.CreatedBy, "")
+        ElseIf _grid.Rows.Count > 0 OrElse _readError.Length > 0 Then
+            _lblDetail.Text = ""
+        ElseIf Not _showDaily Then
+            _lblDetail.Text = "No backups yet. Press Create backup to make one."
+        ElseIf DailyIsElsewhere() Then
+            _lblDetail.Text = "The daily backups are on " & _daily.Computer & ". Open this screen there to restore one."
         Else
-            _lblDetail.Text = b.RowCount.ToString("N0") & " records in " & b.TableCount & " tables" &
-                              If(b.CreatedBy.Length > 0, "  |  by " & b.CreatedBy, "") &
-                              "  |  database version " & b.SchemaVersion
+            _lblDetail.Text = "No daily backups yet." & If(_daily.IsOn, " One is made about a minute after the system opens.", "")
         End If
     End Sub
 
@@ -650,14 +632,6 @@ Public Class DatabaseSettingsForm
         End Using
     End Sub
 
-    Private Sub OnNewFolder(sender As Object, e As EventArgs)
-        Dim start As String = If(Directory.Exists(_folder), _folder, Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments))
-        Using d As New NewFolderDialog(start)
-            If d.ShowDialog(OwnerOf(Me)) <> DialogResult.OK Then Return
-            SaveFolder(d.CreatedPath)
-        End Using
-    End Sub
-
     Private Sub SaveFolder(path As String)
         If String.Equals(path, _folder, StringComparison.OrdinalIgnoreCase) Then Return
         Try
@@ -668,10 +642,6 @@ Public Class DatabaseSettingsForm
             Return
         End Try
         LoadAll()
-    End Sub
-
-    Private Sub OnOpenFolder(sender As Object, e As EventArgs)
-        OpenFolder(_folder)
     End Sub
 
     Private Sub OpenFolder(folder As String)
