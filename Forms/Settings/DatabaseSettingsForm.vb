@@ -12,6 +12,7 @@ Imports System.Windows.Forms
 ''' <summary>
 ''' Settings > Database Settings (Superadmin only).
 '''   Backup folder:  choose, make a new one, open it.
+'''   Daily backup:   one computer makes it by itself every day and copies it to a second place (AutoBackup).
 '''   Create backup:  saves everything into one .sql file.
 '''   Saved backups:  restore (the current system is backed up first) or delete (to the Recycle Bin).
 '''   Reset:          full or chosen parts (the current system is backed up first).
@@ -40,6 +41,17 @@ Public Class DatabaseSettingsForm
     Private ReadOnly _btnChange As New MaroonButton()
     Private ReadOnly _btnNewFolder As New MaroonButton()
     Private ReadOnly _btnOpen As New MaroonButton()
+
+    ' daily backup
+    Private ReadOnly _cardDaily As Panel = MakeCard()
+    Private ReadOnly _lblDaily As New Label()
+    Private ReadOnly _lblDailyInfo As New Label()
+    Private ReadOnly _lblDailyProblem As New Label()
+    Private ReadOnly _dailySwitch As New OnOffSwitch()
+    Private ReadOnly _btnDailyHere As New MaroonButton()
+    Private ReadOnly _btnCopy As New MaroonButton()
+    Private ReadOnly _btnCopyStop As New MaroonButton()
+    Private _daily As New AutoBackupState()
 
     ' create
     Private ReadOnly _cardCreate As Panel = MakeCard()
@@ -96,11 +108,12 @@ Public Class DatabaseSettingsForm
         AddHandler _body.Resize, Sub(s, e) LayoutCards()
 
         BuildFolderCard()
+        BuildDailyCard()
         BuildCreateCard()
         BuildResetCard()
         BuildListCard()
 
-        _body.Controls.AddRange(New Control() {_cardFolder, _cardCreate, _cardReset, _cardList})
+        _body.Controls.AddRange(New Control() {_cardFolder, _cardDaily, _cardCreate, _cardReset, _cardList})
         Controls.Add(_body)
         Controls.Add(_header)
     End Sub
@@ -157,6 +170,24 @@ Public Class DatabaseSettingsForm
         AddHandler _btnOpen.Click, AddressOf OnOpenFolder
 
         _cardFolder.Controls.AddRange(New Control() {_lblFolder, _lblFolderState, _btnChange, _btnNewFolder, _btnOpen})
+    End Sub
+
+    Private Sub BuildDailyCard()
+        AddCaption(_cardDaily, "DAILY BACKUP")
+        StyleText(_lblDaily, Theme.Value16, Theme.TextDark)
+        StyleText(_lblDailyInfo, Theme.Small12, Theme.TextMuted)
+        StyleText(_lblDailyProblem, Theme.Small12, Theme.AlertRed)
+
+        _dailySwitch.AccessibleName = "Daily backup"
+        StyleButton(_btnDailyHere, "Use this computer", "secondary")
+        StyleButton(_btnCopy, "Second copy...", "secondary")
+        StyleButton(_btnCopyStop, "Stop second copy", "secondary")
+        AddHandler _dailySwitch.Click, AddressOf OnDailyOnOff
+        AddHandler _btnDailyHere.Click, AddressOf OnDailyHere
+        AddHandler _btnCopy.Click, AddressOf OnCopyFolder
+        AddHandler _btnCopyStop.Click, AddressOf OnCopyStop
+
+        _cardDaily.Controls.AddRange(New Control() {_lblDaily, _lblDailyInfo, _lblDailyProblem, _dailySwitch, _btnDailyHere, _btnCopy, _btnCopyStop})
     End Sub
 
     Private Sub BuildCreateCard()
@@ -285,6 +316,27 @@ Public Class DatabaseSettingsForm
         End If
         Dim folderH As Integer = Math.Max(_btnOpen.Bottom, _btnChange.Bottom) + Theme.S(20) + shadow
 
+        ' daily backup: how it is set, what is wrong (if anything) and the buttons that apply now
+        _dailySwitch.Location = New Point(p + inner - _dailySwitch.Width, Theme.S(18) + (Theme.LineHeight(Theme.Small12Semi) - _dailySwitch.Height) \ 2)
+        _lblDaily.SetBounds(p, capBottom, inner, TextHeight(_lblDaily, inner))
+        _lblDailyInfo.SetBounds(p, _lblDaily.Bottom, inner, TextHeight(_lblDailyInfo, inner))
+        Dim dy As Integer = _lblDailyInfo.Bottom
+        If _lblDailyProblem.Text.Length > 0 Then
+            _lblDailyProblem.SetBounds(p, dy + Theme.S(4), inner, TextHeight(_lblDailyProblem, inner) + Theme.LineHeight(Theme.Small12))   ' a long folder name can need one more line
+            dy = _lblDailyProblem.Bottom
+        End If
+        If DailyButtons().Count > 0 Then dy += Theme.S(12)
+        Dim dx As Integer = p
+        For Each b As MaroonButton In DailyButtons()
+            If dx > p AndAlso dx + b.Width > p + inner Then
+                dx = p
+                dy += btnH + bgap
+            End If
+            b.Location = New Point(dx, dy)
+            dx = b.Right + bgap
+        Next
+        Dim dailyH As Integer = dy + If(DailyButtons().Count > 0, btnH, 0) + Theme.S(20) + shadow
+
         ' create a backup: the explanation, the note and the button beside it
         _lblCreate.SetBounds(p, capBottom, inner, TextHeight(_lblCreate, inner))
         _note.Location = New Point(p, _lblCreate.Bottom + Theme.S(8))
@@ -298,7 +350,8 @@ Public Class DatabaseSettingsForm
         Dim resetH As Integer = _btnReset.Bottom + Theme.S(20) + shadow
 
         _cardFolder.SetBounds(m, top, leftW, folderH)
-        _cardCreate.SetBounds(m, _cardFolder.Bottom + gap, leftW, createH)
+        _cardDaily.SetBounds(m, _cardFolder.Bottom + gap, leftW, dailyH)
+        _cardCreate.SetBounds(m, _cardDaily.Bottom + gap, leftW, createH)
         _cardReset.SetBounds(m, _cardCreate.Bottom + gap, leftW, resetH)
 
         Dim leftBottom As Integer = _cardReset.Bottom
@@ -348,7 +401,123 @@ Public Class DatabaseSettingsForm
     Private Sub LoadAll(Optional selectPath As String = Nothing)
         _folder = BackupService.GetFolder()
         _lblFolder.Text = _folder
+        ShowDaily()
         LoadBackups(selectPath)
+    End Sub
+
+    ' ==================================================================== daily backup
+    Private Sub ShowDaily()
+        Try
+            _daily = AutoBackup.ReadState()
+        Catch
+            Return          ' database offline: keep what is showing
+        End Try
+        Dim info As New List(Of String)()
+        If Not _daily.IsOn Then
+            _lblDaily.Text = "Turned off"
+            info.Add("Backups are only made when you press Create backup.")
+        ElseIf _daily.Computer.Length = 0 Then
+            _lblDaily.Text = "No computer chosen yet"
+            info.Add("Press ""Use this computer"" on the computer that is open every day.")
+        Else
+            _lblDaily.Text = "Made by " & If(_daily.IsThisComputer, "this computer", _daily.Computer)
+            info.Add("Once a day while the system is open there. Keeps the newest " & AutoBackupRules.KeepCount & ".")
+        End If
+        If _daily.LastDaily.HasValue Then info.Add("Last daily backup: " & AutoBackupRules.WhenText(_daily.LastDaily.Value, _daily.Now))
+        If _daily.IsOn AndAlso _daily.Computer.Length > 0 Then
+            If _daily.CopyFolder.Length = 0 Then
+                info.Add("Second copy: none. Choose a USB drive, so a broken computer does not take the backups with it.")
+            Else
+                info.Add("Second copy: " & AutoBackupRules.ShortPath(_daily.CopyFolder) & If(_daily.LastCopy.HasValue, ", has the backup of " &
+                         AutoBackupRules.WhenText(_daily.LastCopy.Value, _daily.Now), ", nothing copied yet"))
+            End If
+        End If
+        _lblDailyInfo.Text = String.Join(Environment.NewLine, info.ToArray())
+
+        Dim problems As New List(Of String)()
+        If _daily.IsOn AndAlso _daily.Problem.Length > 0 Then problems.Add("Not made: " & _daily.Problem)
+        If _daily.IsOn AndAlso _daily.CopyFolder.Length > 0 AndAlso _daily.CopyProblem.Length > 0 Then problems.Add("Not copied: " & _daily.CopyProblem)
+        _lblDailyProblem.Text = String.Join(Environment.NewLine, problems.ToArray())
+        _lblDailyProblem.Visible = (problems.Count > 0)
+
+        _dailySwitch.IsOn = _daily.IsOn
+        Dim shown As List(Of MaroonButton) = DailyButtons()
+        For Each b As MaroonButton In New MaroonButton() {_btnDailyHere, _btnCopy, _btnCopyStop}
+            b.Visible = shown.Contains(b)
+        Next
+        LayoutCards()
+    End Sub
+
+    ''' <summary>The buttons that apply now. The second copy is a folder of the backup computer, so it is chosen there.</summary>
+    Private Function DailyButtons() As List(Of MaroonButton)
+        Dim l As New List(Of MaroonButton)()
+        If _daily.IsOn Then
+            If _daily.IsThisComputer Then
+                l.Add(_btnCopy)
+                If _daily.CopyFolder.Length > 0 Then l.Add(_btnCopyStop)
+            Else
+                l.Add(_btnDailyHere)
+            End If
+        End If
+        Return l
+    End Function
+
+    ''' <summary>Saves a change of the daily backup, then makes the backup and its copy at once when they are due.</summary>
+    Private Async Sub ChangeDaily(auditText As String, change As Action)
+        If BackupService.IsBusy Then Return
+        Dim problem As String = ""
+        Dim err As Exception = Await RunJob("Checking the daily backup...",
+            Sub(report As Action(Of String))
+                change()
+                AuditLog.Write("EDIT", "Database Settings", auditText)
+                problem = AutoBackup.RunIfDue()
+            End Sub)
+        If IsDisposed Then Return
+        LoadAll()
+        If err IsNot Nothing Then
+            ShowError("Daily backup", err)
+        ElseIf problem.Length > 0 Then
+            Notify(Me, "Daily backup", problem, MessageBoxIcon.Warning)
+        End If
+    End Sub
+
+    Private Sub OnDailyOnOff(sender As Object, e As EventArgs)
+        Dim turnOn As Boolean = Not _daily.IsOn
+        If Not turnOn AndAlso Not Confirm(Me, "Daily backup", "Turn off the daily backup? Backups are then only made when you press Create backup.",
+                                          MessageBoxIcon.Warning) Then Return
+        ChangeDaily("Daily backup turned " & If(turnOn, "on", "off"), Sub() AutoBackup.SetOn(turnOn))
+    End Sub
+
+    Private Sub OnDailyHere(sender As Object, e As EventArgs)
+        If _daily.Computer.Length > 0 AndAlso Not Confirm(Me, "Daily backup", "Make the daily backup on this computer instead of " & _daily.Computer & "?" &
+            Environment.NewLine & "Then choose the second copy again.", MessageBoxIcon.Question) Then Return
+        ChangeDaily("Daily backup is now made by " & Environment.MachineName, Sub() AutoBackup.UseThisComputer())
+    End Sub
+
+    Private Sub OnCopyFolder(sender As Object, e As EventArgs)
+        Dim chosen As String
+        Using fb As New FolderBrowserDialog()
+            fb.Description = "Choose where the second copy goes: a USB drive, or a folder on another computer."
+            fb.ShowNewFolderButton = True
+            If _daily.CopyFolder.Length > 0 AndAlso Directory.Exists(_daily.CopyFolder) Then fb.SelectedPath = _daily.CopyFolder
+            If fb.ShowDialog(OwnerOf(Me)) <> DialogResult.OK Then Return
+            chosen = fb.SelectedPath
+        End Using
+        Dim problem As String = AutoBackupRules.CopyFolderProblem(chosen, _folder)
+        If problem.Length > 0 Then
+            Notify(Me, "Second copy", problem, MessageBoxIcon.Warning)
+            Return
+        End If
+        If AutoBackupRules.SameDrive(chosen, _folder) AndAlso
+           Not Confirm(Me, "Second copy", "This folder is on the same drive as the backups. If that drive breaks, both are lost." & Environment.NewLine &
+                       "It only helps when the folder is also saved online (OneDrive, Google Drive)." & Environment.NewLine & Environment.NewLine &
+                       "Use it anyway?", MessageBoxIcon.Warning) Then Return
+        ChangeDaily("Second copy of the backup goes to " & chosen, Sub() AutoBackup.SetCopyFolder(chosen))
+    End Sub
+
+    Private Sub OnCopyStop(sender As Object, e As EventArgs)
+        If Not Confirm(Me, "Second copy", "Stop the second copy? The copies already made stay where they are.", MessageBoxIcon.Question) Then Return
+        ChangeDaily("Second copy of the backup stopped", Sub() AutoBackup.SetCopyFolder(""))
     End Sub
 
     Private Sub LoadBackups(Optional selectPath As String = Nothing)

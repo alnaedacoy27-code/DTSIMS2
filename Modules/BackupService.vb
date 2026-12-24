@@ -17,7 +17,7 @@ Public Class BackupInfo
     Public Property FileName As String = ""
     Public Property SizeBytes As Long
     Public Property CreatedAt As DateTime
-    ''' <summary>manual, pre_restore or pre_reset</summary>
+    ''' <summary>manual, auto (the daily backup), pre_restore or pre_reset</summary>
     Public Property Kind As String = "manual"
     Public Property CreatedBy As String = ""
     Public Property Note As String = ""

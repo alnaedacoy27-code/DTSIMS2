@@ -24,6 +24,7 @@ Public Class MainMenuForm
     Private ReadOnly _clock As New Timer()
     Private ReadOnly _live As New LiveSync()
     Private _lowStockSig As String = ""
+    Private _ticks As Integer
     Private _accessSig As String = ""
     Private _currentKey As String = ""
     Private _posMode As Boolean
@@ -97,7 +98,7 @@ Public Class MainMenuForm
         RefreshLowStock()
     End Sub
 
-    ' The red moving line: items at or under their minimum stock (Superadmin and Admins only).
+    ' The red moving line: backups that stopped, then items at or under their minimum stock (Superadmin and Admins only).
     Private Sub RefreshLowStock()
         If _posMode Then Return
         Dim role As String = Permissions.NormalizeRole(AppSession.Role)
@@ -106,7 +107,8 @@ Public Class MainMenuForm
             Return
         End If
         Try
-            Dim messages As List(Of String) = LowStockAlerts.GetMessages()
+            Dim messages As List(Of String) = AutoBackup.GetWarnings()
+            messages.AddRange(LowStockAlerts.GetMessages())
             Dim sig As String = String.Join("|", messages.ToArray())
             If sig = _lowStockSig Then Return
             _lowStockSig = sig
@@ -440,6 +442,9 @@ Public Class MainMenuForm
     End Sub
 
     Private Sub OnClockTick(sender As Object, e As EventArgs)
+        ' an old backup becomes a warning as time passes, without any change in the database
+        _ticks += 1
+        If _ticks Mod 1800 = 0 Then RefreshLowStock()
         _lblClock.Text = DateTime.Now.ToString("ddd, MMM d, yyyy  h:mm:ss tt") & "  "
     End Sub
 
@@ -457,7 +462,8 @@ Public Class MainMenuForm
         If tables.Contains("*") OrElse tables.Contains("role_permissions") OrElse tables.Contains("user_permissions") Then
             If ApplyPermissionChanges() Then Return
         End If
-        If tables.Contains("*") OrElse tables.Contains("products") Then RefreshLowStock()
+        If tables.Contains("*") OrElse tables.Contains("products") OrElse tables.Contains("backup_log") OrElse
+           tables.Contains("settings") Then RefreshLowStock()
         If _content.Controls.Count = 0 Then Return
         Dim live As ILiveForm = TryCast(_content.Controls(0), ILiveForm)
         If live Is Nothing Then Return
@@ -565,6 +571,7 @@ Public Class MainMenuForm
         AddHandler _live.ConnectionChanged, AddressOf OnLiveConnectionChanged
         _live.Start()
         SmsService.StartQueueWorker()
+        AutoBackup.Start()
         Application.AddMessageFilter(Me)
         AddHandler ShortcutKeys.Changed, AddressOf OnShortcutsChanged
         PerfLog.Mark("main window OnLoad done")
@@ -755,6 +762,7 @@ Public Class MainMenuForm
     Protected Overrides Sub Dispose(disposing As Boolean)
         If disposing Then
             _live.Dispose()
+            AutoBackup.StopChecking()
             _clock.Stop()
             _clock.Dispose()
         End If

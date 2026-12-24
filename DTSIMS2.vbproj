@@ -199,6 +199,11 @@
     <Compile Include="Modules\TextLimits.vb" />
     <Compile Include="Modules\ShortcutData.vb" />
     <Compile Include="Modules\BackupService.vb" />
+    <Compile Include="Controls\OnOffSwitch.vb">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="Modules\AutoBackup.vb" />
+    <Compile Include="Modules\AutoBackupRules.vb" />
     <Compile Include="Modules\SchemaUpgrade.vb" />
     <Compile Include="Modules\AuditData.vb" />
     <Compile Include="Modules\FigureHelp.vb" />

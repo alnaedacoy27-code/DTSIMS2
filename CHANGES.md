@@ -1,5 +1,16 @@
 # Changes added to DTSIMS2
 
+## Daily backup
+
+- One computer makes a backup by itself every day while the system is open. It is the first one where the Superadmin logs in
+  after this update; "Use this computer" in Settings > Database Settings changes it. The newest 30 daily backups are kept.
+  Backups made by hand and before a restore or reset are never deleted by this.
+- The switch on the Daily backup card turns it on or off (Superadmin only, as the whole screen).
+- "Second copy" also saves each daily backup on a USB drive or another computer, and checks the copy. When the drive was not
+  plugged in, it is tried again every 10 minutes.
+- Admins see a red warning in the moving line after 3 days without a backup or without a second copy.
+- It works in the background, so selling goes on. No database change is needed.
+
 ## Inventory Report: no Net stock change
 
 - It was only Stock received minus Units sold, and both are already shown. Also gone from the PDF, Excel and print.
