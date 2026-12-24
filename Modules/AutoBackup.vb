@@ -39,6 +39,7 @@ Public Module AutoBackup
 
     Private Const FirstCheckMs As Integer = 60 * 1000
     Private Const CheckEveryMs As Integer = 10 * 60 * 1000
+    Private Const AfterPlugInMs As Integer = 5 * 1000
     Private Const LockName As String = "dtsims2_daily_backup"
     Private Const StampFormat As String = "yyyy-MM-dd HH:mm:ss"
 
@@ -57,6 +58,17 @@ Public Module AutoBackup
     Public Sub Start()
         StopChecking()
         _timer = New System.Threading.Timer(Sub(state) Check(), Nothing, FirstCheckMs, CheckEveryMs)
+    End Sub
+
+    ''' <summary>A drive was plugged in: check in a few seconds, so the second copy does not wait for the next check.</summary>
+    Public Sub CheckSoon()
+        Dim t As System.Threading.Timer = _timer
+        If t Is Nothing Then Return
+        Try
+            t.Change(AfterPlugInMs, CheckEveryMs)
+        Catch ex As ObjectDisposedException
+            ' the app is closing
+        End Try
     End Sub
 
     Public Sub StopChecking()
@@ -160,7 +172,8 @@ Public Module AutoBackup
             If Not TakeLock(conn) Then Return ""
             Try
                 s = ReadState()
-                Dim folder As String = BackupService.GetFolder()
+                Dim folder As String = BackupService.DailyFolder(BackupService.GetFolder())
+                MoveOlder(BackupService.GetFolder(), folder)
                 Dim problem As String = ""
                 If AutoBackupRules.IsDue(s.LastDaily, s.Now) Then
                     problem = MakeBackup(folder)
@@ -182,6 +195,21 @@ Public Module AutoBackup
             End Try
         End Using
     End Function
+
+    ''' <summary>Daily backups made before they had their own folder go there too. Backups made by hand stay where they are.</summary>
+    Private Sub MoveOlder(from As String, daily As String)
+        Try
+            If Not Directory.Exists(from) Then Return
+            For Each f As String In Directory.GetFiles(from, "DARWIN-TRADING_*_auto*.sql")
+                If Not AutoBackupRules.IsDailyFile(BackupService.ReadInfo(f)) Then Continue For
+                Directory.CreateDirectory(daily)
+                Dim target As String = Path.Combine(daily, Path.GetFileName(f))
+                If Not File.Exists(target) Then File.Move(f, target)
+            Next
+        Catch
+            ' they are still listed and can be restored from the old place; the next check tries again
+        End Try
+    End Sub
 
     Private Function MakeBackup(folder As String) As String
         Try
@@ -206,6 +234,8 @@ Public Module AutoBackup
                 End If
             Next
             If newest Is Nothing Then Return ""
+            Dim wrongPlace As String = AutoBackupRules.CopyFolderProblem(copyFolder, folder)
+            If wrongPlace.Length > 0 Then Return wrongPlace
             If Not Directory.Exists(Path.GetPathRoot(copyFolder)) Then Return copyFolder & " is not connected. Plug in the drive."
 
             Directory.CreateDirectory(copyFolder)

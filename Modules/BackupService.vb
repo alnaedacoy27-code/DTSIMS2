@@ -141,8 +141,15 @@ Public Module BackupService
         Return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), DefaultFolderName)
     End Function
 
+    ''' <summary>The daily backups have their own folder inside the backup folder, away from the ones made by hand.</summary>
+    Public Const DailyFolderName As String = "Daily Backups"
+
+    Public Function DailyFolder(folder As String) As String
+        Return Path.Combine(folder, DailyFolderName)
+    End Function
+
     ''' <summary>
-    ''' The folders whose backups are shown: the chosen folder and, when that is the default one, also the old
+    ''' The folders whose backups are shown: the chosen folder, its Daily Backups folder and, when that is the default one, also the old
     ''' default "DTSIMS2 Backups" folder, so backups made before the DARWIN TRADING name can still be restored.
     ''' Nothing is moved or deleted.
     ''' </summary>
@@ -150,6 +157,7 @@ Public Module BackupService
         Dim result As New List(Of String)()
         If String.IsNullOrWhiteSpace(folder) Then Return result
         result.Add(folder)
+        result.Add(DailyFolder(folder))
         If SameFolder(folder, DefaultFolder()) Then
             result.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), OldDefaultFolderName))
         End If

@@ -49,6 +49,7 @@ Public Class DatabaseSettingsForm
     Private ReadOnly _lblDailyProblem As New Label()
     Private ReadOnly _dailySwitch As New OnOffSwitch()
     Private ReadOnly _btnDailyHere As New MaroonButton()
+    Private ReadOnly _btnDailyOpen As New MaroonButton()
     Private ReadOnly _btnCopy As New MaroonButton()
     Private ReadOnly _btnCopyStop As New MaroonButton()
     Private _daily As New AutoBackupState()
@@ -180,6 +181,8 @@ Public Class DatabaseSettingsForm
 
         _dailySwitch.AccessibleName = "Daily backup"
         StyleButton(_btnDailyHere, "Use this computer", "secondary")
+        StyleButton(_btnDailyOpen, "Open folder", "secondary")
+        AddHandler _btnDailyOpen.Click, Sub(s, e) OpenFolder(BackupService.DailyFolder(_folder))
         StyleButton(_btnCopy, "Second copy...", "secondary")
         StyleButton(_btnCopyStop, "Stop second copy", "secondary")
         AddHandler _dailySwitch.Click, AddressOf OnDailyOnOff
@@ -187,7 +190,7 @@ Public Class DatabaseSettingsForm
         AddHandler _btnCopy.Click, AddressOf OnCopyFolder
         AddHandler _btnCopyStop.Click, AddressOf OnCopyStop
 
-        _cardDaily.Controls.AddRange(New Control() {_lblDaily, _lblDailyInfo, _lblDailyProblem, _dailySwitch, _btnDailyHere, _btnCopy, _btnCopyStop})
+        _cardDaily.Controls.AddRange(New Control() {_lblDaily, _lblDailyInfo, _lblDailyProblem, _dailySwitch, _btnDailyHere, _btnDailyOpen, _btnCopy, _btnCopyStop})
     End Sub
 
     Private Sub BuildCreateCard()
@@ -423,6 +426,10 @@ Public Class DatabaseSettingsForm
             _lblDaily.Text = "Made by " & If(_daily.IsThisComputer, "this computer", _daily.Computer)
             info.Add("Once a day while the system is open there. Keeps the newest " & AutoBackupRules.KeepCount & ".")
         End If
+        If _daily.IsThisComputer Then
+            Dim where As String = BackupService.DailyFolder(_folder)
+            info.Add("Saved in: " & If(where.Length <= 90, where, AutoBackupRules.ShortPath(where)))
+        End If
         If _daily.LastDaily.HasValue Then info.Add("Last daily backup: " & AutoBackupRules.WhenText(_daily.LastDaily.Value, _daily.Now))
         If _daily.IsOn AndAlso _daily.Computer.Length > 0 Then
             If _daily.CopyFolder.Length = 0 Then
@@ -442,7 +449,7 @@ Public Class DatabaseSettingsForm
 
         _dailySwitch.IsOn = _daily.IsOn
         Dim shown As List(Of MaroonButton) = DailyButtons()
-        For Each b As MaroonButton In New MaroonButton() {_btnDailyHere, _btnCopy, _btnCopyStop}
+        For Each b As MaroonButton In New MaroonButton() {_btnDailyHere, _btnDailyOpen, _btnCopy, _btnCopyStop}
             b.Visible = shown.Contains(b)
         Next
         LayoutCards()
@@ -451,6 +458,7 @@ Public Class DatabaseSettingsForm
     ''' <summary>The buttons that apply now. The second copy is a folder of the backup computer, so it is chosen there.</summary>
     Private Function DailyButtons() As List(Of MaroonButton)
         Dim l As New List(Of MaroonButton)()
+        If _daily.IsThisComputer AndAlso Directory.Exists(BackupService.DailyFolder(_folder)) Then l.Add(_btnDailyOpen)
         If _daily.IsOn Then
             If _daily.IsThisComputer Then
                 l.Add(_btnCopy)
@@ -504,6 +512,7 @@ Public Class DatabaseSettingsForm
             chosen = fb.SelectedPath
         End Using
         Dim problem As String = AutoBackupRules.CopyFolderProblem(chosen, _folder)
+        If problem.Length = 0 Then problem = AutoBackupRules.CopyFolderProblem(chosen, BackupService.DailyFolder(_folder))
         If problem.Length > 0 Then
             Notify(Me, "Second copy", problem, MessageBoxIcon.Warning)
             Return
@@ -535,7 +544,7 @@ Public Class DatabaseSettingsForm
             _lblFolderState.ForeColor = Theme.AlertRed
             _lblFolderState.Text = "The folder cannot be read: " & readError
         ElseIf Directory.Exists(_folder) Then
-            _lblFolderState.Text = If(_backups.Count = 1, "1 backup in this folder", _backups.Count & " backups in this folder")
+            _lblFolderState.Text = If(_backups.Count = 1, "1 backup", _backups.Count & " backups (daily ones are in Daily Backups)")
         Else
             _lblFolderState.Text = "Not on this computer yet: it is made with the first backup."
         End If
@@ -662,9 +671,13 @@ Public Class DatabaseSettingsForm
     End Sub
 
     Private Sub OnOpenFolder(sender As Object, e As EventArgs)
-        If Not Directory.Exists(_folder) Then Return
+        OpenFolder(_folder)
+    End Sub
+
+    Private Sub OpenFolder(folder As String)
+        If Not Directory.Exists(folder) Then Return
         Try
-            System.Diagnostics.Process.Start("explorer.exe", """" & _folder & """")
+            System.Diagnostics.Process.Start("explorer.exe", """" & folder & """")
         Catch ex As Exception
             ShowError("Open folder", ex)
         End Try

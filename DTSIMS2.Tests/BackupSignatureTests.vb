@@ -128,13 +128,15 @@ Public Class BackupSignatureTests
     Public Sub DefaultFolder_AlsoListsTheOldDtsims2Folder()
         Dim docs As String = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
         Dim both As List(Of String) = BackupService.FoldersToList(BackupService.DefaultFolder())
-        Assert.AreEqual(2, both.Count)
+        Assert.AreEqual(3, both.Count)
         Assert.AreEqual(Path.Combine(docs, "DARWIN TRADING Backups"), both(0))
-        Assert.AreEqual(Path.Combine(docs, "DTSIMS2 Backups"), both(1))
+        Assert.AreEqual(Path.Combine(docs, "DARWIN TRADING Backups", "Daily Backups"), both(1))
+        Assert.AreEqual(Path.Combine(docs, "DTSIMS2 Backups"), both(2))
 
-        ' a folder chosen in Settings is used alone
+        ' a folder chosen in Settings is used with only its own Daily Backups folder
         Dim own As List(Of String) = BackupService.FoldersToList("D:\Shop backups")
-        Assert.AreEqual(1, own.Count)
+        Assert.AreEqual(2, own.Count)
+        Assert.AreEqual("D:\Shop backups\Daily Backups", own(1))
     End Sub
 
     <TestMethod>

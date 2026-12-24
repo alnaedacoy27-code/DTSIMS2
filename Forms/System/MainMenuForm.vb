@@ -669,6 +669,10 @@ Public Class MainMenuForm
     Protected Overrides Sub WndProc(ByRef m As Message)
         Const WM_SYSCOMMAND As Integer = &H112
         Const SC_KEYMENU As Long = &HF100
+        Const WM_DEVICECHANGE As Integer = &H219
+        Const DBT_DEVICEARRIVAL As Long = &H8000
+        ' a USB drive was plugged in: the second copy of the daily backup may be waiting for it
+        If m.Msg = WM_DEVICECHANGE AndAlso m.WParam.ToInt64() = DBT_DEVICEARRIVAL Then AutoBackup.CheckSoon()
         If m.Msg = WM_SYSCOMMAND AndAlso (m.WParam.ToInt64() And &HFFF0L) = SC_KEYMENU AndAlso _eatAltRelease Then
             _eatAltRelease = False
             If m.LParam = IntPtr.Zero Then      ' Alt let go (not Alt+letter for a menu mnemonic)

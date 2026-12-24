@@ -24,11 +24,16 @@ Public Module AutoBackupRules
         Return Not lastDaily.HasValue OrElse lastDaily.Value.Date <> now.Date
     End Function
 
+    ''' <summary>True for a backup the system made by itself for the day (by its content and its name).</summary>
+    Public Function IsDailyFile(b As BackupInfo) As Boolean
+        Return b.IsBackup AndAlso b.Kind = "auto" AndAlso DailyName.IsMatch(b.FileName)
+    End Function
+
     ''' <summary>The daily backups to delete: all but the newest <paramref name="keep"/>. Other backups are never in the answer.</summary>
     Public Function TooOld(backups As IEnumerable(Of BackupInfo), keep As Integer) As List(Of BackupInfo)
         Dim daily As New List(Of BackupInfo)()
         For Each b As BackupInfo In backups
-            If b.IsBackup AndAlso b.Kind = "auto" AndAlso DailyName.IsMatch(b.FileName) Then daily.Add(b)
+            If IsDailyFile(b) Then daily.Add(b)
         Next
         daily.Sort(Function(a, b) b.CreatedAt.CompareTo(a.CreatedAt))
         If daily.Count <= keep Then Return New List(Of BackupInfo)()
@@ -39,7 +44,7 @@ Public Module AutoBackupRules
     Public Function CopyFolderProblem(copyFolder As String, backupFolder As String) As String
         If String.IsNullOrWhiteSpace(copyFolder) Then Return "Choose a folder for the second copy."
         If copyFolder.Trim().Length > 400 Then Return "Choose a folder with a shorter path."
-        If SamePath(copyFolder, backupFolder) Then Return "This is already the backup folder. Choose another place, such as a USB drive."
+        If SamePath(copyFolder, backupFolder) Then Return "The backups are already in this folder. Choose another place, such as a USB drive."
         Return ""
     End Function
 
