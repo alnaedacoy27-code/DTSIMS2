@@ -48,6 +48,16 @@ Public Module AutoBackupRules
         Return ""
     End Function
 
+    ''' <summary>
+    ''' Where the second copy is saved: the "Daily Backups" folder inside the chosen place (it is made when missing).
+    ''' When the chosen folder is itself called that, it is used as it is.
+    ''' </summary>
+    Public Function CopyTarget(copyFolder As String) As String
+        Dim chosen As String = copyFolder.Trim()
+        If String.Equals(Path.GetFileName(chosen.TrimEnd("\"c)), BackupService.DailyFolderName, StringComparison.OrdinalIgnoreCase) Then Return chosen
+        Return BackupService.DailyFolder(chosen)
+    End Function
+
     ''' <summary>True when both folders are on the same drive (both are lost when that drive breaks).</summary>
     Public Function SameDrive(a As String, b As String) As Boolean
         Try

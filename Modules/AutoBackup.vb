@@ -238,14 +238,16 @@ Public Module AutoBackup
             If wrongPlace.Length > 0 Then Return wrongPlace
             If Not Directory.Exists(Path.GetPathRoot(copyFolder)) Then Return copyFolder & " is not connected. Plug in the drive."
 
-            Directory.CreateDirectory(copyFolder)
-            Dim target As String = Path.Combine(copyFolder, newest.FileName)
+            Dim place As String = AutoBackupRules.CopyTarget(copyFolder)
+            Directory.CreateDirectory(place)
+            If place <> copyFolder Then MoveOlder(copyFolder, place)      ' copies made before they had their own folder
+            Dim target As String = Path.Combine(place, newest.FileName)
             If Not File.Exists(target) Then
                 temp = target & ".part"
                 File.Copy(newest.FilePath, temp, True)
                 If BackupService.SignatureState(temp) <> "signed" Then Throw New BackupException("The copy is damaged. Try another drive.")
                 File.Move(temp, target)
-                CleanUp(copyFolder)
+                CleanUp(place)
             End If
             Save(KeyCopyLast, newest.CreatedAt.ToString(StampFormat, Inv))
             Return ""

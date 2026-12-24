@@ -66,6 +66,15 @@ Public Class AutoBackupRulesTests
     End Sub
 
     <TestMethod>
+    Public Sub CopyTarget_IsTheDailyBackupsFolder()
+        Assert.AreEqual("D:\Daily Backups", AutoBackupRules.CopyTarget("D:\"))
+        Assert.AreEqual("D:\Shop\Daily Backups", AutoBackupRules.CopyTarget("D:\Shop"))
+        ' already that folder: no second one inside it
+        Assert.AreEqual("D:\daily backups", AutoBackupRules.CopyTarget("D:\daily backups"))
+        Assert.AreEqual("D:\Daily Backups\", AutoBackupRules.CopyTarget("D:\Daily Backups\"))
+    End Sub
+
+    <TestMethod>
     Public Sub ShortPath_FitsOnTheScreen()
         Assert.AreEqual("E:\Backups", AutoBackupRules.ShortPath("E:\Backups"))
         Assert.AreEqual("C:\...\Backups", AutoBackupRules.ShortPath("C:\Users\somebody\Documents\Shop\Backups"))

@@ -423,7 +423,7 @@ Public Class DatabaseSettingsForm
                 If _daily.CopyFolder.Length = 0 Then
                     info.Add("Second copy: none. Choose a USB drive, so a broken computer does not take the backups with it.")
                 Else
-                    info.Add("Second copy: " & AutoBackupRules.ShortPath(_daily.CopyFolder) & If(_daily.LastCopy.HasValue, ", has the backup of " &
+                    info.Add("Second copy: " & AutoBackupRules.ShortPath(AutoBackupRules.CopyTarget(_daily.CopyFolder)) & If(_daily.LastCopy.HasValue, ", has the backup of " &
                              AutoBackupRules.WhenText(_daily.LastCopy.Value, _daily.Now), ", nothing copied yet"))
                 End If
             End If
@@ -500,7 +500,7 @@ Public Class DatabaseSettingsForm
     Private Sub OnCopyFolder(sender As Object, e As EventArgs)
         Dim chosen As String
         Using fb As New FolderBrowserDialog()
-            fb.Description = "Choose where the second copy goes: a USB drive, or a folder on another computer."
+            fb.Description = "Choose where the second copy goes: a USB drive, or a folder on another computer. A Daily Backups folder is made there."
             fb.ShowNewFolderButton = True
             If _daily.CopyFolder.Length > 0 AndAlso Directory.Exists(_daily.CopyFolder) Then fb.SelectedPath = _daily.CopyFolder
             If fb.ShowDialog(OwnerOf(Me)) <> DialogResult.OK Then Return

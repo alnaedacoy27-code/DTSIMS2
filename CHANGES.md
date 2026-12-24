@@ -25,7 +25,7 @@
   Backups made by hand and before a restore or reset are never deleted by this.
 - Daily backups have their own folder, "Daily Backups", inside the backup folder; older ones are moved there. "Open folder" opens it.
 - The switch in Daily backups turns it on or off (Superadmin only, as the whole screen).
-- "Second copy" also saves each daily backup on a USB drive or another computer, and checks the copy. When the drive was not
+- "Second copy" also saves each daily backup on a USB drive or another computer, and checks the copy. It goes in a "Daily Backups" folder there, made when missing. When the drive was not
   plugged in, it is made a few seconds after it is plugged in (and checked every 10 minutes).
 - Admins see a red warning in the moving line after 3 days without a backup or without a second copy.
 - It works in the background, so selling goes on. No database change is needed.
