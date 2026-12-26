@@ -897,6 +897,7 @@ End Class
 
 ''' <summary>
 ''' Settings > Database Settings > Reset: clears all records or chosen parts, for a fresh start.
+''' A full reset keeps the user accounts, the suppliers and the customers with their points, unless their box is ticked.
 ''' Always kept: the Superadmin account, VAT, settings, permissions, the backup history.
 ''' The screen makes a backup first and asks for the Superadmin password and a typed confirmation.
 ''' </summary>
@@ -904,9 +905,32 @@ Public Module SystemReset
 
     Public ReadOnly Sections As List(Of ResetSection) = Build()
 
+    ''' <summary>
+    ''' What a full reset leaves alone unless it is ticked: the shop still needs these people after a fresh start, typing
+    ''' them again takes long, and customers would lose the points they earned.
+    ''' </summary>
+    Public ReadOnly KeptInFullReset As String() = {"suppliers", "customers", "users"}
+
+    ''' <summary>What a full reset clears. alsoClear: the parts of KeptInFullReset that were ticked.</summary>
+    Public Function FullReset(alsoClear As ICollection(Of String)) As List(Of String)
+        Dim l As New List(Of String)()
+        For Each s As ResetSection In Sections
+            If alsoClear.Contains(s.Key) OrElse Array.IndexOf(KeptInFullReset, s.Key) < 0 Then l.Add(s.Key)
+        Next
+        Return l
+    End Function
+
+    ''' <summary>The line that says what stays, for the last question before the reset.</summary>
+    Public Function KeptText(chosen As ICollection(Of String)) As String
+        Return "Kept: " & If(chosen.Contains("users"), "only the Superadmin account", "all user accounts") &
+               If(chosen.Contains("suppliers"), "", ", suppliers") &
+               If(chosen.Contains("customers"), "", ", customers and their points") &
+               ", Cash, VAT, settings, permissions and the backups."
+    End Function
+
     Private Function Build() As List(Of ResetSection)
         Dim l As New List(Of ResetSection)()
-        l.Add(New ResetSection("sales", "Sales and receipts", "Every sale and receipt. Customer point balances stay."))
+        l.Add(New ResetSection("sales", "Sales and receipts", "Every sale and receipt. It does not change the customers' points."))
         l.Add(New ResetSection("deliveries", "Deliveries", "Every supplier delivery and its items, and every purchase order."))
         l.Add(New ResetSection("stock", "Stock levels", "Sets every product's stock to 0 and clears the stock movement log and the supplier returns."))
         l.Add(New ResetSection("products", "Products and categories", "Every product and category. Also clears sales, deliveries and stock, which use them.",

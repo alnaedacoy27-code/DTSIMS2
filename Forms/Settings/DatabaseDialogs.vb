@@ -48,49 +48,52 @@ Public Class SecurityCheckDialog
         _step.Location = New Point(x, Theme.S(102))
 
         _details.AutoSize = False
-        _details.Size = New Size(w, Theme.S(92))
+        ' a long explanation makes the window taller, so no line is cut off
+        Dim need As Integer = TextRenderer.MeasureText(details, Theme.FontBase, New Size(w, 0), TextFormatFlags.WordBreak).Height + Theme.S(8)
+        Dim extra As Integer = Math.Max(0, need - Theme.S(92))
+        _details.Size = New Size(w, Theme.S(92) + extra)
         _details.Location = New Point(x, Theme.S(132))
         _details.Font = Theme.FontBase
         _details.ForeColor = Theme.TextDark
         _details.Text = details
 
-        _password.Location = New Point(x, Theme.S(228))
+        _password.Location = New Point(x, Theme.S(228) + extra)
         _password.MaxLength = 64
 
         _show.AutoSize = True
         _show.Text = "Show password"
         _show.Font = Theme.FontSmall
         _show.ForeColor = Theme.TextMuted
-        _show.Location = New Point(x, Theme.S(300))
+        _show.Location = New Point(x, Theme.S(300) + extra)
         AddHandler _show.CheckedChanged, Sub(s, e) _password.IsPassword = Not _show.Checked
 
-        _confirm.Location = New Point(x, Theme.S(228))
+        _confirm.Location = New Point(x, Theme.S(228) + extra)
         _confirm.MaxLength = 20
         _confirm.Visible = False
         AddHandler _confirm.ValueChanged, AddressOf OnConfirmChanged
 
-        Message.Location = New Point(x, Theme.S(330))
+        Message.Location = New Point(x, Theme.S(330) + extra)
         Message.Size = New Size(w, Theme.S(34))
 
         _back.Text = "Back"
         _back.MakeSecondary()
         _back.Size = New Size(Theme.S(110), Theme.S(44))
-        _back.Location = New Point(x, Theme.S(372))
+        _back.Location = New Point(x, Theme.S(372) + extra)
         _back.Visible = False
         AddHandler _back.Click, AddressOf OnBack
 
         _cancel.Text = "Cancel"
         _cancel.MakeSecondary()
         _cancel.Size = New Size(Theme.S(130), Theme.S(44))
-        _cancel.Location = New Point(x + w - Theme.S(130) - Theme.S(10) - Theme.S(160), Theme.S(372))
+        _cancel.Location = New Point(x + w - Theme.S(130) - Theme.S(10) - Theme.S(160), Theme.S(372) + extra)
         AddHandler _cancel.Click, Sub(s, e) DialogResult = DialogResult.Cancel
 
         _next.Size = New Size(Theme.S(160), Theme.S(44))
-        _next.Location = New Point(x + w - Theme.S(160), Theme.S(372))
+        _next.Location = New Point(x + w - Theme.S(160), Theme.S(372) + extra)
         AddHandler _next.Click, AddressOf OnNext
 
         Controls.AddRange(New Control() {_step, _details, _password, _show, _confirm, _back, _cancel, _next})
-        ClientSize = New Size(Theme.S(560), Theme.S(372) + Theme.S(44) + Theme.S(26))
+        ClientSize = New Size(Theme.S(560), Theme.S(372) + extra + Theme.S(44) + Theme.S(26))
         AcceptButton = _next
         CancelButton = _cancel
         ShowStep1()
@@ -198,6 +201,8 @@ Public Class ResetOptionsDialog
     Private ReadOnly _continue As New MaroonButton()
     Private ReadOnly _picked As New HashSet(Of String)()
     Private _updating As Boolean
+    ' full reset: the people (accounts, suppliers, customers) go only when their box is ticked
+    Private ReadOnly _fullAlso As New HashSet(Of String)()
 
     Public ReadOnly Property IsFull As Boolean
         Get
@@ -224,7 +229,7 @@ Public Class ResetOptionsDialog
         _full.AutoSize = True
         _full.Font = Theme.FontHeading
         _full.ForeColor = Theme.TextDark
-        _full.Text = "Full reset: clear every record"
+        _full.Text = "Full reset: clear the shop records, keep the people"
         _full.Location = New Point(x, Theme.S(104))
         _full.Checked = True
         AddHandler _full.CheckedChanged, Sub(s, e) Recompute()
@@ -234,7 +239,7 @@ Public Class ResetOptionsDialog
         _fullNote.Location = New Point(x + Theme.S(24), Theme.S(134))
         _fullNote.Font = Theme.FontSmall
         _fullNote.ForeColor = Theme.TextMuted
-        _fullNote.Text = "Always kept: the Superadmin account, the Cash payment method, VAT, settings, permissions and the backup files."
+        _fullNote.Text = "Suppliers, customers with their points, and user accounts stay. Tick their box to clear them too."
 
         _choose.AutoSize = True
         _choose.Font = Theme.FontHeading
@@ -313,10 +318,11 @@ Public Class ResetOptionsDialog
         If _updating Then Return
         Dim cb As CheckBox = DirectCast(sender, CheckBox)
         Dim key As String = CStr(cb.Tag)
+        Dim list As HashSet(Of String) = If(_full.Checked, _fullAlso, _picked)
         If cb.Checked Then
-            _picked.Add(key)
+            list.Add(key)
         Else
-            _picked.Remove(key)
+            list.Remove(key)
         End If
         Recompute()
     End Sub
@@ -326,9 +332,10 @@ Public Class ResetOptionsDialog
         Try
             Dim locked As New List(Of String)()
             If _full.Checked Then
+                Dim all As List(Of String) = SystemReset.FullReset(_fullAlso)
                 For Each cb As CheckBox In _boxes
-                    cb.Checked = True
-                    cb.Enabled = False
+                    cb.Checked = all.Contains(CStr(cb.Tag))
+                    cb.Enabled = Array.IndexOf(SystemReset.KeptInFullReset, CStr(cb.Tag)) >= 0
                 Next
                 _note.Text = ""
             Else

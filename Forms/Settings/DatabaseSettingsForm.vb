@@ -192,7 +192,7 @@ Public Class DatabaseSettingsForm
         StyleText(_lblResetTitle, Theme.Body14Semi, Theme.TextDark)
         _lblResetTitle.Text = "Reset the system"
         StyleText(_lblReset, Theme.Small12, Theme.TextMuted)
-        _lblReset.Text = "Clears everything, or only the parts you choose. A backup is made first and the Superadmin account is always kept."
+        _lblReset.Text = "Clears the shop records, or only the parts you choose. A backup is made first. Users, suppliers and customers stay unless you tick them."
         StyleButton(_btnReset, "Reset system...", "danger")
         AddHandler _btnReset.Click, AddressOf OnReset
         _cardReset.Controls.AddRange(New Control() {_lblResetTitle, _lblReset, _btnReset})
@@ -813,11 +813,11 @@ Public Class DatabaseSettingsForm
         For Each k As String In chosen
             titles.Add(SystemReset.Find(k).Title)
         Next
-        Dim what As String = If(isFull, "FULL RESET: every record is cleared.", "Cleared: " & String.Join(", ", titles.ToArray()) & ".")
+        Dim what As String = If(isFull, "FULL RESET. Cleared: " & String.Join(", ", titles.ToArray()) & ".", "Cleared: " & String.Join(", ", titles.ToArray()) & ".")
         Dim folder As String = _folder
         If Not Ask("Reset the system",
                    what & Environment.NewLine &
-                   "Kept: the Superadmin account, Cash, VAT, settings, permissions and the backups." & Environment.NewLine &
+                   SystemReset.KeptText(chosen) & Environment.NewLine &
                    "First the current system is backed up (required).",
                    "RESET", "Reset now") Then Return
 
@@ -842,11 +842,11 @@ Public Class DatabaseSettingsForm
         End If
 
         AuditLog.Write("RESET", "Database Settings",
-                       If(isFull, "Full system reset", "System reset: " & String.Join(", ", titles.ToArray())) &
+                       If(isFull, "Full system reset. " & SystemReset.KeptText(chosen), "System reset: " & String.Join(", ", titles.ToArray())) &
                        " (the system before it was saved as " & safety.FileName & ")")
         LoadAll(safety.FilePath)
         Notify(Me, "Reset finished",
-               If(isFull, "The system was fully reset.", "Cleared: " & String.Join(", ", titles.ToArray()) & ".") & Environment.NewLine &
+               If(isFull, "The system was fully reset. " & SystemReset.KeptText(chosen), "Cleared: " & String.Join(", ", titles.ToArray()) & ".") & Environment.NewLine &
                "How it was before is saved as " & safety.FileName & ": restore it from the list if you need it back.",
                MessageBoxIcon.Information)
     End Sub

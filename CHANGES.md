@@ -1,5 +1,10 @@
 # Changes added to DTSIMS2
 
+## A full reset keeps the users, suppliers and customers
+
+- Database Settings > Reset system: a full reset clears the shop's records but keeps every admin and cashier (with their
+  passwords and permissions), the suppliers, and the customers with their points. Tick their box to clear them too.
+
 ## Helper tips: a bubble shows where to click
 
 - When a screen opens, the helper points at the places to click (the stock count, the box price ...) and says what they do.
