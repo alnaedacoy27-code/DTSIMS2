@@ -149,9 +149,16 @@ Public Module FigureHelp
         add(ir, "Units sold",
             "Adds everything that left stock through a sale in " & Period & ". Kilos are kept apart from pieces.",
             "The stock movement log: one 'Sale' line per item on each receipt (POS).")
+        add(ir, "Stock corrected (net)",
+            "Stock corrections in " & Period & " (Inventory > Correct stock): added minus removed. Kilos are kept apart from pieces.",
+            "The stock movement log: the 'Stock corrected' lines. Each one shows its reason and who approved it.")
+        add(ir, "Corrections at cost",
+            "What those corrections are worth at cost. A minus means items were missing: it is what they cost the shop. " &
+            "It is not part of the sales or the profit.",
+            "The stock movement log: each correction's quantity x the cost from the delivery it came from.")
         add(ir, "Adjustments (net)",
-            "Every other stock correction in " & Period & " (anything that is not a delivery or a sale): added minus removed.",
-            "The stock movement log: every line except 'Delivery received' and 'Sale'.")
+            "Every other movement in " & Period & " that is not a delivery, a sale or a correction, such as items sent back at a delivery: added minus removed.",
+            "The stock movement log: every line except 'Delivery received', 'Sale', 'Sale voided' and 'Stock corrected'.")
         add(ir, "Products moved",
             "How many different products (each size counts) had at least one stock movement in " & Period & ".",
             "The stock movement log.")

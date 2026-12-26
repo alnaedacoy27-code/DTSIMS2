@@ -1,5 +1,14 @@
 # Changes added to DTSIMS2
 
+## Correct the stock after a real count (database version 18)
+
+- Reports > Inventory: click a product, then "Correct stock" (or double-click its stock). Type the real count and the reason;
+  an Admin or the Superadmin approves it. The system works out the difference.
+- Missing items come off the oldest delivery first, like a sale. When the stock changed while counting, it asks to check again.
+- The Inventory Report shows "Stock corrected" with the reason, the cost and who approved it. The Audit Trail records it too.
+  Sales reports do not change. A correction cannot be deleted; a wrong one is fixed with another correction.
+- Every laptop must be updated together. The phone and the mobile server need no update.
+
 ## Database Settings: two tiles, one table
 
 - Click "Saved backups" or "Daily backups": the table shows only those, with their own settings above it. Restore and Delete

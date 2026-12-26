@@ -60,8 +60,20 @@ Public Module SchemaUpgrade
             UpgradeTo17(conn)
             v = 17
         End If
+        If v = 17 Then
+            UpgradeTo18(conn)
+            v = 18
+        End If
         Return v
     End Function
+
+    ' 18: the stock can be corrected after a real count. The movement keeps the reason, who approved it and the cost per unit.
+    Private Sub UpgradeTo18(conn As MySqlConnection)
+        AddColumnIfMissing(conn, "inventory_movements", "reason", "varchar(100) DEFAULT NULL")
+        AddColumnIfMissing(conn, "inventory_movements", "approved_by_name", "varchar(100) DEFAULT NULL")
+        AddColumnIfMissing(conn, "inventory_movements", "unit_cost", "decimal(14,4) DEFAULT NULL")
+        Exec(conn, "INSERT IGNORE INTO schema_version (version, description) VALUES (18, 'Stock corrections')")
+    End Sub
 
     ' 17: a wrong sale can be voided. The receipt stays, with who voided it, who approved it and why. Its payment reference
     ' moves to its own column, so the correct sale can use the same GCash / bank reference.

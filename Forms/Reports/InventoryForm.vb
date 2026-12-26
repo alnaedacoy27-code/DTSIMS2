@@ -37,6 +37,7 @@ Public Class InventoryForm
     Private ReadOnly _supBox As New Panel()
     Private ReadOnly _batchBox As New Panel()
     Private ReadOnly _search As New SearchBox("Search name, size or barcode...")
+    Private ReadOnly _correct As New MaroonButton()
 
     Private ReadOnly _listHost As New CardPanel()
     Private ReadOnly _grid As New DataGridView()
@@ -81,9 +82,13 @@ Public Class InventoryForm
 
     ' ------------------------------------------------------------------ building
     Private Sub BuildHeader()
-        _search.Size = New Size(Theme.S(280), _search.Height)
+        _correct.Text = "Correct stock"
+        RecordHeader.StyleSmall(_correct)
+        AddHandler _correct.Click, AddressOf OnCorrectStock
+        _search.Size = New Size(Theme.S(280), _correct.Height)
         AddHandler _search.SearchChanged, AddressOf OnSearchChanged
 
+        _header.AddAction(_correct)
         _header.AddAction(_search)
     End Sub
 
@@ -314,8 +319,16 @@ Public Class InventoryForm
             Dim scroll As Integer = _grid.FirstDisplayedScrollingRowIndex
 
             Dim dt As DataTable = InventoryRepository.GetInventory(_search.Query, CurrentCategoryId(), CurrentCompany(), CurrentBatchId())
+            Dim keep As Integer = SelectedProductId()
             _grid.DataSource = dt
             _grid.ClearSelection()
+            For Each gr As DataGridViewRow In _grid.Rows
+                Dim v As DataRowView = TryCast(gr.DataBoundItem, DataRowView)
+                If keep > 0 AndAlso v IsNot Nothing AndAlso Convert.ToInt32(v("id")) = keep Then
+                    gr.Selected = True
+                    Exit For
+                End If
+            Next
             _grid.Columns("scope").Visible = scoped
             If scroll >= 0 AndAlso scroll < _grid.Rows.Count Then _grid.FirstDisplayedScrollingRowIndex = scroll
 
@@ -415,7 +428,9 @@ Public Class InventoryForm
     Private Sub OnCellToolTip(sender As Object, e As DataGridViewCellToolTipTextNeededEventArgs)
         If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
         Dim colName As String = _grid.Columns(e.ColumnIndex).Name
-        If colName = "price" Then
+        If colName = "stock" Then
+            e.ToolTipText = "Wrong number? Double-click to correct the stock after a real count (an Admin or the Superadmin approves)."
+        ElseIf colName = "price" Then
             e.ToolTipText = "Locked. Double-click to change the selling price (an Admin or the Superadmin approves)."
         ElseIf colName = "box" Then
             Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
@@ -439,13 +454,44 @@ Public Class InventoryForm
         Return BoxRules.DearerThanPieces(Convert.ToDecimal(row("box_price")), Convert.ToDecimal(row("box_size")), Convert.ToDecimal(row("selling_price")))
     End Function
 
+    Private Function SelectedRow() As DataRowView
+        If _grid.SelectedRows.Count = 0 Then Return Nothing
+        Return TryCast(_grid.SelectedRows(0).DataBoundItem, DataRowView)
+    End Function
+
+    Private Function SelectedProductId() As Integer
+        Dim row As DataRowView = SelectedRow()
+        Return If(row Is Nothing, 0, Convert.ToInt32(row("id")))
+    End Function
+
+    Private Sub OnCorrectStock(sender As Object, e As EventArgs)
+        Dim row As DataRowView = SelectedRow()
+        If row Is Nothing Then
+            Notify(Me, "Correct stock", "Click the product in the list first.", MessageBoxIcon.Information)
+            Return
+        End If
+        CorrectStock(row)
+    End Sub
+
+    ''' <summary>The real count is different from the system: set it right, with a reason and an Admin's approval.</summary>
+    Private Sub CorrectStock(row As DataRowView)
+        Using dlg As New CorrectStockDialog(row)
+            dlg.ShowDialog(OwnerOf(Me))
+        End Using
+        LoadInventory()
+    End Sub
+
     ''' <summary>Double-click a selling price or a box price: change it, with an Admin's approval.</summary>
     Private Sub OnCellDoubleClick(sender As Object, e As DataGridViewCellEventArgs)
         If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
         Dim colName As String = _grid.Columns(e.ColumnIndex).Name
-        If colName <> "price" AndAlso colName <> "box" Then Return
+        If colName <> "price" AndAlso colName <> "box" AndAlso colName <> "stock" Then Return
         Dim row As DataRowView = TryCast(_grid.Rows(e.RowIndex).DataBoundItem, DataRowView)
         If row Is Nothing Then Return
+        If colName = "stock" Then
+            CorrectStock(row)
+            Return
+        End If
         If colName = "box" Then
             If row("box_size") Is DBNull.Value Then
                 ' no box size yet: say where it is set, so the cashier can sell this item by the box

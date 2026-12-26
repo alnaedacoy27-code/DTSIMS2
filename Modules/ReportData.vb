@@ -423,6 +423,8 @@ Public Module ReportData
                 Return "Sale"
             Case "sale_void"
                 Return "Sale voided"
+            Case "correction"
+                Return "Stock corrected"
             Case "loss_out"
                 Return "Loss"
             Case "adjustment"
@@ -437,12 +439,18 @@ Public Module ReportData
     End Function
 
     Private Sub AddMovementKpis(doc As ReportDoc, r As DateRange)
-        Dim t As DataTable = Db.Table("SELECT m.movement_type AS t, COALESCE(SUM(IF(p.unit = 'kilo', 0, m.qty_change)), 0) AS pcs, " &
-                                      "COALESCE(SUM(IF(p.unit = 'kilo', m.qty_change, 0)), 0) AS kgs " &
-                                      "FROM inventory_movements m JOIN products p ON p.id = m.product_id WHERE " & MoveWhere & " GROUP BY m.movement_type", MoveParams(r))
+        Dim t As DataTable = Db.Table("SELECT IF(m.reference_type = 'correction', 'correction', m.movement_type) AS t, COALESCE(SUM(IF(p.unit = 'kilo', 0, m.qty_change)), 0) AS pcs, " &
+                                      "COALESCE(SUM(IF(p.unit = 'kilo', m.qty_change, 0)), 0) AS kgs, COALESCE(SUM(ROUND(m.qty_change * m.unit_cost, 2)), 0) AS worth " &
+                                      "FROM inventory_movements m JOIN products p ON p.id = m.product_id WHERE " & MoveWhere & " GROUP BY 1", MoveParams(r))
         ' (0) = pieces, (1) = kilos
-        Dim received(1) As Decimal, sold(1) As Decimal, adj(1) As Decimal
+        Dim received(1) As Decimal, sold(1) As Decimal, adj(1) As Decimal, fixedQty(1) As Decimal
+        Dim worth As Decimal = 0D
+        Dim corrected As Boolean = False
         For Each row As DataRow In t.Rows
+            If Txt(row("t")) = "correction" Then
+                corrected = True
+                worth = Dec(row("worth"))
+            End If
             For i As Integer = 0 To 1
                 Dim q As Decimal = Dec(row(If(i = 0, "pcs", "kgs")))
                 Select Case Txt(row("t"))
@@ -450,16 +458,22 @@ Public Module ReportData
                         received(i) += q
                     Case "sale_out"
                         sold(i) -= q
+                    Case "correction"
+                        fixedQty(i) += q
                     Case Else                       ' adjustments, and the older kinds of movement that are no longer made
                         adj(i) += q
                 End Select
             Next
         Next
-        ' nothing in the system makes adjustments any more: they show only for a period that still has old ones
+        ' items sent back at a delivery and the older kinds of movement: shown only when the period has some
         Dim hasAdj As Boolean = adj(0) <> 0D OrElse adj(1) <> 0D
         Dim moved As Decimal = Dec(Db.Scalar("SELECT COUNT(DISTINCT m.product_id) FROM inventory_movements m WHERE " & MoveWhere, MoveParams(r)))
         doc.Kpis.Add(New ReportKpi("Stock received", ReportFormat.NetPiecesAndKilos(received(0), received(1))))
         doc.Kpis.Add(New ReportKpi("Units sold", ReportFormat.NetPiecesAndKilos(sold(0), sold(1))))
+        If corrected Then
+            doc.Kpis.Add(New ReportKpi("Stock corrected (net)", ReportFormat.NetPiecesAndKilos(fixedQty(0), fixedQty(1))))
+            doc.Kpis.Add(New ReportKpi("Corrections at cost", Currency.Format(worth), worth < 0D))
+        End If
         If hasAdj Then doc.Kpis.Add(New ReportKpi("Adjustments (net)", ReportFormat.NetPiecesAndKilos(adj(0), adj(1))))
         doc.Kpis.Add(New ReportKpi("Products moved", ReportFormat.Whole(moved)))
     End Sub
@@ -542,10 +556,10 @@ Public Module ReportData
         AddMovementKpis(doc, r)
 
         Dim dt As DataTable = Db.Table("SELECT m.id, m.created_at, p.name AS product, p.measurement AS size, IF(p.unit = 'kilo', 'kg', 'pcs') AS unit_txt, " &
-                                       "IF(m.reference_type = 'sale_void', 'sale_void', m.movement_type) AS mtype, m.qty_change, m.balance_after, " &
+                                       "IF(m.reference_type IN ('sale_void', 'correction'), m.reference_type, m.movement_type) AS mtype, m.qty_change, m.balance_after, " &
                                        "CASE WHEN m.reference_type IN ('sale', 'sale_void') THEN s.receipt_no WHEN m.reference_type = 'delivery' THEN d.batch_no " &
                                        "WHEN m.reference_type = 'supplier_return' THEN CONCAT('Return #', m.reference_id) ELSE '' END AS ref, " &
-                                       "COALESCE(u.full_name, '') AS by_user " &
+                                       "COALESCE(u.full_name, '') AS by_user, m.reason AS why, COALESCE(m.approved_by_name, '') AS approver, ROUND(m.qty_change * m.unit_cost, 2) AS worth " &
                                        "FROM inventory_movements m JOIN products p ON p.id = m.product_id " &
                                        "LEFT JOIN sales s ON m.reference_type IN ('sale', 'sale_void') AND s.id = m.reference_id " &
                                        "LEFT JOIN deliveries d ON m.reference_type = 'delivery' AND d.id = m.reference_id " &
@@ -556,8 +570,13 @@ Public Module ReportData
             doc.TruncatedNote = "Showing the latest " & MaxRows.ToString("N0", Inv) & " movements of this period. Choose a shorter period to see the rest."
         End If
         dt.Columns.Add("type", GetType(String))
+        dt.Columns.Add("note", GetType(String))
         For Each row As DataRow In dt.Rows
             row("type") = MoveTypeText(Txt(row("mtype")))
+            row("note") = ""
+            If Txt(row("mtype")) = "correction" Then
+                row("note") = Txt(row("why")) & " (" & Currency.Format(Dec(row("worth"))) & ")"
+            End If
         Next
 
         doc.TableTitle = "Every stock in and stock out"
@@ -570,6 +589,8 @@ Public Module ReportData
         doc.Columns.Add(New ReportColumn("BALANCE AFTER", "balance_after", ColKind.Number, 11, 110))
         doc.Columns.Add(New ReportColumn("REFERENCE", "ref", ColKind.Text, 13, 120))
         doc.Columns.Add(New ReportColumn("BY", "by_user", ColKind.Text, 13, 120))
+        doc.Columns.Add(New ReportColumn("REASON", "note", ColKind.Text, 20, 200))
+        doc.Columns.Add(New ReportColumn("APPROVED BY", "approver", ColKind.Text, 13, 120))
         doc.Data = dt
         doc.EmptyText = "No stock moved in this period."
         Return doc
