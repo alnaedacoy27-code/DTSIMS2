@@ -64,7 +64,7 @@ Public Class ProductsForm
     ''' <summary>The helper tips: where to click on this screen.</summary>
     Public Function GuideSteps() As List(Of GuideStep) Implements IGuidedScreen.GuideSteps
         Return New List(Of GuideStep) From {
-            GuideStep.StartHere("Start with a category", "Click here to add your first category, for example Paint or Nails.", If(_cardCats.Value = "0", _categories, Nothing), _grid),
+            GuideStep.StartHere("Start with a category", "Click here to add your first category, for example L-bar or Tubular.", If(_cardCats.Value = "0", _categories, Nothing), _grid),
             GuideStep.StartHere("Then add a product", "Click here to add an item you sell. Its stock and price come later, when you receive a delivery.", _add, _grid),
             New GuideStep("Open a product", "Click a product to see its details and buttons. Double-click to edit.", _grid, "*"),
             New GuideStep("Pieces in 1 box", "Sold by the box too? Double-click the product and fill in ""Pieces in 1 box"". The price of the box is set in Inventory.", _grid, "box"),
