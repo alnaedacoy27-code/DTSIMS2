@@ -97,7 +97,8 @@ End Class
 ''' <summary>
 ''' The helper: when a screen opens it dims it a little, leaves the place to click bright, and explains it in a small bubble
 ''' with Next, Skip and Don't show this again. It never takes the keyboard, so scanning at the POS and the shortcut keys keep
-''' working, and the bright place itself can be clicked to try it.
+''' working, and the bright place itself can be clicked to try it. Enter presses Next, unless something was just typed or
+''' scanned: that Enter belongs to the screen.
 ''' </summary>
 Public NotInheritable Class GuideTour
     Implements IMessageFilter
@@ -117,6 +118,10 @@ Public NotInheritable Class GuideTour
     Private _area As Rectangle
     Private _waitTicks As Integer
     Private _ended As Boolean
+    ' something was typed or scanned since the last Enter
+    Private _typed As Boolean
+    ' Enter is still held down after it pressed Next
+    Private _enterHeld As Boolean
 
     ''' <summary>Called when a screen was opened. Does nothing when the tips are off, or hidden for this screen.</summary>
     Public Shared Sub Begin(owner As Form, screen As Form, screenKey As String)
@@ -130,6 +135,7 @@ Public NotInheritable Class GuideTour
     Public Shared Sub ShowMore(screen As Form)
         If _current Is Nothing OrElse _current._screen IsNot screen OrElse _current._step IsNot Nothing Then Return
         _current._waitTicks = 0
+        _current._typed = False
         _current._timer.Start()
     End Sub
 
@@ -276,13 +282,46 @@ Public NotInheritable Class GuideTour
         _shade.Dispose()
     End Sub
 
-    ''' <summary>Esc skips the tips while they are showing.</summary>
+    ''' <summary>While a tip is showing, Enter presses Next (or Done) and Esc skips the tips.</summary>
     Private Function PreFilterMessage(ByRef m As Message) As Boolean Implements IMessageFilter.PreFilterMessage
-        If m.Msg <> &H100 OrElse _ended OrElse Not _bubble.Visible Then Return False
-        If CInt(m.WParam.ToInt64() And &HFFFFL) <> Keys.Escape Then Return False
+        Const WM_KEYDOWN As Integer = &H100
+        Const WM_KEYUP As Integer = &H101
+        If _ended OrElse (m.Msg <> WM_KEYDOWN AndAlso m.Msg <> WM_KEYUP) Then Return False
+        Dim key As Keys = CType(CInt(m.WParam.ToInt64() And &HFFFFL), Keys)
+        If m.Msg = WM_KEYUP Then
+            If key = Keys.Enter Then _enterHeld = False
+            Return False
+        End If
+        If key = Keys.Enter AndAlso _enterHeld Then
+            ' one press is one tip, however long the key is held: it must not go on to press a button of the screen
+            If (m.LParam.ToInt64() And &H40000000L) <> 0 Then Return True
+            _enterHeld = False
+        End If
         If _owner.IsDisposed OrElse NativeKeys.RootOf(m.HWnd) <> _owner.Handle Then Return False
-        Finish()
+        If key = Keys.Escape AndAlso _bubble.Visible Then
+            Finish()
+            Return True
+        End If
+        If (Control.ModifierKeys And (Keys.Control Or Keys.Alt)) <> Keys.None Then Return False
+        If key <> Keys.Enter Then
+            If HelperTipsRules.IsTyping(key) Then _typed = True
+            Return False
+        End If
+        If _typed OrElse Not _bubble.Visible OrElse EnterIsForTheScreen(m.HWnd) Then
+            _typed = False
+            Return False
+        End If
+        _enterHeld = True
+        ShowNext()
         Return True
+    End Function
+
+    ''' <summary>An open menu or list is being used, or the screen moved on (the payment is open over the place).</summary>
+    Private Function EnterIsForTheScreen(hWnd As IntPtr) As Boolean
+        If _step Is Nothing OrElse Not _step.CanShow() Then Return True
+        If _owner.MainMenuStrip IsNot Nothing AndAlso _owner.MainMenuStrip.Items.Cast(Of ToolStripItem)().Any(Function(i) i.Pressed) Then Return True
+        Dim list As ComboBox = TryCast(Control.FromChildHandle(hWnd), ComboBox)
+        Return list IsNot Nothing AndAlso list.DroppedDown
     End Function
 
 End Class

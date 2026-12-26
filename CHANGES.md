@@ -8,7 +8,8 @@
 ## Helper tips: a bubble shows where to click
 
 - When a screen opens, the helper points at the places to click (the stock count, the box price ...) and says what they do.
-- Next shows the next tip. Skip (or Esc) closes them until the screen is opened again. "Don't show this again" turns them
+- Next (or Enter) shows the next tip. Right after typing or scanning, Enter still belongs to the screen, so the POS adds the
+  scanned item. Skip (or Esc) closes them until the screen is opened again. "Don't show this again" turns them
   off for that screen.
 - Settings > Helper Tips turns them on or off, for everything or for one screen. It is saved on each computer, for everyone
   who uses that computer, and every account can open it.

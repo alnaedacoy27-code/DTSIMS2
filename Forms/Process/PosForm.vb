@@ -1682,6 +1682,7 @@ Public Class PosForm
     End Sub
 
     Private Sub OpenPay()
+        GuideTour.Close()       ' at the payment, Enter completes the sale: no tip may stand in the way
         SetBoxMode(False)
         LoadPayMethods()
         _received.SetValue(0D)

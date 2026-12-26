@@ -3,6 +3,7 @@ Option Explicit On
 
 Imports System.Collections.Generic
 Imports System.Linq
+Imports System.Windows.Forms
 
 ''' <summary>The rules for the helper tips. No files here, so they can be tested.</summary>
 Public Module HelperTipsRules
@@ -27,6 +28,13 @@ Public Module HelperTipsRules
         l.Remove(screenKey)
         If hide Then l.Add(screenKey)
         Return String.Join(",", l.ToArray())
+    End Function
+
+    ''' <summary>A key that types something (a letter, a number, a sign), from the keyboard or a barcode scanner.</summary>
+    Public Function IsTyping(key As Keys) As Boolean
+        Const FromSoftware As Integer = &HE7      ' some scanner programs send every character as this key
+        Return (key >= Keys.D0 AndAlso key <= Keys.Z) OrElse (key >= Keys.NumPad0 AndAlso key <= Keys.Divide) OrElse
+               (key >= Keys.Oem1 AndAlso key <= Keys.OemBackslash) OrElse key = CType(FromSoftware, Keys)
     End Function
 
     ''' <summary>Only "off" turns the tips off, so a new computer shows them.</summary>
