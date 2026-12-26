@@ -15,7 +15,7 @@ Imports System.Windows.Forms
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class StockThresholdForm
     Inherits Form
-    Implements ILiveForm
+    Implements ILiveForm, IGuidedScreen
 
     Private Shared ReadOnly ContentW As Integer = ListScreen.ContentWidth()
 
@@ -45,6 +45,13 @@ Public Class StockThresholdForm
     Private _loading As Boolean
     Private _selectedId As Integer
     Private _unit As String = Units.Piece
+
+    ''' <summary>The helper tips: where to click on this screen.</summary>
+    Public Function GuideSteps() As List(Of GuideStep) Implements IGuidedScreen.GuideSteps
+        Return New List(Of GuideStep) From {
+            New GuideStep("Choose an item", "Click the item you want a warning for.", _grid, "*"),
+            New GuideStep("Set the warning", "Type the number here and save. The system warns you when the stock is down to it. 0 means no warning.", _value)}
+    End Function
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)

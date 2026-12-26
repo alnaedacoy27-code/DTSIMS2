@@ -2,6 +2,7 @@ Option Strict On
 Option Explicit On
 
 Imports System.Data
+Imports System.Collections.Generic
 Imports System.Drawing
 Imports System.Windows.Forms
 
@@ -13,7 +14,7 @@ Imports System.Windows.Forms
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class SuppliersForm
     Inherits Form
-    Implements ILiveForm
+    Implements ILiveForm, IGuidedScreen
 
     Private Shared ReadOnly ContentW As Integer = ListScreen.ContentWidth()
 
@@ -45,6 +46,12 @@ Public Class SuppliersForm
 
     Private _loading As Boolean
     Private _selectedId As Integer
+
+    ''' <summary>The helper tips: where to click on this screen.</summary>
+    Public Function GuideSteps() As List(Of GuideStep) Implements IGuidedScreen.GuideSteps
+        Return New List(Of GuideStep) From {
+            New GuideStep("Open a supplier", "Click a company to see its details and buttons. Double-click to edit.", _grid, "*")}
+    End Function
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)

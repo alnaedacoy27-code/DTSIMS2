@@ -14,7 +14,7 @@ Imports System.Windows.Forms
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class CustomersForm
     Inherits Form
-    Implements ILiveForm
+    Implements ILiveForm, IGuidedScreen
 
     Private Shared ReadOnly DetailsWidth As Integer = Theme.S(380)
     ' the details card's inner width (card padding 16 each side, scroll padding)
@@ -62,6 +62,12 @@ Public Class CustomersForm
     Private _loading As Boolean
     Private _selectedId As Integer
     Private ReadOnly _model As New CardModel()
+
+    ''' <summary>The helper tips: where to click on this screen.</summary>
+    Public Function GuideSteps() As List(Of GuideStep) Implements IGuidedScreen.GuideSteps
+        Return New List(Of GuideStep) From {
+            New GuideStep("Open a customer", "Click a name to see the points and print the loyalty card. Double-click to edit.", _grid, "*")}
+    End Function
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)

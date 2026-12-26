@@ -266,6 +266,7 @@ End Class
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class DevicesForm
     Inherits Form
+    Implements IGuidedScreen
 
     Private ReadOnly _header As New PageHeader("Devices", "Check the machines this laptop uses. Pick one below to see its status and test it.")
     Private ReadOnly _body As New FlowLayoutPanel()
@@ -357,6 +358,12 @@ Public Class DevicesForm
     Private ReadOnly _stepDrw2 As New DeviceStep(2, "Test it")
     Private ReadOnly _stepDrw3 As New DeviceStep(3, "Use it on this laptop")
     Private ReadOnly _stepDrw4 As New DeviceStep(4, "See who opened it")
+
+    ''' <summary>The helper tips: where to click on this screen.</summary>
+    Public Function GuideSteps() As List(Of GuideStep) Implements IGuidedScreen.GuideSteps
+        Return New List(Of GuideStep) From {
+            New GuideStep("Check a device", "Click a device to see if it is working, test it and set it up.", _tiles(2))}
+    End Function
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)

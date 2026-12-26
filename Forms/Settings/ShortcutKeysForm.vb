@@ -15,6 +15,7 @@ Imports System.Windows.Forms
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class ShortcutKeysForm
     Inherits Form
+    Implements IGuidedScreen
 
     Private Shared ReadOnly ContentW As Integer = ListScreen.ContentWidth()
 
@@ -40,6 +41,12 @@ Public Class ShortcutKeysForm
 
     Private _loading As Boolean
     Private _selectedKey As String = ""
+
+    ''' <summary>The helper tips: where to click on this screen.</summary>
+    Public Function GuideSteps() As List(Of GuideStep) Implements IGuidedScreen.GuideSteps
+        Return New List(Of GuideStep) From {
+            New GuideStep("Change a key", "Double-click a screen, then press the key you want for it.", _grid, "keys")}
+    End Function
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)

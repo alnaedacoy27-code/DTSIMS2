@@ -15,7 +15,7 @@ Imports System.Windows.Forms
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class PosForm
     Inherits Form
-    Implements ILiveForm
+    Implements ILiveForm, IGuidedScreen
 
     Private Shared ReadOnly CartWidth As Integer = Theme.S(480)
 
@@ -137,6 +137,17 @@ Public Class PosForm
     Private _printNote As String = ""
     Private _printNoteIsError As Boolean
     Private _loading As Boolean
+
+    ''' <summary>The helper tips: where to click on this screen.</summary>
+    Public Function GuideSteps() As List(Of GuideStep) Implements IGuidedScreen.GuideSteps
+        Return New List(Of GuideStep) From {
+            New GuideStep("Add an item", "Scan the barcode, or type the name here and click the product below.", _search),
+            New GuideStep("Sell a whole box", "Click this first, then scan or click the product. It goes in as one box.", _btnBox),
+            New GuideStep("Change the quantity", "After you add an item, click its number here to type how many.", _cartList),
+            New GuideStep("Discount", "Choose the discount of the customer here.", _cmbDiscount),
+            New GuideStep("Special price", "Click this to give a lower total. An Admin approves it. It cannot be used together with a discount.", _btnSpecial),
+            New GuideStep("Take the payment", "Click this, or press Enter, when all items are in.", _btnProceed)}
+    End Function
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)

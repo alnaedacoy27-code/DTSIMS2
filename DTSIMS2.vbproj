@@ -101,6 +101,7 @@
     <Compile Include="Modules\Permissions.vb" />
     <Compile Include="Modules\Theme.vb" />
     <Compile Include="Modules\TextSize.vb" />
+    <Compile Include="Modules\HelperTips.vb" />
     <Compile Include="Modules\PerfLog.vb" />
     <Compile Include="Modules\RunLog.vb" />
     <Compile Include="Modules\ReportModel.vb" />
@@ -226,7 +227,11 @@
     <Compile Include="Forms\SystemUtilities\DutyRecordsForm.vb" />
     <Compile Include="Forms\Reports\LossReportForm.vb" />
     <Compile Include="Forms\Reports\ReceiptCopyDialog.vb" />
+    <Compile Include="Controls\GuideTour.vb">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="Forms\Settings\TextSizeForm.vb" />
+    <Compile Include="Forms\Settings\HelperTipsForm.vb" />
     <Compile Include="Forms\Settings\ShortcutKeysForm.vb" />
     <Compile Include="Forms\Settings\VatForm.vb" />
     <Compile Include="Forms\Settings\ReceiptDetailsDialog.vb" />

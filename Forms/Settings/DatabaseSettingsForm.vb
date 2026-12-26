@@ -21,7 +21,7 @@ Imports System.Windows.Forms
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class DatabaseSettingsForm
     Inherits Form
-    Implements ILiveForm
+    Implements ILiveForm, IGuidedScreen
 
     ''' <summary>A restore finished: the main window logs out (the users may have changed).</summary>
     Public Event RestoreFinished()
@@ -66,6 +66,14 @@ Public Class DatabaseSettingsForm
     Private _folder As String = ""
     Private _readError As String = ""
     Private _backups As New List(Of BackupInfo)()
+
+    ''' <summary>The helper tips: where to click on this screen.</summary>
+    Public Function GuideSteps() As List(Of GuideStep) Implements IGuidedScreen.GuideSteps
+        Return New List(Of GuideStep) From {
+            New GuideStep("Saved backups", "Click here for the backups you made yourself. You can also make a new one.", _tileSaved),
+            New GuideStep("Daily backups", "Click here for the automatic backup of each day, its on and off switch, and the second copy on a USB drive.", _tileDaily),
+            New GuideStep("Go back to a backup", "Double-click a backup to restore it. It asks you first, because everything after that backup is replaced.", _grid, "*")}
+    End Function
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)

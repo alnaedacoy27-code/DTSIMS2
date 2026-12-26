@@ -21,10 +21,10 @@ Public Module Permissions
     Public ReadOnly SuperadminOnly As String() = {"database_settings", "permissions", "audit_trail"}
 
     ''' <summary>
-    ''' Settings that belong to each person's own account (their shortcut keys): every account can always open
+    ''' Settings that belong to each person's own account (their shortcut keys, the helper tips): every account can always open
     ''' them, and they are not in Permission Maintenance.
     ''' </summary>
-    Public ReadOnly PersonalModules As String() = {"shortcut_keys"}
+    Public ReadOnly PersonalModules As String() = {"shortcut_keys", "helper_tips"}
 
     Public Function IsPersonal(moduleKey As String) As Boolean
         Return Array.IndexOf(PersonalModules, moduleKey) >= 0

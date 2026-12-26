@@ -18,7 +18,7 @@ Imports System.Windows.Forms
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class DeliveryForm
     Inherits Form
-    Implements ILiveForm
+    Implements ILiveForm, IGuidedScreen
 
     Private Shared ReadOnly LeftWidth As Integer = Theme.S(380)
     Private Shared ReadOnly NameFont As Font = Theme.Body14Semi
@@ -112,6 +112,16 @@ Public Class DeliveryForm
     ' lines whose invoice cost box was unlocked ("Invoice cost is different?"); like the phone, the box is
     ' locked to the order's cost until then, and locks again once the line is saved
     Private ReadOnly _costOpen As New HashSet(Of Integer)()
+
+    ''' <summary>The helper tips: where to click on this screen.</summary>
+    Public Function GuideSteps() As List(Of GuideStep) Implements IGuidedScreen.GuideSteps
+        Return New List(Of GuideStep) From {
+            New GuideStep("Start a delivery", "Goods arrived? Click here and choose the supplier.", _newBatch),
+            New GuideStep("Open a delivery", "Click a delivery to see its items.", _batchGrid, "*"),
+            New GuideStep("Add an item", "Scan the barcode or type the name, then fill in the quantity and the prices.", _scan),
+            New GuideStep("Change an item", "Typed something wrong? Double-click the item to change it.", If(_isDraft, _grid, Nothing), "*"),
+            New GuideStep("Send to inventory", "When everything is right, click this to add the items to your stock. It cannot be changed after that.", _btnSend)}
+    End Function
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
@@ -912,6 +922,7 @@ Public Class DeliveryForm
         UpdateCheckTotals()
         LayoutEntry()
         LayoutBatch()
+        GuideTour.ShowMore(Me)
     End Sub
 
     Private Shared Function StatusText(status As String) As String

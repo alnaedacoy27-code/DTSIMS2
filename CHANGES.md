@@ -1,5 +1,14 @@
 # Changes added to DTSIMS2
 
+## Helper tips: a bubble shows where to click
+
+- When a screen opens, the helper points at the places to click (the stock count, the box price ...) and says what they do.
+- Next shows the next tip. Skip (or Esc) closes them until the screen is opened again. "Don't show this again" turns them
+  off for that screen.
+- Settings > Helper Tips turns them on or off, for everything or for one screen. It is saved on each computer, for everyone
+  who uses that computer, and every account can open it.
+- The helper never takes the keyboard, so scanning at the POS keeps working. No database change.
+
 ## Correct the stock after a real count (database version 18)
 
 - Reports > Inventory: click a product, then "Correct stock" (or double-click its stock). Type the real count and the reason;

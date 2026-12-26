@@ -21,7 +21,7 @@ Imports System.Windows.Forms
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class PermissionsForm
     Inherits Form
-    Implements ILiveForm
+    Implements ILiveForm, IGuidedScreen
 
     Private Shared ReadOnly Green As Color = Color.FromArgb(22, 130, 60)
     Private Shared ReadOnly OffGrey As Color = Color.FromArgb(205, 205, 205)
@@ -83,6 +83,15 @@ Public Class PermissionsForm
     Private _userId As Integer
     Private _userName As String = ""
     Private _userRole As String = ""
+
+    ''' <summary>The helper tips: where to click on this screen.</summary>
+    Public Function GuideSteps() As List(Of GuideStep) Implements IGuidedScreen.GuideSteps
+        Return New List(Of GuideStep) From {
+            New GuideStep("Open a folder", "Click a folder to see the screens inside it.", _roleGrid, "module"),
+            New GuideStep("Allow or block", "Click the switch to allow or block it for this role. The switch of a folder sets everything inside.", _roleGrid, "cashier"),
+            New GuideStep("Only one person", "Click ""By user"" to give one person a different access from their role.", _tabs),
+            New GuideStep("Choose the person", "Click a person, then choose Follow role, Allow or Deny for each screen.", _users, "*")}
+    End Function
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)

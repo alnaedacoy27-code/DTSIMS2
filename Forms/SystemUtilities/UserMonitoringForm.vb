@@ -54,7 +54,7 @@ End Module
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class UserMonitoringForm
     Inherits Form
-    Implements ILiveForm
+    Implements ILiveForm, IGuidedScreen
 
     ''' <summary>Logins, logouts and heartbeats (user_sessions) and the activity feed (audit_trail).</summary>
     Public ReadOnly Property WatchedTables As String() Implements ILiveForm.WatchedTables
@@ -105,6 +105,12 @@ Public Class UserMonitoringForm
 
     Private _sessionSig As String = ""
     Private _feedLastId As Long = -1
+
+    ''' <summary>The helper tips: where to click on this screen.</summary>
+    Public Function GuideSteps() As List(Of GuideStep) Implements IGuidedScreen.GuideSteps
+        Return New List(Of GuideStep) From {
+            New GuideStep("Hours worked", "Click ""Duty records"" to see when each person logged in and out.", _modeTabs)}
+    End Function
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)

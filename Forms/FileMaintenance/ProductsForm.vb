@@ -16,7 +16,7 @@ Imports System.Windows.Forms
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class ProductsForm
     Inherits Form
-    Implements ILiveForm
+    Implements ILiveForm, IGuidedScreen
 
     Private Shared ReadOnly ContentW As Integer = ListScreen.ContentWidth()
 
@@ -60,6 +60,14 @@ Public Class ProductsForm
     Private ReadOnly _filterIds As New List(Of Integer)()
     Private _loading As Boolean
     Private _selectedId As Integer
+
+    ''' <summary>The helper tips: where to click on this screen.</summary>
+    Public Function GuideSteps() As List(Of GuideStep) Implements IGuidedScreen.GuideSteps
+        Return New List(Of GuideStep) From {
+            New GuideStep("Open a product", "Click a product to see its details and buttons. Double-click to edit.", _grid, "*"),
+            New GuideStep("Pieces in 1 box", "Sold by the box too? Double-click the product and fill in ""Pieces in 1 box"". The price of the box is set in Inventory.", _grid, "box"),
+            New GuideStep("Categories", "Add, rename or remove categories here.", _categories)}
+    End Function
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)

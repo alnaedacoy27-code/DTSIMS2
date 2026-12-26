@@ -19,7 +19,7 @@ Imports System.Windows.Forms
 <System.ComponentModel.DesignerCategory("Code")>
 Public MustInherit Class ReportFormBase
     Inherits Form
-    Implements ILiveForm
+    Implements ILiveForm, IGuidedScreen
 
     ' ---- what a report supplies
     Protected MustOverride ReadOnly Property ReportTitle As String
@@ -141,6 +141,28 @@ Public MustInherit Class ReportFormBase
     Private _doc As ReportDoc
     Private _version As Integer
     Private _loaded As Boolean
+
+    ''' <summary>The helper tip for the tabs of this report.</summary>
+    Protected Overridable ReadOnly Property MoreViewsTip As String
+        Get
+            Return "Click these to see the other lists of this report."
+        End Get
+    End Property
+
+    ''' <summary>The helper tips: where to click on this screen. The tips for a list show once that list is open.</summary>
+    Public Function GuideSteps() As List(Of GuideStep) Implements IGuidedScreen.GuideSteps
+        Dim l As New List(Of GuideStep)()
+        l.Add(New GuideStep("Choose the days", "Click here to see one day, a week, a month or a year.", _periods))
+        If ViewNames.Length > 1 Then l.Add(New GuideStep("There is more here", MoreViewsTip, _views))
+        If RowActionText(_view).Length > 0 Then
+            l.Add(New GuideStep("Open one", "Double-click a line to see everything in it.", _grid, "*"))
+        End If
+        If RowAction3Text(_view).Length > 0 AndAlso _btnAction3.Enabled Then
+            l.Add(New GuideStep("Cancel a wrong sale", "Click the receipt, then this button. The items go back to stock. An Admin approves it.", _btnAction3))
+        End If
+        l.Add(New GuideStep("Save or print", "Save this report as a PDF or an Excel file, or print it.", _btnPdf))
+        Return l
+    End Function
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
@@ -604,6 +626,7 @@ Public MustInherit Class ReportFormBase
         If _doc.TruncatedNote.Length > 0 Then f &= "   |   " & _doc.TruncatedNote
         If _doc.ScreenHint.Length > 0 AndAlso total > 0 Then f &= "   |   " & _doc.ScreenHint
         _foot.Text = f
+        GuideTour.ShowMore(Me)
     End Sub
 
     ' ------------------------------------------------------------------ row action (receipt copy, delivery items...)

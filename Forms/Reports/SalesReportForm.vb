@@ -53,6 +53,12 @@ Public Class SalesReportForm
         End Select
     End Function
 
+    Protected Overrides ReadOnly Property MoreViewsTip As String
+        Get
+            Return "Click ""Receipts"" to find a sale, print a copy of its receipt, or void a wrong sale."
+        End Get
+    End Property
+
     Protected Overrides ReadOnly Property ShortcutText As String
         Get
             Return "Receipt copy"

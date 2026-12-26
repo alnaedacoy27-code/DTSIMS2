@@ -2,6 +2,7 @@ Option Strict On
 Option Explicit On
 
 Imports System.Data
+Imports System.Collections.Generic
 Imports System.Drawing
 Imports System.Windows.Forms
 
@@ -13,7 +14,7 @@ Imports System.Windows.Forms
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class PaymentMethodsForm
     Inherits Form
-    Implements ILiveForm
+    Implements ILiveForm, IGuidedScreen
 
     Private Shared ReadOnly ContentW As Integer = ListScreen.ContentWidth()
 
@@ -46,6 +47,12 @@ Public Class PaymentMethodsForm
     Private _loading As Boolean
     Private _selectedId As Integer
     Private _qrForId As Integer = -1
+
+    ''' <summary>The helper tips: where to click on this screen.</summary>
+    Public Function GuideSteps() As List(Of GuideStep) Implements IGuidedScreen.GuideSteps
+        Return New List(Of GuideStep) From {
+            New GuideStep("Open a payment method", "Click a method to see its details and buttons. Double-click to edit, for example to change the account number.", _grid, "*")}
+    End Function
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)

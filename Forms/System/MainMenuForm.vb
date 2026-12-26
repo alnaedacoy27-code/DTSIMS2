@@ -239,6 +239,7 @@ Public Class MainMenuForm
 
     ' ------------------------------------------------------------------ content area
     Private Sub ClearContent()
+        GuideTour.Close()
         ' THE cause of "menu needs two clicks / shortcuts stop": when the screen that has the keyboard is taken out of
         ' the window, Windows Forms first moves it onto its hidden "parking" window, and the keyboard and the active
         ' window went with it. Keys then went to that hidden window and the first menu click only brought this window
@@ -308,6 +309,7 @@ Public Class MainMenuForm
             AddHandler pos.ExitRequested, AddressOf OnPosExit
             EnterPosMode()
         End If
+        GuideTour.Begin(Me, frm, info.Key)
         RunLog.Write("opened " & info.Title)
     End Sub
 
@@ -390,6 +392,8 @@ Public Class MainMenuForm
                 Return New VatForm()
             Case "text_size"
                 Return New TextSizeForm()
+            Case "helper_tips"
+                Return New HelperTipsForm()
             Case "shortcut_keys"
                 Return New ShortcutKeysForm()
             Case "discounts"

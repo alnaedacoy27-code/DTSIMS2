@@ -16,7 +16,7 @@ Imports System.Windows.Forms
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class InventoryForm
     Inherits Form
-    Implements ILiveForm
+    Implements ILiveForm, IGuidedScreen
 
     Private Shared ReadOnly NameFont As Font = Theme.Body14Semi
 
@@ -46,6 +46,14 @@ Public Class InventoryForm
     Private ReadOnly _catIds As New List(Of Integer)()
     Private ReadOnly _batchIds As New List(Of Integer)()
     Private _loading As Boolean
+
+    ''' <summary>The helper tips: where to click on this screen.</summary>
+    Public Function GuideSteps() As List(Of GuideStep) Implements IGuidedScreen.GuideSteps
+        Return New List(Of GuideStep) From {
+            New GuideStep("Fix the stock count", "Counted the shelf and the number is different? Double-click the stock and type the real count. An Admin approves it.", _grid, "stock"),
+            New GuideStep("Change the price", "Double-click the price to change it. An Admin approves it.", _grid, "price"),
+            New GuideStep("Set the box price", "Double-click here to set the price of a whole box. Set ""Pieces in 1 box"" in Products first.", _grid, "box")}
+    End Function
 
     Public Sub New()
         Me.AutoScaleDimensions = New SizeF(96.0F, 96.0F)

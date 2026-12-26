@@ -62,6 +62,7 @@ Public Module ModuleCatalog
         l.Add(New ModuleInfo("permissions", "Settings", "Permission Maintenance", "Which roles and users can open each module"))
         l.Add(New ModuleInfo("text_size", "Settings", "Text Size", "Make the text bigger or smaller on this computer"))
         l.Add(New ModuleInfo("shortcut_keys", "Settings", "Shortcut Keys", "Your own keys for opening each screen (Alt+P, F2 ...)"))
+        l.Add(New ModuleInfo("helper_tips", "Settings", "Helper Tips", "Turn the bubbles that show where to click on or off"))
 
         l.Add(New ModuleInfo("devices", "Utilities", "Devices", "SMS modem, receipt printer and barcode scanner: check and test", Keys.Alt Or Keys.E))
         l.Add(New ModuleInfo("audit_trail", "Utilities", "Audit Trail", "Who did what, when and on which computer", Keys.Alt Or Keys.T))
