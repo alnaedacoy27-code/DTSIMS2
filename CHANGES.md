@@ -7,6 +7,8 @@
   off for that screen.
 - Settings > Helper Tips turns them on or off, for everything or for one screen. It is saved on each computer, for everyone
   who uses that computer, and every account can open it.
+- On a new, empty system the helper says where to start (add the first supplier, a category, a product ...). Its normal tips
+  come once there is something in the list.
 - The helper never takes the keyboard, so scanning at the POS keeps working. No database change.
 
 ## Correct the stock after a real count (database version 18)

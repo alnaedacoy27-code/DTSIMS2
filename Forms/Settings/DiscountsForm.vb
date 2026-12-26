@@ -52,6 +52,7 @@ Public Class DiscountsForm
     ''' <summary>The helper tips: where to click on this screen.</summary>
     Public Function GuideSteps() As List(Of GuideStep) Implements IGuidedScreen.GuideSteps
         Return New List(Of GuideStep) From {
+            GuideStep.StartHere("Start here", "Add your first discount. The cashier can then choose it in the POS.", _add, _grid),
             New GuideStep("Open a discount", "Click a discount to turn it on or off. Double-click to edit.", _grid, "*")}
     End Function
 

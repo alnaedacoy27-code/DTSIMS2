@@ -49,6 +49,7 @@ Public Class StockThresholdForm
     ''' <summary>The helper tips: where to click on this screen.</summary>
     Public Function GuideSteps() As List(Of GuideStep) Implements IGuidedScreen.GuideSteps
         Return New List(Of GuideStep) From {
+            GuideStep.StartHere("Nothing here yet", "Add your items in Products first. Then you can set here when the system warns you about low stock.", _empty, _grid),
             New GuideStep("Choose an item", "Click the item you want a warning for.", _grid, "*"),
             New GuideStep("Set the warning", "Type the number here and save. The system warns you when the stock is down to it. 0 means no warning.", _value)}
     End Function

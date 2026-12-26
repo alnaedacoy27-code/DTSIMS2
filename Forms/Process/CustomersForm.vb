@@ -66,6 +66,7 @@ Public Class CustomersForm
     ''' <summary>The helper tips: where to click on this screen.</summary>
     Public Function GuideSteps() As List(Of GuideStep) Implements IGuidedScreen.GuideSteps
         Return New List(Of GuideStep) From {
+            GuideStep.StartHere("Start here", "Add your first customer with a loyalty card. Customers without a card can still buy.", _add, _grid),
             New GuideStep("Open a customer", "Click a name to see the points and print the loyalty card. Double-click to edit.", _grid, "*")}
     End Function
 

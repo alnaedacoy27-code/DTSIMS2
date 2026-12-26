@@ -25,13 +25,22 @@ Public Class GuideStep
         Me.New(title, text, target, "")
     End Sub
 
-    ''' <summary>Points at a cell of the first row (or at the column's title when the list is empty). "*" = the whole first row.</summary>
+    ''' <summary>Points at a cell of the first row . "*" = the whole first row. Not shown while the list is empty.</summary>
     Public Sub New(title As String, text As String, target As Control, column As String)
         Me.Title = title
         Me.Text = text
         _target = target
         _column = column
     End Sub
+
+    ''' <summary>A tip for a new shop: shown only while the list of the screen is still empty.</summary>
+    Public Shared Function StartHere(title As String, text As String, target As Control, list As DataGridView) As GuideStep
+        Dim isEmpty As Boolean = list.DataSource IsNot Nothing AndAlso list.RowCount = 0
+        Return New GuideStep(title, text, If(isEmpty, target, Nothing)) With {.OnlyWhenEmpty = True}
+    End Function
+
+    ''' <summary>These tips have no "Don't show this again": it would also hide the tips that come once the list is filled.</summary>
+    Public Property OnlyWhenEmpty As Boolean
 
     Public ReadOnly Property Target As Control
         Get
@@ -44,7 +53,7 @@ Public Class GuideStep
         If _target Is Nothing OrElse _target.IsDisposed OrElse Not _target.Visible OrElse _target.Width < 4 OrElse _target.Height < 4 Then Return False
         If _column.Length = 0 Then Return True
         Dim g As DataGridView = TryCast(_target, DataGridView)
-        Return g IsNot Nothing AndAlso If(_column = WholeRow, g.RowCount > 0, g.Columns.Contains(_column) AndAlso g.Columns(_column).Visible)
+        Return g IsNot Nothing AndAlso g.RowCount > 0 AndAlso (_column = WholeRow OrElse (g.Columns.Contains(_column) AndAlso g.Columns(_column).Visible))
     End Function
 
     ''' <summary>Scrolls the place into view, once, before the tip is shown.</summary>
@@ -168,8 +177,17 @@ Public NotInheritable Class GuideTour
             ShowNext()
             Return
         End If
+        If Not _bubble.Visible AndAlso Not StillFits() Then
+            ShowNext()
+            Return
+        End If
         Place(False)
     End Sub
+
+    ''' <summary>Back from a window: False when the tip is not needed any more (the first supplier was just added).</summary>
+    Private Function StillFits() As Boolean
+        Return DirectCast(_screen, IGuidedScreen).GuideSteps().Any(Function(s) s.Title = _step.Title AndAlso s.CanShow())
+    End Function
 
     ''' <summary>The first tip that was not shown yet and whose place is on the screen now. Nothing when there is none.</summary>
     Private Function NextStep() As GuideStep
@@ -187,7 +205,7 @@ Public NotInheritable Class GuideTour
         _seen.Add(_step.Title)
         _step.BringIntoView()
         _screen.Update()
-        _bubble.SetTip(_step.Title, _step.Text, NextStep() Is Nothing)
+        _bubble.SetTip(_step.Title, _step.Text, NextStep() Is Nothing, Not _step.OnlyWhenEmpty)
         Place(True)
     End Sub
 
@@ -345,6 +363,7 @@ Public Class GuideBubble
     Private _title As String = ""
     Private _text As String = ""
     Private _last As Boolean
+    Private _canHide As Boolean
     Private _side As Side = Side.None
     Private _arrowAt As Integer
     Private _card As Size
@@ -364,10 +383,11 @@ Public Class GuideBubble
         Return Theme.S(18)
     End Function
 
-    Public Sub SetTip(title As String, text As String, last As Boolean)
+    Public Sub SetTip(title As String, text As String, last As Boolean, canHide As Boolean)
         _title = title
         _text = text
         _last = last
+        _canHide = canHide
         _hover = -1
         _down = -1
         AccessibleName = "Helper tip: " & title & ". " & text
@@ -413,8 +433,9 @@ Public Class GuideBubble
             sz.Width += Arrow()
             at = New Point(If(_side = Side.RightOf, spot.Right + gap, spot.Left - gap - sz.Width), spot.Top + spot.Height \ 2 - _card.Height \ 2)
         Else
-            ' a large place (a whole list): inside it, near its bottom
-            at = New Point(area.Left + (area.Width - sz.Width) \ 2, area.Bottom - sz.Height - Theme.S(30))
+            ' a large place (a whole list): in the middle of it
+            Dim box As Rectangle = If(spot.IsEmpty, area, spot)
+            at = New Point(box.Left + (box.Width - sz.Width) \ 2, box.Top + (box.Height - sz.Height) \ 2)
         End If
         Dim edge As Integer = Theme.S(8)
         at.X = Math.Max(area.Left + edge, Math.Min(at.X, area.Right - sz.Width - edge))
@@ -474,6 +495,7 @@ Public Class GuideBubble
         Dim w As Integer = Theme.S(84)
         If i = 0 Then Return New Rectangle(c.Right - Pad() - w, y, w, h)
         If i = 1 Then Return If(_last, Rectangle.Empty, New Rectangle(c.Right - Pad() - 2 * w - Theme.S(8), y, w, h))
+        If Not _canHide Then Return Rectangle.Empty
         Return New Rectangle(c.X + Pad() - Theme.S(4), y, TextRenderer.MeasureText(ButtonText(2), Theme.Body13).Width + Theme.S(8), h)
     End Function
 
@@ -556,11 +578,11 @@ Public Class GuideBubble
             End Using
             TextRenderer.DrawText(g, ButtonText(i), Theme.Body14Semi, r, If(i = 0, Color.White, Theme.TextDark), center)
         Next
-        TextRenderer.DrawText(g, ButtonText(2), Theme.Body13, ButtonRect(2), If(_hover = 2, Theme.Maroon, Theme.TextMuted), center)
+        If _canHide Then TextRenderer.DrawText(g, ButtonText(2), Theme.Body13, ButtonRect(2), If(_hover = 2, Theme.Maroon, Theme.TextMuted), center)
 
         Using path As GraphicsPath = Shape(1)
-            Using rgOutline As New Pen(Theme.CardLine, 1.0F)
-                If _side = Side.None Then g.DrawPath(rgOutline, path)
+            Using outline As New Pen(Theme.Maroon, 1.0F)
+                If _side = Side.None Then g.DrawPath(outline, path)
             End Using
         End Using
     End Sub

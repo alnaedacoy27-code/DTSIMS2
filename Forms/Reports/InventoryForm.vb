@@ -50,6 +50,7 @@ Public Class InventoryForm
     ''' <summary>The helper tips: where to click on this screen.</summary>
     Public Function GuideSteps() As List(Of GuideStep) Implements IGuidedScreen.GuideSteps
         Return New List(Of GuideStep) From {
+            GuideStep.StartHere("Nothing here yet", "Add your items in Products, then receive them in Delivery Management. After that, the stock and prices show here.", _empty, _grid),
             New GuideStep("Fix the stock count", "Counted the shelf and the number is different? Double-click the stock and type the real count. An Admin approves it.", _grid, "stock"),
             New GuideStep("Change the price", "Double-click the price to change it. An Admin approves it.", _grid, "price"),
             New GuideStep("Set the box price", "Double-click here to set the price of a whole box. Set ""Pieces in 1 box"" in Products first.", _grid, "box")}
