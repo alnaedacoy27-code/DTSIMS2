@@ -1,0 +1,66 @@
+<h1>User Monitoring</h1>
+<p class="lead">Who is logged in right now, on which PC and in which screen. And how many hours each person was logged in.</p>
+<h2>What it is for</h2>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>In the menu under User Monitoring, or press <kbd>Alt</kbd> + <kbd>M</kbd>.</td></tr>
+<tr><td>Who can open it?</td><td>The Superadmin. An Admin and a Cashier cannot, unless the Superadmin allows it.</td></tr>
+<tr><td>What is NOT done here?</td><td>You cannot log someone off from here. Turning an account off is in <a href="#users">Users</a>. The full history of actions is in the <a href="#audit-trail">Audit Trail</a>.</td></tr></table>
+<h2>The screen</h2>
+<picture file="user_monitoring.png" caption="Live monitoring: the people at the left, what just happened at the right." />
+<h3>Live monitoring tab</h3>
+<table><tr><th>Part</th><th>What it shows</th></tr>
+<tr><td>Search user, PC or screen box</td><td>Finds someone by name, username, PC name or open screen.</td></tr>
+<tr><td>People logged in card</td><td>Different people who are logged in now.</td></tr>
+<tr><td>PCs in use card</td><td>Different computers. Phones are not counted.</td></tr>
+<tr><td>Admins online card / Cashiers online card</td><td>How many of each.</td></tr>
+<tr><td>USER column (monitoring)</td><td>Name and username.</td></tr>
+<tr><td>PC column</td><td>The name of the computer, and its address in the shop's network.</td></tr>
+<tr><td>LOGGED IN column</td><td>Since when.</td></tr>
+<tr><td>ACTIVE FOR column</td><td>A clock that runs.</td></tr>
+<tr><td>CURRENT SCREEN column</td><td>The screen that is open there, and for how long.</td></tr>
+<tr><td>Recent activity list</td><td>The last 60 actions. Green dot: login. Grey: logout. Red: failed login. Blue: opened a screen. Maroon: everything else.</td></tr></table>
+<h3>Duty records tab</h3>
+<picture file="duty_records.png" caption="Duty records: a daily time record for every person." />
+<p>This is a daily time record. It works like a <a href="#inventory-report">report</a>: choose the days, save it as PDF or Excel, or print it.</p>
+<table><tr><th>Card or column</th><th>What it shows</th></tr>
+<tr><td>People on duty card</td><td>How many people logged in at least once.</td></tr>
+<tr><td>Total time logged in card</td><td>The time of everyone added up.</td></tr>
+<tr><td>Average per person per day card</td><td>Total time ÷ person-days. One person on one day is 1.</td></tr>
+<tr><td>Longest day card</td><td>The most hours of one person on one day.</td></tr>
+<tr><td>Sessions card</td><td>How many logins.</td></tr>
+<tr><td>No logout recorded card</td><td>Days where someone did not click Log out. Red when there is one.</td></tr>
+<tr><td>TIME IN and TIME OUT columns</td><td>First login and last logout of that day. "Still in" means logged in now. "Continued" and "Continues" mean the login went past midnight.</td></tr>
+<tr><td>HOURS column</td><td>The same time as a number, 7.5 for seven and a half hours. Use this to add in Excel.</td></tr></table>
+<p>The tab <b>Per person</b> adds it all up: days present, total time and average. The tab <b>Sessions</b> shows every single login.</p>
+<h2>Step by step</h2>
+<h3>Make a time record for the month</h3>
+<ol><li>Open User Monitoring and click <b>Duty records</b>.</li><li>Choose Monthly and the month.</li><li>Click the tab <b>Per person</b>.</li><li>Click <b>Save Excel</b> or <b>Print</b>.</li></ol>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>Nobody matches your search.</td><td>No one who is online has these words.</td><td>Clear the search.</td></tr>
+<tr><td>Nobody logged in during this period.</td><td>No logins in these days.</td><td>Choose other days.</td></tr>
+<tr><td>Time is counted from login to logout. / Where there is no logout, the last time the PC reported in is used.</td><td>An explanation, not an error.</td><td>Nothing.</td></tr></table>
+<h2>Behind the screen</h2>
+<p>Every login is one line in the table <code>user_sessions</code>. While the system is open, it writes "still here" every 5 seconds. Someone who did not report in for 30 seconds is no longer online. Sessions are kept for 60 days.</p>
+<p>So when a PC loses power, the time is counted until the last report, at most a few seconds before it went off.</p>
+<h2>Questions and answers</h2>
+<h3>Can I use this to pay people?</h3>
+<p>Be careful. It shows how long someone was <b>logged in</b>, not how long they worked. Someone who forgot to log out gets too many hours.</p>
+<h3>Why does the total not double when someone uses two computers?</h3>
+<p>Time at the same moment is counted once.</p>
+<h3>Why are records older than 60 days gone?</h3>
+<p>Old sessions are cleaned up, so the database stays small. Save the month as PDF or Excel if you need to keep it.</p>
+<h3>Why did someone get logged off by itself?</h3>
+<p>An account works on one computer at a time. A login on another computer ends the first one. Their phone does not count.</p>
+<h2>The code</h2>
+<h3>How "online" works</h3>
+<ol><li><code>StartSession</code> in SessionTracker.vb saves the login.</li><li><code>Heartbeat</code> updates <code>last_seen</code> every 5 seconds.</li><li><code>SetModuleAsync</code> saves which screen is opened.</li><li><code>GetActiveSessions</code> shows everyone with a <code>last_seen</code> of at most 30 seconds ago.</li><li><code>EndSession</code> closes it at logout.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/SystemUtilities/UserMonitoringForm.vb"></div>
+<div data-file="Forms/SystemUtilities/DutyRecordsForm.vb"></div>
+<div data-file="Modules/DutyData.vb"></div>
+<div data-file="Modules/SessionTracker.vb"></div>
+<h3>Shared code that User Monitoring also uses</h3>
+<table><tr><th>File</th><th>What it is used for</th></tr>
+<tr><td><a href="#file/Forms/Reports/ReportFormBase.vb">Forms/Reports/ReportFormBase.vb</a></td><td>The Duty records screen</td></tr>
+<tr><td><a href="#file/Modules/LiveSync.vb">Modules/LiveSync.vb</a></td><td>Calls the heartbeat and the live refresh</td></tr></table>

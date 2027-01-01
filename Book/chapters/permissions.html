@@ -1,0 +1,73 @@
+<h1>Permission Maintenance</h1>
+<p class="lead">Who may open which screen: for a whole role, or for one person.</p>
+<h2>What it is for</h2>
+<p>A cashier does not need the cost prices, and an Admin does not need the backups. Here the Superadmin chooses what each role can open.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>Settings &gt; Permission Maintenance.</td></tr>
+<tr><td>Who can open it?</td><td>Only the Superadmin. It cannot be given to others.</td></tr>
+<tr><td>What is NOT done here?</td><td>The role itself, like making a Cashier an Admin, is changed in <a href="#users">Users</a>.</td></tr></table>
+<h3>The original settings</h3>
+<table><tr><th>Role</th><th>What it can open</th></tr>
+<tr><td>Superadmin (permissions)</td><td>Everything, always. This cannot be changed, so nobody can lock the owner out.</td></tr>
+<tr><td>Admin (permissions)</td><td>Everything except: Discounts, Payment Methods, VAT, Stock Threshold, User Monitoring, Database Settings, Permission Maintenance and Audit Trail.</td></tr>
+<tr><td>Cashier (permissions)</td><td>POS, Sales Report (only their own sales) and Text Size.</td></tr></table>
+<p>An Admin can use the Mobile App from the start, a Cashier cannot. Shortcut Keys and Helper Tips are for everyone.</p>
+<h2>The screen</h2>
+<picture file="permissions.png" caption="By role: the folders of the menu, with a switch for Admin and Cashier." />
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>By role tab</td><td>Settings for all Admins or all Cashiers.</td></tr>
+<tr><td>By user tab</td><td>Settings for one person.</td></tr>
+<tr><td>A folder line</td><td>Click the name to open it. Click its switch to set everything inside.</td></tr>
+<tr><td>Switch (permissions)</td><td>Maroon is allowed, grey is not. In the middle means: some modules in the folder are on.</td></tr>
+<tr><td>Open all folders button</td><td>Opens or closes all folders.</td></tr>
+<tr><td>Restore defaults button</td><td>Puts both roles back to the original settings.</td></tr>
+<tr><td>Follow role for everything button</td><td>On By user: removes all own settings of this person.</td></tr></table>
+<h3>By user</h3>
+<picture file="permissions_user.png" caption="By user: one person can get more or less than their role." />
+<table><tr><th>Column</th><th>What it means</th></tr>
+<tr><td>THE ROLE GIVES column</td><td>What this person has without an own setting.</td></tr>
+<tr><td>FOLLOW ROLE column</td><td>No own setting. When the role changes, this person changes too.</td></tr>
+<tr><td>ALLOW column</td><td>This person can open it, whatever the role says.</td></tr>
+<tr><td>DENY column</td><td>This person cannot open it, whatever the role says.</td></tr>
+<tr><td>RESULT column</td><td>What it comes down to.</td></tr>
+<tr><td>A number like +2 next to the role</td><td>This person has 2 own settings.</td></tr></table>
+<h2>Step by step</h2>
+<h3>Let all Admins open Discounts</h3>
+<ol><li>Click the folder <b>File Maintenance</b>.</li><li>Click the switch of Discounts under <b>ADMIN</b>. It is saved at once.</li></ol>
+<h3>Let one cashier see the Inventory</h3>
+<ol><li>Click <b>By user</b> and choose the person.</li><li>Open the folder <b>Reports</b>.</li><li>Click <b>ALLOW</b> next to Inventory.</li></ol>
+<h3>Let someone use the phone app</h3>
+<ol><li>Find the folder <b>Mobile App</b>, by role or by user.</li><li>Turn it on and answer Yes.</li></ol>
+<p>This also allows Products, Delivery Management and Suppliers, because the phone app works with those. Turning it off takes them away again and signs out the phones.</p>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>A setting made for one person still wins over the role.</td><td>To remind you when you change a role.</td><td>Look at By user if one person should change too.</td></tr>
+<tr><td>... is for the Superadmin only and cannot be given to a role. / ... is for the Superadmin only and cannot be given to anyone else. / ... is for the Superadmin only.</td><td>Database Settings, Permission Maintenance and Audit Trail stay with the owner.</td><td>Nothing. This is for safety.</td></tr>
+<tr><td>This also allows ... on the computers, for every ...</td><td>The Mobile App needs those modules.</td><td>Yes if that is fine.</td></tr>
+<tr><td>Put Admin and Cashier back to the original settings?</td><td>You clicked Restore defaults.</td><td>Yes does it. Settings for one person stay.</td></tr>
+<tr><td>No admins or cashiers yet</td><td>There is only a Superadmin.</td><td>Add people in <a href="#users">Users</a>.</td></tr>
+<tr><td>This person's permissions cannot be changed.</td><td>They were deleted or became Superadmin.</td><td>Load the screen again.</td></tr>
+<tr><td>Could not load the permissions: ... / Could not save: ... / Could not save all of them: ...</td><td>The connection was lost.</td><td>Check the main PC and try again.</td></tr></table>
+<h2>Behind the screen</h2>
+<p>The settings are in the tables <code>role_permissions</code> and <code>user_permissions</code>. Other laptops know it in a few seconds: a screen that is no longer allowed disappears from the menu there.</p>
+<h3>What is written in the Audit Trail</h3>
+<p>PERMISSION with the role or person, the module, and allowed or not allowed.</p>
+<h2>Questions and answers</h2>
+<h3>I allowed it for the role, but one person still cannot open it. Why?</h3>
+<p>That person has Deny. Go to <b>By user</b> and choose <b>FOLLOW ROLE</b>.</p>
+<h3>Can a cashier with access to the Sales Report see all sales?</h3>
+<p>No. A Cashier always sees only their own sales.</p>
+<h3>Can I lock myself out?</h3>
+<p>No. The Superadmin does not use these settings at all.</p>
+<h3>What if the table in the database is damaged?</h3>
+<p>Then the original settings are used. They are written in the code.</p>
+<h2>The code</h2>
+<h3>How the system decides</h3>
+<ol><li><code>Permissions.CanAccess</code> is asked before a screen opens.</li><li>Superadmin: yes.</li><li>Does the person have an own setting? Use it.</li><li>Else use the setting of the role.</li><li>Is there no setting? Use the original one from the code.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/Settings/PermissionsForm.vb"></div>
+<div data-file="Modules/Permissions.vb"></div>
+<div data-file="Modules/ModuleCatalog.vb"></div>
+<h3>Shared code that Permission Maintenance also uses</h3>
+<table><tr><th>File</th><th>What it is used for</th></tr>
+<tr><td><a href="#file/Modules/LiveSync.vb">Modules/LiveSync.vb</a></td><td>Tells every laptop that something changed</td></tr></table>

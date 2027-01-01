@@ -1,0 +1,42 @@
+## Database/06_sms_queue.sql
+The table for text messages that wait to be sent. The system does this by itself when it starts. This file is only for doing it by hand.
+
+## Database/07_permissions_and_reset.sql
+Permissions for one person, and the "before reset" backup. The system does this by itself when it starts. This file is only for doing it by hand.
+
+## Database/08_sessions_and_payments.sql
+One computer per account, and payment methods. The system does this by itself when it starts. This file is only for doing it by hand.
+
+## Database/09_reference_rules.sql
+The rule for the reference number of each payment method. The system does this by itself when it starts. This file is only for doing it by hand.
+
+## Database/10_supplier_company_address.sql
+The same company at the same address may only be there once. The system does this by itself when it starts. This file is only for doing it by hand.
+
+## Database/11_remove_unused_tables.sql
+Removes tables that nothing used. The system does this by itself when it starts. This file is only for doing it by hand.
+
+## Database/12_per_kilo_and_supplier_returns.sql
+Items sold per kilo. It also made the supplier returns, which were removed later. The system does this by itself when it starts. This file is only for doing it by hand.
+
+## Database/13_v12_sale_tokens.sql
+A reference number can only be used once, and a sale is never saved twice. The system does this by itself when it starts. This file is only for doing it by hand.
+
+## Database/14_purchase_orders.sql
+Purchase orders. Removed again by script 17. The system does this by itself when it starts. This file is only for doing it by hand.
+
+## Database/15_supplier_return_settlement.sql
+How a supplier return ended. Removed again by script 17. The system does this by itself when it starts. This file is only for doing it by hand.
+
+## Database/16_box_and_weight_pricing.sql
+Selling by the box and buying by the kilo. The system does this by itself when it starts. This file is only for doing it by hand.
+
+## Database/17_remove_orders_and_returns.sql
+Removes the purchase orders and supplier returns. The system does this by itself when it starts. This file is only for doing it by hand.
+
+## Database/18_void_sales.sql
+A wrong sale can be voided. The system does this by itself when it starts. This file is only for doing it by hand.
+
+## Database/19_stock_corrections.sql
+Stock can be corrected after a real count. The system does this by itself when it starts. This file is only for doing it by hand.
+

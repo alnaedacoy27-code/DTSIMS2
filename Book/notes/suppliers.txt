@@ -1,0 +1,92 @@
+## Forms/FileMaintenance/SuppliersForm.vb
+The Suppliers screen: the list of companies, the card on the right and its buttons. All database work is in SupplierData.vb.
+
+### SuppliersForm.GuideSteps
+The helper tips. "Start here" is for an empty list; "Open a supplier" needs at least one supplier.
+### SuppliersForm.New
+Builds the screen once: header, table, the top of the right card, six detail rows (contact person, number, email, address, branches, deliveries) and three buttons.
+### SuppliersForm.WatchedTables
+This screen watches `suppliers` and `deliveries`. A new delivery changes the number "Deliveries received".
+### SuppliersForm.RefreshData
+Loads the list again. This is the live refresh.
+### SuppliersForm.BuildGrid
+Builds the table with the columns COMPANY, CONTACT NUMBER, EMAIL and ADDRESS, and the two number cards.
+### SuppliersForm.BuildDetailsTop
+Makes the top of the right card: the circle with initials and the company name.
+### SuppliersForm.BuildActions
+Makes the three buttons and connects them: Edit supplier, Add another branch, Delete supplier.
+### SuppliersForm.OnLoad
+Runs when the screen appears. It loads the list.
+### SuppliersForm.LoadSuppliers
+The main loading Sub.
+1. Remembers the chosen supplier and how far the list was scrolled.
+2. Reads the suppliers that match the search, and the two counts.
+3. Shows a message when the list is empty.
+4. Chooses the same supplier again and scrolls back to the same place.
+### SuppliersForm.OnCellPainting
+Draws the COMPANY cell by hand: the initials, the company name, and under it the contact person. A company with more than one branch also shows "2 branches".
+### SuppliersForm.OnCellFormatting
+Shows "-" when the contact number or email is empty.
+### SuppliersForm.ShowDetails
+Fills the right card with the chosen supplier. "Just this one" means the company has only one branch here.
+### SuppliersForm.OnAdd
+Opens an empty Add supplier window and reloads the list after saving.
+### SuppliersForm.OnAddBranch
+Opens the Add window with the company, person, number and email already filled in. Only the address is empty, because each branch has its own.
+### SuppliersForm.OnEdit
+Opens the Edit supplier window and reloads the list after saving.
+### SuppliersForm.OnDelete
+Deletes the chosen supplier after a question. If the supplier has deliveries, the database refuses and a message explains why. `Case Else` means someone else already deleted it.
+
+## Forms/FileMaintenance/SupplierDialogs.vb
+The window to add or edit a supplier. One supplier here means one branch of a company.
+
+### SupplierEditForm.New
+Opens the window for a NEW supplier. For a new branch the first four boxes are already filled in.
+### SupplierEditForm.New#2
+Opens the window to EDIT a supplier. It loads the saved details. If the supplier is gone, it says so and turns off Save.
+### SupplierEditForm.Build
+Places the boxes and the two buttons. The company name can have 80 characters. Enter saves, Esc closes.
+### SupplierEditForm.OnShown
+Puts the cursor in the first box you need: Company name, or Address when you add a branch.
+### SupplierEditForm.OnSave
+Checks all boxes, then saves.
+1. `CheckAll` checks the typing rules and shows the first problem.
+2. Save is turned off so a double click cannot save twice.
+3. `Duplicate`: this company is already saved at this address.
+4. `NumberTaken`: the number belongs to another contact person, and the message names them.
+5. When it worked, it writes in the Audit Trail and closes.
+
+## Modules/SupplierData.vb
+All database work for suppliers: reading, adding, changing and deleting. It also guards the two rules: one company per address, and one number per person.
+
+### SupplierRepository.Tidy
+Takes away spaces at the start and end, and turns double spaces into one. So "ABC  Steel" and "ABC Steel" are the same company.
+### SupplierRepository.NullIfBlank
+Turns an empty box into "no value" (NULL). Other text is tidied first.
+### SupplierRepository.GetSuppliers
+Reads the list. Two small questions inside the SQL count the branches of the company and its deliveries. The search looks in person, company, number, address and email. The order is company, then address.
+### SupplierRepository.GetSupplier
+Reads one supplier for the Edit window, or Nothing when it is gone.
+### SupplierRepository.GetCounts
+Counts all suppliers (branches) and the different company names.
+### SupplierRepository.NumberOwner
+Checks if a contact number already belongs to another person, and gives that person's name. The same person may use the number for many companies and branches.
+### SupplierRepository.CreateSupplier
+Adds a supplier. First it checks the number. MySQL error 1062 means the same company is already saved at this address, because the database has a unique key on those two together.
+### SupplierRepository.UpdateSupplier
+Saves changes, with the same two checks. If no row was changed, the supplier no longer exists.
+### SupplierRepository.DeleteSupplier
+Deletes a supplier. MySQL error 1451 means deliveries still point to it, so the answer is `InUse`.
+
+## Modules/DuplicateRules.vb
+Finds out if two mobile numbers or two emails are really the same, no matter how they were typed. Users and Customer Accounts use it, so one number never belongs to two accounts.
+
+### DuplicateRules.MobileKey
+Keeps only the digits and takes the last 10. So `0917 123 4567`, `+63 917-123-4567` and `639171234567` all become `9171234567`.
+### DuplicateRules.MobileSql
+The same work done by the database, to compare it with numbers that are already saved.
+### DuplicateRules.EmailKey
+Makes an email small letters without spaces around it, so Ana@Gmail.com and ana@gmail.com are the same.
+### DuplicateRules.KeyToCheck
+When you edit someone and do not change the number, it is not checked again. An old double number must not stop you from changing, for example, the address.

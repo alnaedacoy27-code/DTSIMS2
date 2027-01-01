@@ -1,0 +1,172 @@
+<h1>Point of Sale (POS)</h1>
+<p class="lead">Where the cashier sells. Scan, take the money, give the receipt.</p>
+<h2>What it is for</h2>
+<p>Every sale goes through this screen. It takes the items out of stock, works out the VAT inside the price, saves the sale and prints the receipt.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>Transactions &gt; POS, or press <kbd>F2</kbd>.</td></tr>
+<tr><td>Who can open it?</td><td>Cashiers, Admins and the Superadmin, unless it was turned off for a role.</td></tr>
+<tr><td>What is NOT done here?</td><td>Prices are set in <a href="#inventory">Inventory</a>. Cancelling a sale that is already saved (void) is done in the <a href="#sales-report">Sales Report</a>.</td></tr></table>
+<h3>Which items can be sold</h3>
+<p>Only items with stock <b>and</b> a selling price. An item with zero stock is not on the screen.</p>
+<h2>The screen</h2>
+<picture file="pos.png" caption="The POS. Left: the products. Right: the cart." />
+<h3>At the top and on the left</h3>
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>Search or scan a barcode box</td><td>Scan an item here, or type a name, size, category or barcode. The cards show what matches.</td></tr>
+<tr><td>Box button (F4)</td><td>The next item you scan or click goes in as one box. It turns off by itself after one item.</td></tr>
+<tr><td>Category list</td><td>Shows only one category.</td></tr>
+<tr><td>Product card</td><td>Name, size or category, price and stock. Click it to add one. Stock of 5 or less is red. "/kg" means sold by weight.</td></tr>
+<tr><td>My transactions (24 h) card</td><td>Your receipts in the last 24 hours, not since midnight.</td></tr>
+<tr><td>My total sales (24 h) card</td><td>The total of those receipts.</td></tr>
+<tr><td>Exit POS button</td><td>Goes back to the main window. It asks first when there are items in the cart.</td></tr></table>
+<h3>The cart</h3>
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>- and + buttons</td><td>One less or one more. For kilos it is half a kilo. At zero the line disappears.</td></tr>
+<tr><td>Number button in the cart</td><td>Opens a window to type the quantity.</td></tr>
+<tr><td>Pc | Box switch</td><td>Changes the line between pieces and boxes. Only for items that are sold by the box.</td></tr>
+<tr><td>X button in the cart</td><td>Takes the line out.</td></tr>
+<tr><td>Clear all link</td><td>Empties the cart, after asking.</td></tr>
+<tr><td>Open drawer link (F8)</td><td>Opens the cash drawer without a sale. Needs an Admin. Only on a laptop with a drawer.</td></tr>
+<tr><td>Discount list</td><td>The discounts that the owner made. See <a href="#discounts">Discounts</a>.</td></tr>
+<tr><td>Special price button</td><td>A lower total for one customer. Needs an Admin.</td></tr>
+<tr><td>VAT included line</td><td>The VAT that is inside the total. Nothing is added.</td></tr>
+<tr><td>PROCEED button</td><td>Goes to the payment.</td></tr></table>
+<h3>The payment</h3>
+<picture file="pos_payment.png" caption="The payment. The change is worked out while you type." />
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>Add a loyalty card link</td><td>To add a card that you forgot, or change the choice.</td></tr>
+<tr><td>PAID WITH list</td><td>Cash or another method. Hidden when there is only Cash.</td></tr>
+<tr><td>Exact button</td><td>Fills in exactly the amount to pay.</td></tr>
+<tr><td>+ 100, + 500 and + 1,000 buttons</td><td>Adds that bill to the amount received.</td></tr>
+<tr><td>Number pad</td><td>To type the amount. The keyboard works too.</td></tr>
+<tr><td>Back button (payment)</td><td>Back to the cart. Nothing is lost.</td></tr>
+<tr><td>Complete sale button</td><td>Saves the sale. Grey until enough money was typed. For GCash it says "Continue to GCash".</td></tr></table>
+<h3>Sale complete</h3>
+<picture file="pos_receipt.png" caption="The sale is saved. The line above the buttons tells about the printer." />
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>Print receipt button</td><td>Prints it. You can press it again for another one.</td></tr>
+<tr><td>New sale button</td><td>Ready for the next customer. <kbd>Enter</kbd> does the same.</td></tr></table>
+<h3>Keys</h3>
+<table><tr><th>Key</th><th>What it does</th></tr>
+<tr><td><kbd>F4</kbd></td><td>Box on or off</td></tr><tr><td><kbd>F8</kbd></td><td>Open the drawer without a sale</td></tr>
+<tr><td><kbd>Enter</kbd> in the search box</td><td>Adds the scanned item, or the only item that matches</td></tr>
+<tr><td><kbd>0</kbd> to <kbd>9</kbd>, <kbd>.</kbd></td><td>Type the amount in the payment</td></tr>
+<tr><td><kbd>Backspace</kbd> and <kbd>Delete</kbd></td><td>Take off the last number, or clear all</td></tr>
+<tr><td><kbd>Enter</kbd> in the payment</td><td>Complete sale</td></tr><tr><td><kbd>Esc</kbd> in the payment</td><td>Back to the cart</td></tr></table>
+<p>F4 and F8 can be changed in <a href="#shortcut-keys">Shortcut Keys</a>.</p>
+<h2>Step by step</h2>
+<h3>Sell something</h3>
+<ol><li>Scan each item, or click its card.</li><li>Change the quantity if needed.</li><li>Click <b>PROCEED</b>.</li><li>Scan the loyalty card, or click <b>No loyalty card</b>.</li><li>Type the money you received. Look at <b>Change</b>.</li><li>Click <b>Complete sale</b>. The drawer opens when the customer paid cash.</li><li>Click <b>Print receipt</b>, give the change, and press <kbd>Enter</kbd> for the next customer.</li></ol>
+<h3>Sell by the box</h3>
+<ol><li>Press <kbd>F4</kbd> or click <b>Box</b>.</li><li>Scan or click the item. It goes in as 1 box at the box price.</li></ol>
+<p>Or add it as a piece and click <b>Box</b> in the cart. You can sell 1 box and 3 loose pieces of the same item: that gives two lines.</p>
+<h3>Sell by weight</h3>
+<picture file="pos_weight.png" caption="Sold per kilo: type the weight, or click Pesos and type the money." />
+<ol><li>Click an item with /kg. The weight window opens.</li><li>Type the kilos, or click ¼, ½, 1, 2 or 5 kg.</li><li>The customer wants "₱50 worth"? Click <b>Pesos</b> and type 50. The system works out the weight.</li><li>Click <b>Set weight</b>.</li></ol>
+<h3>Give a discount</h3>
+<ol><li>Choose it in the discount list. It is taken off the whole subtotal.</li></ol>
+<h3>Give a special price</h3>
+<picture file="pos_special.png" caption="Special price: type the new total or the amount off." />
+<ol><li>Click <b>Special price</b>.</li><li>Choose <b>New total</b> or <b>Amount off</b> and type it. A warning shows when it is below cost.</li><li>Click <b>Apply</b>.</li><li>A cashier now asks an Admin to type their username and password.</li></ol>
+<p class="warn"><b>Do the special price last.</b> If the cart changes, the special price is taken away, because the Admin approved it for the old total.</p>
+<h3>Loyalty card</h3>
+<picture file="pos_loyalty.png" caption="Scan the card or search the customer. Then choose: add points or use points." />
+<ol><li>Scan the card, or type the name or mobile number.</li><li>Click <b>Add points</b> to collect, or <b>Use points</b> to pay with them.</li><li>For Use points: type how many. The rest is paid with cash or another method.</li></ol>
+<h3>GCash, Maya or a bank</h3>
+<ol><li>Choose it under <b>PAID WITH</b>, then click <b>Continue</b>.</li><li>Follow the window: the customer scans the QR code, you check the phone and type the reference number. See <a href="#payment-methods">Payment Methods</a>.</li></ol>
+<h3>Open the drawer to change a bill</h3>
+<ol><li>Press <kbd>F8</kbd> or click <b>Open drawer</b>. An Admin approves it.</li></ol>
+<h2>What you can type</h2>
+<table><tr><th>Box</th><th>Required</th><th>Allowed</th><th>Limits</th></tr>
+<tr><td>Search (POS)</td><td>No</td><td>Anything</td><td>60 characters.</td></tr>
+<tr><td>Quantity in pieces</td><td>Yes</td><td>Whole numbers</td><td>From 1 to the stock.</td></tr>
+<tr><td>Number of boxes</td><td>Yes</td><td>Whole numbers</td><td>From 1 to how many whole boxes are in stock.</td></tr>
+<tr><td>Weight</td><td>Yes</td><td>Numbers and a dot</td><td>At most 3 decimals (1 gram), up to the stock.</td></tr>
+<tr><td>Pesos (by weight)</td><td>Yes</td><td>Numbers and a dot</td><td>At most 2 decimals. At least worth 1 gram.</td></tr>
+<tr><td>Amount received</td><td>Yes</td><td>Numbers and a dot</td><td>At least the amount to pay. 9 digits and 2 decimals.</td></tr>
+<tr><td>Special price</td><td>Yes</td><td>Numbers and a dot</td><td>Lower than the total now, and the new total more than zero.</td></tr>
+<tr><td>Points to use</td><td>Yes</td><td>Numbers and a dot</td><td>At most the points of the customer, and at most the total.</td></tr>
+<tr><td>Supervisor username and password</td><td>Yes</td><td>The login of an Admin or the Superadmin</td><td>A wrong password counts like at the login.</td></tr></table>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>No item matches.</td><td>Nothing has this name or barcode, or it has no stock or price.</td><td>Check the stock in Inventory.</td></tr>
+<tr><td>Nothing to sell yet. Items with no stock are hidden.</td><td>No item has stock and a price.</td><td>Send a delivery to inventory and set the prices.</td></tr>
+<tr><td>Pick the item from the list.</td><td>More than one item matches.</td><td>Click the right card.</td></tr>
+<tr><td>That item is out of stock.</td><td>The last one was just sold, or it has no price.</td><td>Check Inventory.</td></tr>
+<tr><td>Only ... pcs in stock. / Only ... in stock.</td><td>You want more than there is.</td><td>Sell less. If there really is more on the shelf, an Admin can correct the stock.</td></tr>
+<tr><td>Box: scan or tap the item to sell one box.</td><td>Box mode is on.</td><td>Scan the item.</td></tr>
+<tr><td>This item is not sold by the box.</td><td>It has no box size.</td><td>Sell it per piece.</td></tr>
+<tr><td>No box price yet for ... . An Admin can set it in Inventory.</td><td>It has a box size but no box price.</td><td>Ask an Admin.</td></tr>
+<tr><td>Special price removed: the cart changed. / Special price removed: the total changed.</td><td>The approval was for the old total.</td><td>Ask for the special price again.</td></tr>
+<tr><td>Not with a discount / Not with a special price</td><td>Only one of the two can be used.</td><td>Take off the other one first.</td></tr>
+<tr><td>Remove everything from the current sale?</td><td>You clicked Clear all.</td><td>Yes empties the cart.</td></tr>
+<tr><td>There is an unfinished sale. Leave and discard it?</td><td>You want to leave with items in the cart.</td><td>No goes back to finish it.</td></tr>
+<tr><td>That amount is less than 1 gram's worth.</td><td>The peso amount is too small.</td><td>Type a higher amount.</td></tr>
+<tr><td>Type the new total or the amount to take off. / The special price must be lower than the current total. / The new total must be more than zero.</td><td>The special price is empty or not possible.</td><td>Type another amount.</td></tr>
+<tr><td>Enter the supervisor's username and password.</td><td>A box is empty.</td><td>The Admin types both.</td></tr>
+<tr><td>Invalid username or password.</td><td>The login is wrong. The system does not say which part.</td><td>Type it again. After 3 wrong ones there is a waiting time.</td></tr>
+<tr><td>Only an Admin or the Superadmin can approve ... .</td><td>This is a cashier's login.</td><td>Call an Admin.</td></tr>
+<tr><td>This account is locked. / This account is disabled.</td><td>The Admin's account cannot be used now.</td><td>Ask another Admin, or the Superadmin.</td></tr>
+<tr><td>No customer found for '...'.</td><td>No customer has this name, number or card.</td><td>Check the spelling, or click No loyalty card.</td></tr>
+<tr><td>Paying with points turns off the discount or special price on this sale. Continue?</td><td>Points and discounts do not go together.</td><td>Ask the customer which one is better.</td></tr>
+<tr><td>The amount received is less than the total.</td><td>Not enough money was typed.</td><td>Type the right amount.</td></tr>
+<tr><td>The price of ... just changed to ... .</td><td>An Admin changed the price while the item was in the cart.</td><td>The cart is updated. Tell the customer the new price.</td></tr>
+<tr><td>The cart was updated. Check it and try again.</td><td>A price or the stock changed during the payment.</td><td>Look at the cart and click PROCEED again.</td></tr>
+<tr><td>That discount is no longer active. Pick it again.</td><td>The discount was turned off.</td><td>Choose another one.</td></tr>
+<tr><td>This ... reference number was already used on receipt ... . Check the customer's confirmation again.</td><td>This payment already paid for another sale.</td><td>Do not give the items. Ask for the new confirmation.</td></tr>
+<tr><td>This payment method is no longer available. Choose another one.</td><td>It was turned off.</td><td>Choose another one.</td></tr>
+<tr><td>Could not reach the database. / The sale could not be saved: ...</td><td>The connection to the main PC was lost. Nothing was saved.</td><td>Check the network and click Complete sale again. It is never saved twice.</td></tr>
+<tr><td>Not printed. ...</td><td>The printer is off, has no paper, or is not connected. The text says which.</td><td>Fix it and click Print receipt again. The sale is safe.</td></tr>
+<tr><td>Printer ready, paper is in.</td><td>The printer answered.</td><td>Print.</td></tr>
+<tr><td>The cash drawer did not open: ...</td><td>The drawer did not answer.</td><td>Check the cable, or use the key of the drawer.</td></tr></table>
+<h2>Behind the screen</h2>
+<h3>How the total is worked out</h3>
+<table><tr><th>Step</th><th>Example</th></tr>
+<tr><td>Subtotal: all lines together</td><td>₱1,000.00</td></tr><tr><td>Minus the discount, 10%</td><td>- ₱100.00</td></tr><tr><td>TOTAL</td><td>₱900.00</td></tr>
+<tr><td>VAT inside it: 900 x 12 / 112</td><td>₱96.43</td></tr><tr><td>VATable sales: 900 - 96.43</td><td>₱803.57</td></tr></table>
+<h3>What is saved with one sale</h3>
+<table><tr><th>Table</th><th>What is written</th></tr>
+<tr><td>sales</td><td>Receipt number, cashier, totals, discount, VAT, payment, customer and points</td></tr>
+<tr><td>sale_items</td><td>Each item with its name, quantity, price and real cost at that moment</td></tr>
+<tr><td>products</td><td>The stock goes down</td></tr><tr><td>delivery_items</td><td>What is left of the oldest delivery goes down</td></tr>
+<tr><td>inventory_movements</td><td>"Sold", with the stock after it</td></tr>
+<tr><td>customers and points_ledger</td><td>The points, when there was a card</td></tr></table>
+<p>All of this is one transaction: everything is saved, or nothing. So the stock can never go down without a sale.</p>
+<h3>What is written in the Audit Trail</h3>
+<p>Each sale, special prices with who approved them, points, wrong approval logins, and opening the drawer without a sale.</p>
+<h2>Questions and answers</h2>
+<h3>What if two cashiers sell the last piece at the same time?</h3>
+<p>Only the first one gets it. The database locks the product while a sale is saved (<code>FOR UPDATE</code>). The second cashier sees how many are left.</p>
+<h3>What if the cashier clicks Complete sale two times?</h3>
+<p>It is saved once. Each checkout has its own secret code. When the same code comes again, the system gives back the sale that is already there.</p>
+<h3>What if the power goes out during a sale?</h3>
+<p>Before "Sale complete" nothing is saved, so sell it again. After it, the sale is safe and you can print the receipt in the Sales Report.</p>
+<h3>Can a cashier change a price?</h3>
+<p>No. They can only choose a discount from the list. A special price needs an Admin. And while saving, the system reads the prices again from the database.</p>
+<h3>Why is the VAT not added to the total?</h3>
+<p>The price on the shelf already includes it. The receipt only shows how much of the total is VAT.</p>
+<h3>Is this an official receipt of the BIR?</h3>
+<p>No. It is a sales receipt, and it says so: "THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX." Official invoices need a registration at the BIR.</p>
+<h3>What does OR-2027-000001 mean?</h3>
+<p>The year and the number of the sale in that year. It starts at 1 again each year.</p>
+<h3>Can I still sell without internet?</h3>
+<p>Yes. The laptops only need the shop's own network to reach the main PC. Internet is only for things like emailed unlock codes.</p>
+<h2>The code</h2>
+<h3>What happens when a sale is completed</h3>
+<ol><li><code>OnSearchEnter</code> finds the scanned item and <code>AddToCart</code> adds it with the rules of PosCart.vb.</li><li><code>UpdateTotals</code> works out the amounts with <code>PosMath.Compute</code>.</li><li><code>OnProceed</code> asks for the loyalty card and opens the payment.</li><li><code>DoComplete</code> sends everything to <code>CompleteSale</code> in PosData.vb.</li><li><code>CompleteSale</code> checks it all again and saves in one transaction.</li><li><code>FinishSale</code> opens the drawer, shows the change and the receipt.</li><li><code>PrintReceipt</code> in ReceiptRenderer.vb prints it.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/Process/PosForm.vb"></div>
+<div data-file="Forms/Process/PosDialogs.vb"></div>
+<div data-file="Forms/Process/LoyaltyDialogs.vb"></div>
+<div data-file="Controls/PosControls.vb"></div>
+<div data-file="Modules/PosCart.vb"></div>
+<div data-file="Modules/PosData.vb"></div>
+<div data-file="Modules/FifoCost.vb"></div>
+<div data-file="Controls/ReceiptRenderer.vb"></div>
+<div data-file="Modules/ReceiptRules.vb"></div>
+<div data-file="Modules/ReceiptDetailsData.vb"></div>
+<h3>Shared code that the POS also uses</h3>
+<table><tr><th>File</th><th>What the POS uses it for</th></tr>
+<tr><td><a href="#file/Modules/BoxAndWeightRules.vb">Modules/BoxAndWeightRules.vb</a></td><td>The rules for boxes and for stock</td></tr>
+<tr><td><a href="#file/Forms/FileMaintenance/PaymentDialogs.vb">Forms/FileMaintenance/PaymentDialogs.vb</a></td><td>The window for GCash and other payments</td></tr>
+<tr><td><a href="#file/Modules/SmsService.vb">Modules/SmsService.vb</a></td><td>The thank-you text message</td></tr></table>

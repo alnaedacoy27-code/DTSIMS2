@@ -37,7 +37,18 @@ Public Module Permissions
     ''' The modules the phone app is built on. They follow the Mobile App switch: giving a person (or a role) the
     ''' Mobile App also gives these, and taking it away removes them, so nobody can sign in to an app that does nothing.
     ''' </summary>
-    Public ReadOnly MobileLinked As String() = {"products", "delivery"}
+    Public ReadOnly MobileLinked As String() = {"products", "delivery", "suppliers"}
+
+    ''' <summary>The names as a person would write them: "Products, Delivery Management and Suppliers".</summary>
+    Public Function JoinNames(names As IList(Of String)) As String
+        If names Is Nothing OrElse names.Count = 0 Then Return ""
+        If names.Count = 1 Then Return names(0)
+        Dim sb As New StringBuilder(names(0))
+        For i As Integer = 1 To names.Count - 2
+            sb.Append(", ").Append(names(i))
+        Next
+        Return sb.Append(" and ").Append(names(names.Count - 1)).ToString()
+    End Function
 
     ''' <summary>The roles whose access can be changed.</summary>
     Public ReadOnly EditableRoles As String() = {"admin", "cashier"}

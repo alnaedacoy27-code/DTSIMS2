@@ -1,0 +1,509 @@
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Program.cs
+The start of the mobile server. Windows runs this file when the service starts. Read it from top to bottom:
+1. It says where its files are, and that it may run as a Windows service called `DarwinMobileServer`.
+2. It reads `appsettings.Local.json` (database login, sign-in key, port). Setup makes that file.
+3. It adds the services, such as `AuthService` and `ProductService`, so the controllers can ask for them.
+4. It limits log-in tries: at most 10 in one minute from one phone.
+5. It refuses to start when the sign-in key is missing or too short.
+6. `app.Use(...)` is the gate. Every request with a log-in passes here. It looks if the session still goes on and loads the user as they are NOW. When something is not right the request stops here.
+7. `app.Run()` starts listening.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/MobileSessionCleaner.cs
+A small worker that runs all day. Phones that closed the app never say goodbye, so this closes their sessions.
+
+### MobileSessionCleaner.ExecuteAsync
+Every minute it closes the sessions that were quiet for 5 minutes. It goes on until the server stops.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Controllers/AppControllerBase.cs
+What all controllers of the phone share. A controller is the part that receives a request from the phone and gives the answer.
+
+### AppControllerBase.CurrentUserId
+The number of the user who sent this request. 0 when nobody is signed in.
+### AppControllerBase.NoAccess
+The answer "403, not allowed", with the message that the phone shows.
+### AppControllerBase.HasAccess
+May this user use this module?
+1. Nobody signed in: no.
+2. Reads the permissions from the database, again for every request. So a change on the PC works at once.
+3. The Mobile App permission must be on, and the module's own permission too.
+### AppControllerBase.Approve
+Decides who approves a price change.
+1. The price did not change: nothing to approve.
+2. You are an Admin or the Superadmin: you approve it yourself.
+3. Otherwise it checks the Admin login that came along. Wrong login: it gives back the "not allowed" answer. Right: `approver` becomes the Admin's name, for the Audit Trail.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Controllers/DatabaseTestController.cs
+Answers the question "can the server reach its database?". The Test button on the phone uses it, and so does Setup. It works without a log-in, so it only says Connected or Error and nothing more.
+
+### DatabaseTestController.TestConnection
+Gives the answer. It remembers the last answer for 5 seconds, so many phones asking together do not open many connections. `Gate` lets one at a time check.
+### DatabaseTestController.CanConnect
+Really opens the database once. When that fails it writes the reason in the server's own log, not in the answer.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Controllers/DeliveriesController.cs
+Receives everything the phone asks about deliveries. Each method checks the Delivery permission first, and then lets `AuthService` do the work.
+
+### DeliveriesController.GetSuppliers
+The list of suppliers for the box "Supplier".
+### DeliveriesController.GetBatches
+The list of deliveries: all, drafts or sent.
+### DeliveriesController.GetBatch
+One delivery with its items. "Batch not found." when it was deleted.
+### DeliveriesController.GetLastPrice
+What this supplier charged last time for this item. `mode=kilo` looks only at items bought by weight.
+### DeliveriesController.CreateBatch
+Starts a new draft. Gives back its number.
+### DeliveriesController.UpdateBatch
+Changes the supplier or the date of a draft.
+### DeliveriesController.DeleteBatch
+Deletes a draft. A sent delivery cannot be deleted.
+### DeliveriesController.SaveItem
+Saves one item of a delivery.
+1. Bought by weight: first looks if the numbers make sense, so you get a clear message.
+2. Looks who approves the price, when the supplier's price changed.
+3. Saves the line.
+### DeliveriesController.RemoveItem
+Takes one item off a draft.
+### DeliveriesController.SendBatch
+Sends the draft to inventory. The stock goes up.
+### DeliveriesController.Problem
+Turns the result of the work into an answer: the right code (404, 409, 400...) and the message that the phone shows.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Controllers/LiveController.cs
+Answers "did anything change?". The phone asks this every 5 seconds and only loads a screen again when something really changed.
+
+### LiveController.Changes
+Reads `change_log`, the same list the laptops use.
+1. `since` is the last number the phone saw. The answer gives the newest number (`top`).
+2. It also gives the names of the tables that changed in between.
+3. Is `top` smaller than `since`? Then the database was restored, and `*` means "load everything again".
+### LiveController.Stamp
+An older way to ask the same thing. Only kept for phones that still have an old app.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Controllers/ProductsController.cs
+Receives everything the phone asks about products, categories and the numbers on Home.
+
+### ProductsController.GetProducts
+One page of the product list, with the search, category and stock filter. At most 100 items at once.
+### ProductsController.GetProduct
+One product with its last 30 stock movements.
+### ProductsController.CreateProduct
+Adds a product and gives it back as it was saved, with its barcode.
+### ProductsController.UpdateProduct
+Saves the changes of a product.
+### ProductsController.ChangeBoxPrice
+Changes the price of a box. An Admin or the Superadmin must approve it, always. When the price is not higher than the cost it asks first ("AT_OR_BELOW_COST").
+### ProductsController.GetCategories
+All categories with how many products each one has.
+### ProductsController.CreateCategory
+Adds a category.
+### ProductsController.GetDashboardSummary
+The numbers on Home. You only get the stock numbers with the Products permission, and the delivery numbers with the Delivery permission. The Dashboard permission gives both.
+### ProductsController.Fail
+Turns the result of the work into an answer with the right code and message.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Controllers/SuppliersController.cs
+Receives everything the phone asks about suppliers. Deleting a supplier is only possible on the PC.
+
+### SuppliersController.List
+The suppliers, with or without a search.
+### SuppliersController.Get
+One supplier with its last 5 deliveries.
+### SuppliersController.Create
+Adds a supplier.
+### SuppliersController.Update
+Saves the changes of a supplier.
+### SuppliersController.Fail
+Turns the result of the work into an answer with the right code and message.
+### SuppliersController.HasAccess
+Checks the Suppliers permission, for every request.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/AuthController.cs
+Receives the log-in and the unlock code. These are the few requests that work without being signed in, so they have the limit of 10 tries a minute.
+
+### AuthController.RequestUnlock
+Asks for an unlock code by text or email.
+### AuthController.ConfirmUnlock
+Checks the code that was typed.
+### AuthController.Login
+Signs a phone in.
+1. Checks the username and password.
+2. Checks if this person may use the app. If not, it writes LOGIN_DENIED in the Audit Trail and stops.
+3. Records a session, so User Monitoring shows the phone. Without a session it does not let you in.
+4. Makes a token. A token is like an entrance ticket: the phone shows it with every request. It works for 8 hours and is signed with the secret key, so nobody can make a false one.
+5. Gives the token, your name and your permissions to the phone.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/AuthService.cs
+The biggest file of the server. It started with the log-in and now also does the product list, the Dashboard and all deliveries. The deliveries follow the same rules as `Modules/DeliveryData.vb` on the PC.
+
+### .BatchResult
+The possible results when something is done with a delivery. The controller turns each one into a message.
+### AuthService.Login
+Checks a username and password.
+1. Reads the account. Unknown name: "Invalid username or password."
+2. Is the account waiting after wrong passwords? The same message, so nobody can find out which usernames exist.
+3. Wrong password: counts it. Every 3 wrong ones start a wait.
+4. Right password: now it may say that the account is disabled or locked.
+5. All good: sets the count back to 0, saves the time and writes LOGIN in the Audit Trail.
+### AuthService.GetFullName
+The full name of a user, for "approved by ..." in the Audit Trail.
+### AuthService.VerifySupervisor
+Checks the login of an Admin who approves a price change. It does not sign the Admin in. A wrong password counts the same as at the log-in, so nobody can guess here either.
+### AuthService.AuditApproval
+Writes a failed approval in the Audit Trail (OVERRIDE_FAILED).
+### AuthService.GetPermissions
+What this user may open. A setting for the person goes before the setting of the role. The Superadmin always gets everything. `COALESCE(a, b, 0)` means: take a, if it is empty take b, otherwise 0.
+### AuthService.LogAccessDenied
+Writes in the Audit Trail that someone had the right password, but may not use the app.
+### AuthService.WriteAudit
+Writes one log-in line in the Audit Trail. If that fails, the log-in goes on.
+### AuthService.GetProducts
+One page of products. First it counts all that match, then it reads only this page (`LIMIT` and `OFFSET`).
+### AuthService.GetSummary
+Counts all products, the low ones and the ones that are out.
+### AuthService.BuildWhere
+Makes the WHERE part of the SQL from the filters. The words you type are never put in the SQL itself. They go in as `@search`.
+### AuthService.AddFilterParams
+Fills in the `@search` and `@categoryId` from `BuildWhere`.
+### AuthService.GetProduct
+One product with its last 30 stock movements.
+### AuthService.GetCategories
+All categories with the number of products. `LEFT JOIN` also keeps categories without products.
+### AuthService.ReadProduct
+Turns one row of the database into a product.
+### AuthService.StatusOf
+"out" when nothing is left, "low" when it is at or under the alert, otherwise "in".
+### AuthService.GetDashboardSummary
+Counts the five numbers for Home in one question to the database. A number you may not see stays empty, and the phone leaves that tile out.
+### AuthService.OpenDb
+Opens a connection to the database.
+### AuthService.MakeCmd
+Makes a SQL command and fills in its `@` values.
+### AuthService.Exec
+Runs a SQL command that changes something. Gives back how many rows changed.
+### AuthService.Scal
+Runs a SQL command that gives one value.
+### AuthService.Str
+Reads a text that may be empty.
+### AuthService.RecalcTotals
+Adds up the lines of a delivery again and saves the total cost and expected profit.
+### AuthService.IsDraft
+Is this delivery still a draft? `FOR UPDATE` locks the row, so nobody else can send it while you are changing it.
+### AuthService.BatchExists
+Does this delivery exist? Used to tell "already sent" and "not found" apart.
+### AuthService.AuditDelivery
+Writes one delivery line in the Audit Trail, with the device "Mobile API".
+### AuthService.GetSuppliers
+The suppliers for the box "Supplier" of a new delivery.
+### AuthService.GetBatches
+The list of deliveries, drafts first. At most 300.
+### AuthService.GetBatchDetail
+One delivery: first the top part, then all its items.
+### AuthService.ReadLastPrice
+Reads what this supplier charged last time. Items bought by weight are only compared with items bought by weight.
+### AuthService.GetLastSupplierPrice
+The same, for the phone's item window.
+### AuthService.CreateDeliveryBatch
+Starts a draft.
+1. A date in the future is refused.
+2. Finds the highest number of that year and adds 1: DEL-2027-0001.
+3. Did someone take that number a moment ago? Error 1062 means "already there". Then it tries the next one, at most 5 times.
+4. Error 1452 means the supplier was deleted.
+### AuthService.UpdateDeliveryBatch
+Changes the supplier or the date, but only while it is a draft.
+### AuthService.DeleteDeliveryBatch
+Deletes a delivery that was not sent yet.
+### AuthService.SaveDeliveryItem
+Saves one item in a draft. The same rules as on the PC.
+1. Checks every number again. The phone already did, but the server never just believes it.
+2. Works out the pieces, the cost of one piece, the cost of the line and the profit.
+3. Starts a transaction: everything is saved, or nothing.
+4. Compares the cost with what this supplier charged last time. Is it different? Then it must be confirmed and approved.
+5. Is the item already in this delivery? Then that line changes. Otherwise it adds a line.
+6. An approved price change is written in the Audit Trail (PRICE_CHANGE).
+### AuthService.RemoveDeliveryItem
+Takes one line off a draft and adds the totals up again.
+### AuthService.SendDeliveryBatch
+Puts a delivery into inventory. This is the most important method of the phone.
+1. Locks the delivery and checks that it is still a draft.
+2. Reads the lines. No lines, or a line without selling price: it stops.
+3. For each item: the stock goes up, and the new cost and selling price are saved on the product.
+4. Writes each change in `inventory_movements`, with the stock after it.
+5. What was over, damaged or wrong goes off the stock again at once. Only old deliveries still have this.
+6. Marks the delivery as sent, with who and when.
+7. `Commit` saves everything together. If one step fails, `Rollback` puts everything back.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/BoxAndWeightRules.cs
+The math and rules for buying by the kilo and selling by the box. The same as `Modules/BoxAndWeightRules.vb` on the PC. No database here, so it is easy to test.
+
+### WeightCost.LineCost
+Kilos times the price of one kilo, rounded to the centavo.
+### WeightCost.UnitCost
+What one piece costs: the whole amount divided by the pieces, with 4 decimals. Example: 72 kg at ₱60 is ₱4,320. With 10 pieces, one piece costs ₱432.
+### WeightCost.Problem
+Looks at the pieces, the kilos and the price, and says what is wrong. Empty text means all good.
+### PriceLockRules.Kind
+"kilo" for an item bought by weight, "each" for the rest.
+### PriceLockRules.ComparedValue
+What the price lock compares: the price of one kilo, or the cost of one piece. Never one with the other.
+### BoxRules.SizeProblem
+Says what is wrong with a box size. It must be a whole number of at least 2, and only for items sold per piece.
+### BoxRules.PriceProblem
+Says what is wrong with a box price. It may not be more than the same pieces bought one by one.
+### BoxRules.AtOrBelowCost
+True when you would earn nothing on a box. Then the system asks first.
+### BoxRules.DearerThanPieces
+True when the box now costs more than its pieces. This happens when the piece price was lowered later.
+### BoxRules.SizeToSave
+Which box size to save. 0 means "not sold by the box". Nothing sent means "keep the old one".
+### BoxRules.SizeChanged
+True when the box size was added, taken away or changed.
+### BoxRules.MovedMeanwhile
+True when someone else changed the box size or box price while you were typing. Then nothing is saved.
+### BoxRules.AuditText
+Makes the sentence for the Audit Trail.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/ChangeSignal.cs
+Tells the laptops and phones that something changed.
+
+### ChangeSignal.Send
+Adds one row to `change_log` with the name of the table. The laptops see it within a second. An error here is ignored, because the screens also load again by themselves later.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/CurrentUser.cs
+Loads the user again for every request. So when you disable someone on the PC, their phone stops at once.
+
+### CurrentUserService.Load
+Reads the role, and whether the account is active and not locked. Gives nothing when the user was deleted.
+### SessionGate.Decide
+Decides if a request may go on. Nothing = yes. 401 = sign in again. 503 = the database could not be read, try again. It never lets someone in when it cannot check.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/MobileAccess.cs
+Who may use the phone app.
+
+### MobileAccess.IsSuperadmin
+True for the Superadmin.
+### MobileAccess.CanUseApp
+1. The Superadmin always may.
+2. Others need the Mobile App permission.
+3. And they need Products or Delivery Management. Only Suppliers is not enough to sign in.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/PasswordHasher.cs
+Turns a password into a hash and checks it. The same as on the PC, so one password works on both.
+
+### PasswordHasher.Hash
+Makes a hash. The salt is a piece of random text, so two people with the same password still get a different hash. Doing it 120,000 times makes guessing very slow.
+### PasswordHasher.Verify
+Makes the hash of what you typed, with the same salt, and compares the two. `FixedTimeEquals` always takes the same time, so the time says nothing about the password.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/PriceApproval.cs
+When a supplier's price change must be approved.
+
+### PriceApproval.IsApproverRole
+Only an Admin or the Superadmin.
+### PriceApproval.Differs
+True when two costs are really different. A difference smaller than half of 0.0001 does not count.
+### PriceApproval.NeedsApproval
+An approval is needed when the cost is not what the supplier charged last time, and also not what was already approved on this line. The first delivery from a supplier never needs one.
+### PriceApproval.KeptValue
+The cost that was already approved on this line. Gives nothing when you changed between per piece and by weight.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/ProductService.cs
+Adds and changes products and categories for the phone, with the same rules as the PC.
+
+### .ProductResult
+The possible results when a product is saved.
+### .BoxPriceResult
+The possible results when a box price is changed.
+### ProductService.CreateProduct
+Adds a product.
+1. Checks the name, size, barcode, alert and box size.
+2. Looks if the category still exists, if the same product is already there, and if the barcode is free.
+3. No barcode? Then it makes one. If another laptop just took that number it tries again, at most 8 times.
+4. Saves it and writes ADD in the Audit Trail.
+### ProductService.UpdateProduct
+Saves the changes of a product.
+1. Reads how it is now.
+2. Per piece and per kilo may only change when the item has no stock, deliveries or sales. 10 pieces must never become 10 kg.
+3. Checks the category, the name and the barcode.
+4. A different box size clears the box price, because the old price no longer fits.
+5. Writes EDIT in the Audit Trail with what changed.
+### ProductService.ChangeBoxPrice
+Changes the box price after an Admin approved it.
+1. Locks the product.
+2. Did someone change it meanwhile? Then it saves nothing and says so.
+3. Checks the price. Is it not higher than the cost? Then it asks first.
+4. Saves it and writes PRICE_CHANGE in the Audit Trail.
+### ProductService.CreateCategory
+Adds a category. It looks at the real table first, so it knows the longest name that fits.
+### ProductService.Label
+The name and the size together, for messages.
+### ProductService.PiecesInABox
+"50 pieces in a box", for the Audit Trail.
+### ProductService.Peso
+Writes an amount like ₱1,250.00.
+### ProductService.Check
+Tidies the text boxes and says what is wrong. Nothing means all good.
+### ProductService.NewBarcode
+Makes the next barcode of the shop: it finds the highest one, adds 1 and puts the check digit behind it. Barcodes of factories are not counted.
+### ProductService.Audit
+Writes one line in the Audit Trail, with the device "Mobile API".
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/SessionController.cs
+Receives the messages that are only for User Monitoring: I am still here, I opened this screen, I sign out.
+
+### SessionController.Heartbeat
+"I am still here." The gate in `Program.cs` already saved the time, so there is nothing more to do.
+### SessionController.SetModule
+Saves which screen the person is on.
+### SessionController.Logout
+Ends the session and writes LOGOUT in the Audit Trail.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/SessionService.cs
+Keeps track of which phones are signed in. It uses the same table as the PC, `user_sessions`.
+
+### .SessionState
+Active = goes on. Ended = someone ended it. Missing = there is no such session. Error = the database could not be read.
+### SessionService.Open
+Opens a connection to the database.
+### SessionService.StartSession
+Records a new session after a log-in. Gives nothing when that failed, and then you are not let in.
+### SessionService.EndOtherPhones
+One account works on one phone. When you log in on a new phone, the old phone is signed out. The PC stays signed in.
+### SessionService.Touch
+Runs with every request.
+1. Was the session seen in the last 10 seconds? Then it only reads, which is faster.
+2. Otherwise it saves the time now.
+3. Was the session closed only because the phone was asleep? Then it opens again.
+4. Did an administrator end it? Then it says Ended.
+### SessionService.SetModule
+Saves which screen is open, and writes OPEN in the Audit Trail. Home is not written.
+### SessionService.EndSession
+Closes one session.
+### SessionService.ExpireStale
+Closes the sessions of phones that were quiet too long. The log-out time becomes the last time they were seen.
+### SessionService.Audit
+Writes one line in the Audit Trail.
+### SessionService.Run
+Runs a SQL command and gives back how many rows changed.
+### SessionService.Trim
+Cuts a text that is too long for the database.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/SupplierService.cs
+Adds and changes suppliers for the phone, with the same rules as the PC.
+
+### .SupplierResult
+The possible results when a supplier is saved.
+### SupplierService.List
+The suppliers, with how many branches and deliveries each one has. At most 500.
+### SupplierService.Get
+One supplier and its last 5 deliveries.
+### SupplierService.Read
+Turns one row of the database into a supplier.
+### SupplierService.Create
+Adds a supplier. First it checks the boxes, then if this company is already at this address, then if the number belongs to someone else.
+### SupplierService.Update
+The same checks, and then it saves the changes.
+### SupplierService.DuplicateAddress
+The answer "this company is already saved at this address".
+### SupplierService.Check
+Tidies all boxes and says what is wrong. Nothing means all good.
+### SupplierService.Tidy
+Takes away spaces at the sides and double spaces.
+### SupplierService.TidyAddress
+Tidies an address that was copied from Google Maps or a message: a new line becomes a comma, and curly quotes become straight ones.
+### SupplierService.EscapeLike
+Makes search text safe. In SQL `%` and `_` mean "anything". This makes them normal signs.
+### SupplierService.NumberOwner
+Who already has this mobile number? One number belongs to one person. The same person may work for more companies.
+### SupplierService.NumberTaken
+The answer "this is already the number of ...".
+### SupplierService.AddressTaken
+Is this company already saved at this address?
+### SupplierService.Audit
+Writes one line in the Audit Trail.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/TextLimits.cs
+The longest text for each box. The same numbers are on the PC and on the phone.
+
+### TextLimits.Problem
+Gives a message when the text is too long.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/Units.cs
+The rules for pieces and kilos. The same as the `Units` module on the PC.
+
+### Units.Normalize
+Everything that is not "kilo" counts as "piece".
+### Units.IsKilo
+True for an item sold per kilo.
+### Units.Number
+Writes a quantity without extra zeros: 2.5 and not 2.500.
+### Units.Format
+Writes a quantity with its unit: "12 pcs", "1 pc" or "2.5 kg".
+### Units.Round
+Rounds pieces to whole numbers and kilos to 3 decimals.
+### Units.IsValidPrice
+A price must be above zero, at most 9,999,999.99, and have at most 2 decimals.
+### Units.LineTotal
+Quantity times price, rounded to the centavo.
+### Units.Problem
+Says what is wrong with a quantity. Nothing means all good.
+### Units.ThresholdProblem
+Says what is wrong with a low stock alert. 0 is allowed and means no alert.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/UnlockRules.cs
+The rules and messages of the unlock code. The same as `Modules/UnlockRules.vb` on the PC.
+
+### UnlockRules.CodeText
+The text of the SMS or email.
+### UnlockRules.NormalizeChannel
+Turns what the phone sent into "sms" or "email".
+### UnlockRules.NewCode
+Makes a random code of 6 numbers.
+### UnlockRules.IsWellFormed
+True when it is exactly 6 numbers.
+### UnlockRules.CanResend
+A new code the same way: only after 2 minutes. The other way may be tried at once.
+### UnlockRules.CodeUsable
+Is the code still good: not too old, and fewer than 5 wrong tries?
+### UnlockRules.SentMessage
+"An unlock code was sent ...", for text or email.
+### UnlockRules.MissingContactMessage
+The message when the account has no email or no mobile number.
+### UnlockRules.WaitSecondsAfter
+How long you wait after this many wrong passwords: 1, 5, 10, 30 minutes, then 1 hour each time.
+### UnlockRules.WaitSecondsSql
+The same table of waits, written as SQL. So the database can count and set the wait in one step.
+
+## DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/UnlockService.cs
+Sends and checks the unlock code for the phone. The same as `Modules/UnlockService.vb` on the PC.
+
+### UnlockService.RequestCode
+Sends a code.
+1. Looks for the account. It must really be waiting after wrong passwords.
+2. Does it have an email or mobile number? Was a code sent less than 2 minutes ago?
+3. Makes a code and saves only its hash.
+4. Email goes out right away. A text goes in `sms_queue`, and the laptop with the modem sends it.
+5. Writes it in the Audit Trail, without the code.
+### UnlockService.ConfirmCode
+Checks the code. The try is counted first, so two tries at the same moment cannot pass the limit of 5. Right: the wait ends and the code is thrown away. `Thread.Sleep(500)` waits half a second, which makes guessing slow.
+### UnlockService.SendMail
+Sends one email through the email account of the shop. Gives back why it failed, but never the password.
+### UnlockService.Exec
+Runs a SQL command with its values.
+### UnlockService.Audit
+Writes one line in the Audit Trail.
+
+## MobileServerSetup/Build.ps1
+Only for the developer. It makes the folder `app` with the finished server, ready to install. Run it again after the server's code changed.
+
+## MobileServerSetup/Setup.ps1
+Installs or updates the mobile server on the main laptop. You start it with `Setup.cmd`. What it does:
+1. Asks Windows for administrator rights.
+2. Uses the database login that the PC system saved on this laptop. On a laptop that is not the main one it stops.
+3. Stops the old server and copies the new files to Program Files.
+4. Makes the Windows service. It starts with Windows, starts again after a crash, and runs with an account that can do very little.
+5. Makes a certificate for HTTPS, one time. Its fingerprint is what the phone asks you to compare.
+6. Writes the private settings file. Only Windows, administrators and the service can read it.
+7. Opens the firewall, but only for the shop's own network and Tailscale.
+8. Starts the service and tests if it can open the database.
+9. Shows the address and the fingerprint for the phones.

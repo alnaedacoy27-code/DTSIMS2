@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Darwin Trading Book</title>
+<style>
+:root{--maroon:#7f0000;--ink:#1d1a1a;--soft:#6a6262;--line:#e4dddb;--paper:#fff;--ground:#f5f3f1;--tint:#fbefee;--code:#faf8f7}
+*{box-sizing:border-box}html{scroll-padding-top:76px}
+body{margin:0;font:16px/1.6 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--ground)}
+a{color:var(--maroon)}button{font:inherit;cursor:pointer}:focus-visible{outline:2px solid var(--maroon);outline-offset:2px}
+header{position:fixed;inset:0 0 auto 0;height:60px;background:var(--maroon);color:#fff;display:flex;align-items:center;gap:16px;padding:0 20px;z-index:5}
+header b{font-size:18px;white-space:nowrap;width:264px}header b a{color:#fff;text-decoration:none}
+#q{flex:1;max-width:640px;min-width:0;height:38px;border:0;border-radius:8px;padding:0 14px;font:inherit}
+#menu{display:none;background:none;border:1px solid #ffffff80;color:#fff;border-radius:8px;height:38px;padding:0 12px}
+nav{position:fixed;top:60px;bottom:0;left:0;width:300px;overflow-y:auto;padding:12px 12px 40px;border-right:1px solid var(--line);background:var(--paper)}
+nav h2{font-size:13px;color:var(--soft);margin:16px 10px 4px;font-weight:600}
+nav a{display:block;padding:5px 10px;border-radius:6px;text-decoration:none;color:var(--ink);font-size:15px}
+nav a:hover{background:var(--ground)}nav a.on{background:var(--tint);color:var(--maroon);font-weight:600}nav a.todo{color:#9b9391}
+main{margin:60px 0 0 300px;padding:32px 40px 80px}#page{max-width:960px;margin:0 auto}
+h1{font-size:34px;line-height:1.2;margin:0 0 8px}h2{font-size:24px;margin:48px 0 10px;padding-top:12px;border-top:1px solid var(--line)}h3{font-size:18px;margin:28px 0 6px}
+p,ul,ol{max-width:74ch}li{margin:4px 0}.lead{font-size:18px;color:var(--soft);margin-top:0}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--paper);margin:12px 0;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border:1px solid var(--line)}th{background:#f1e7e5;font-weight:600}
+figure{margin:18px 0}img{max-width:100%;border:1px solid var(--line);border-radius:6px;display:block}figure img{cursor:zoom-in}#big{position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.85);overflow:auto;cursor:zoom-out;padding:16px;text-align:center}#big img{max-width:none;min-width:min(100%,900px);display:inline-block;background:#fff}@media print{#big{display:none}}figcaption{color:var(--soft);font-size:14px;margin-top:6px}
+.toc{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:20px 0}.toc a{display:inline-block;margin:3px 18px 3px 0}
+.warn{background:var(--tint);border:1px solid #ecd0cd;border-radius:8px;padding:10px 16px;margin:14px 0}
+kbd{border:1px solid #c9c0bd;border-bottom-width:2px;border-radius:5px;padding:1px 7px;font:14px "Segoe UI";background:#fff}
+code{font:14px Consolas,monospace;background:#efeae8;padding:1px 5px;border-radius:4px}
+details.f{background:var(--paper);border:1px solid var(--line);border-radius:8px;margin:12px 0}
+details.f>summary{cursor:pointer;padding:12px 16px;font-weight:600;overflow-wrap:anywhere}details.f>summary span{font-weight:400;color:var(--soft)}
+.fb{padding:0 16px 16px}.fb h4{margin:26px 0 4px;font-size:17px;overflow-wrap:anywhere}.fb h4 small{color:var(--soft);font-weight:400}
+.note{margin:4px 0 8px;white-space:pre-line}.auto{color:var(--soft)}
+pre{margin:6px 0;background:var(--code);border:1px solid var(--line);border-radius:6px;overflow-x:auto;font:13px/1.55 Consolas,monospace;padding:8px 0;tab-size:4}
+pre i{font-style:normal;display:inline-block;width:52px;padding-right:12px;text-align:right;color:#b0a7a4;user-select:none}
+.k{color:#7b1fa2}.s{color:#1b6e35}.c{color:#7a7270}mark{background:#ffe48a;color:inherit}
+.r{display:block;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px 16px;margin:8px 0;text-decoration:none;color:var(--ink)}.r:hover{border-color:var(--maroon)}
+.r small{color:var(--soft);display:block}.r div{font-size:15px;overflow-wrap:anywhere}.r code{white-space:pre-wrap}
+.pn{display:flex;justify-content:space-between;gap:12px;margin-top:56px;border-top:1px solid var(--line);padding-top:16px}
+.tools button{background:#fff;border:1px solid var(--line);color:var(--maroon);border-radius:8px;padding:6px 14px;margin-right:8px}
+@media(max-width:900px){header{padding:0 12px;gap:10px}header b{display:none}#menu{display:block}nav{transform:translateX(-100%);z-index:4}nav.open{transform:none;box-shadow:0 0 30px #0004}main{margin-left:0;padding:20px 16px 60px}h1{font-size:28px}}
+@media print{header,nav,.tools,.pn{display:none}main{margin:0;padding:0}body{background:#fff;font-size:11pt}pre{white-space:pre-wrap;font-size:8.5pt}h2,h3,h4{break-after:avoid}}
+</style></head><body>
+<header><button id="menu">Contents</button><b><a href="#start">Darwin Trading Book</a></b><input id="q" type="search" placeholder="Search a button, a message, or a word in the code" aria-label="Search the book"></header>
+<nav id="nav"></nav><main><div id="page"></div></main>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+const B=JSON.parse(document.getElementById('data').textContent),$=s=>document.querySelector(s),page=$('#page'),nav=$('#nav');
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const F={};B.files.forEach(f=>F[f.p]=f);const C={};B.chapters.forEach(c=>C[c.k]=c);
+const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const VB=new Set('Option Strict Explicit On Off Imports Public Private Friend Protected Shared ReadOnly Class Module Inherits Implements End Sub Function Property Get Set Return Dim As New If Then Else ElseIf AndAlso OrElse Not And Or Xor Is IsNot Nothing True False For Each In To Step Next While Do Loop Until Exit Continue Select Case Try Catch When Finally Throw Using With ByVal ByRef Optional ParamArray Overrides Overridable MyBase Me Const Enum Event RaiseEvent AddHandler AddressOf Async Await SyncLock TryCast DirectCast CType CInt CStr CObj Of Mod String Integer Decimal Boolean Long Single Double Object Byte Char Date DateTime WithEvents Handles Declare Lib Auto Structure Interface GetType Partial Default'.split(' '));
+const CS=new Set('using namespace public private protected internal static readonly const class interface enum record struct new return if else for foreach while do switch case break continue try catch finally throw await async var string int decimal bool long double object void null true false this base get set init is not and or in out ref import final late required extends implements with mixin on part abstract override dynamic when default yield typedef SELECT FROM WHERE INSERT INTO UPDATE DELETE CREATE TABLE ALTER function param foreach'.split(' '));
+function paint(line,lang){let o='',i=0;const cm=lang=='vb'?["'"]:lang=='sql'?['--','#']:lang=='ps1'?['#']:['//'];const K=lang=='vb'?VB:CS;
+ while(i<line.length){const ch=line[i];if(cm.some(c=>line.startsWith(c,i))){o+='<span class="c">'+esc(line.slice(i))+'</span>';break}
+  if(ch=='"'||(ch=="'"&&lang!='vb')){let j=i+1;while(j<line.length){if(line[j]=='\\'&&lang!='vb'){j+=2;continue}if(line[j]==ch){if(line[j+1]==ch&&lang=='vb'){j+=2;continue}break}j++}o+='<span class="s">'+esc(line.slice(i,j+1))+'</span>';i=j+1;continue}
+  const m=/^[A-Za-z_]\w*/.exec(line.slice(i,i+80));if(m){o+=K.has(m[0])?'<span class="k">'+m[0]+'</span>':m[0];i+=m[0].length;continue}o+=esc(ch);i++}return o}
+const codeHtml=(code,start,lang)=>'<pre>'+code.split('\n').map((l,n)=>'<span data-l="'+(start+n)+'"><i>'+(start+n)+'</i>'+paint(l,lang)+'</span>').join('\n')+'</pre>';
+const rich=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>');
+function fileBody(f){const lang=f.p.split('.').pop();let h=f.about?'<p class="note">'+rich(f.about)+'</p>':'',lines=s=>s.code.split('\n').length;
+ for(const s of f.s){const to=s.line+lines(s)-1;if(s.t=='m'){h+='<h4 id="m-'+s.line+'">'+esc(s.name=='New'?s.cls+' (when it opens)':s.name==s.cls?s.cls+' (when it is made)':s.name)+' <small>'+s.kind+(s.cls?' in '+esc(s.cls):'')+', lines '+s.line+' to '+to+'</small></h4>';
+   h+=s.note?'<p class="note">'+rich(s.note)+'</p>':s.doc?'<p class="note auto">'+esc(s.doc)+'</p>':''}
+  h+=codeHtml(s.code,s.line,lang)}return h}
+const count=f=>{const s=f.s[f.s.length-1];return s.line+s.code.split('\n').length-1};
+function fillFiles(root){root.querySelectorAll('[data-file]').forEach(d=>{const f=F[d.dataset.file],e=document.createElement('details');e.className='f';e.id='f-'+slug(f.p);e.dataset.p=f.p;
+  e.innerHTML='<summary>'+esc(f.p)+' <span>'+count(f)+' lines</span></summary><div class="fb"></div>';e.addEventListener('toggle',()=>openFile(e));d.replaceWith(e)})}
+function openFile(e){const b=e.querySelector('.fb');if(!b.innerHTML)b.innerHTML=fileBody(F[e.dataset.p])}
+function messagesPage(){const t=document.createElement('div');let n=0;for(const c of B.chapters){if(!c.h||c.k=='messages')continue;t.innerHTML=c.h;const ts=t.querySelectorAll('table.msgs');if(!ts.length)continue;n++;out+='<h2 id="'+c.k+'">'+esc(c.t)+'</h2>'+[...ts].map(x=>'<div class="scroll">'+x.outerHTML+'</div>').join('')}}
+let out='';
+function prevNext(k){const w=B.chapters.filter(c=>c.h),i=w.findIndex(c=>c.k==k);if(i<0)return'';const a=w[i-1],b=w[i+1];return'<div class="pn"><span>'+(a?'<a href="#'+a.k+'">Back: '+esc(a.t)+'</a>':'')+'</span><span>'+(b?'<a href="#'+b.k+'">Next: '+esc(b.t)+'</a>':'')+'</span></div>'}
+function library(){const g={};B.files.forEach(f=>(g[f.g]??=[]).push(f));let h='<h1>All the code</h1><p class="lead">Every code file of the system, as of '+B.made+'. Click a file to open it. Grey text is the note the code itself carries.</p>';
+ for(const k in g){h+='<h2>'+k+'</h2>'+g[k].map(f=>'<div data-file="'+esc(f.p)+'"></div>').join('')}return h}
+function show(){const raw=decodeURIComponent(location.hash.slice(1))||'start';nav.classList.remove('open');let k=raw,sub='';
+ if(raw.startsWith('file/')){const[p,w]=raw.slice(5).split('@');const f=F[p];if(!f)return;k='library';const ln=w&&/^\d+$/.test(w)?+w:w?(f.s.find(s=>s.name==w)||{}).line:0;
+  page.innerHTML='<p><a href="#library">All the code</a></p><h1 style="font-size:26px;overflow-wrap:anywhere">'+esc(p)+'</h1><p class="lead">'+f.g+', '+count(f)+' lines</p><div class="fb" style="padding:0">'+fileBody(f)+'</div>';
+  mark('library');const t=ln&&page.querySelector('[data-l="'+ln+'"]');if(t){t.style.background='#ffe48a';const h=document.getElementById('m-'+ln);(h||t).scrollIntoView({block:h?'start':'center'})}else scrollTo(0,0);return}
+ [k,sub]=raw.split('/');const c=C[k];
+ if(k=='library'&&B.files.length){page.innerHTML=library()}
+ else if(!c)return;
+ else if(!c.h)page.innerHTML='<h1>'+esc(c.t)+'</h1><p class="lead">This chapter is not written yet. Its code is already in <a href="#library">All the code</a>.</p>';
+ else{page.innerHTML=c.h;if(k=='messages'){out='';messagesPage();page.innerHTML+=out}
+  page.querySelectorAll('h2:not([id])').forEach(h=>h.id=slug(h.textContent));
+  page.querySelectorAll('table').forEach(t=>{if(!t.closest('.scroll')){const d=document.createElement('div');d.className='scroll';t.replaceWith(d);d.append(t)}});
+  const hs=[...page.querySelectorAll('h2')];if(hs.length>3){const d=document.createElement('div');d.className='toc';d.innerHTML=hs.map(h=>'<a href="#'+k+'/'+h.id+'">'+esc(h.textContent)+'</a>').join('');(page.querySelector('.lead')||page.querySelector('h1')).after(d)}
+  if(page.querySelector('[data-file]')){const d=document.createElement('div');d.className='tools';d.innerHTML='<button data-do="open">Open all the code</button><button data-do="close">Close all the code</button><button data-do="print">Print this chapter</button>';page.querySelector('[data-file]').before(d)}
+  page.insertAdjacentHTML('beforeend',prevNext(k))}
+ page.querySelectorAll('a[href^="#"]').forEach(a=>{const t=a.getAttribute('href').slice(1).split('/')[0];if(!C[t]&&!B.files.length)a.replaceWith(...a.childNodes)});
+ fillFiles(page);mark(k);const t=sub&&document.getElementById(sub);t?t.scrollIntoView():scrollTo(0,0)}
+function mark(k){nav.querySelectorAll('a').forEach(a=>{const on=a.getAttribute('href')=='#'+k;a.classList.toggle('on',on);if(on)a.scrollIntoView({block:'nearest'})})}
+let g='';nav.innerHTML=B.chapters.map(c=>(c.g!=g?'<h2>'+(g=c.g)+'</h2>':'')+'<a href="#'+c.k+'"'+(c.h?'':' class="todo" title="Not written yet"')+'>'+esc(c.t)+'</a>').join('')+(B.files.length?'<a href="#library">All the code</a>':'');
+if(!B.files.length)$('#q').placeholder='Search a button or a message';
+page.addEventListener('click',e=>{const d=e.target.dataset&&e.target.dataset.do;if(!d)return;if(d=='print'){print();return}page.querySelectorAll('details.f').forEach(x=>{x.open=d=='open';if(x.open)openFile(x)})});
+// ---- search: chapter sections first, then what the code pieces do, then the code lines
+const S=[];{const t=document.createElement('div');for(const c of B.chapters){if(!c.h)continue;t.innerHTML=c.h;let sec2=c.t,cur={k:c.k,c:c.t,h:c.t,id:'',x:''};S.push(cur);
+ for(const e of t.children){if(e.tagName=='H2'){sec2=e.textContent;cur={k:c.k,c:c.t,h:e.textContent,id:slug(e.textContent),x:''};S.push(cur)}
+  else if(e.tagName=='TABLE')for(const r of e.rows)if(r.cells[0].tagName=='TD')S.push({k:c.k,c:c.t+', '+sec2+(cur.h!=sec2?', '+cur.h:''),h:r.cells[0].textContent,id:cur.id,x:[...r.cells].slice(1).map(z=>z.textContent).join(' ')});else;
+  else if(e.tagName=='H3'){cur={k:c.k,c:c.t+', '+sec2,h:e.textContent,id:cur.id,x:''};S.push(cur)}
+  else cur.x+=' '+(e.children.length&&/^[OU]L$/.test(e.tagName)?[...e.children].map(z=>z.textContent).join(' '):e.textContent)}}}
+const hi=(s,ws)=>{let r=esc(s);for(const w of ws)r=r.replace(new RegExp('('+esc(w).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')(?![^<]*>)','gi'),'<mark>$1</mark>');return r};
+function snip(x,ws){x=x.replace(/\s+/g,' ').trim();const l=x.toLowerCase(),p=Math.max(0,Math.min(...ws.map(w=>{const i=l.indexOf(w);return i<0?1e9:i}))-70);return p>1e8?x.slice(0,200):(p?'... ':'')+x.slice(p,p+230)+(x.length>p+230?' ...':'')}
+function search(q){const ws=q.toLowerCase().split(/\s+/).filter(Boolean),all=s=>{s=s.toLowerCase();return ws.every(w=>s.includes(w))},ql=q.toLowerCase();let h='<h1>Search</h1>';
+ const a=S.filter(s=>all(s.h+' '+s.x+' '+s.c)).map(s=>({s,n:(s.h.toLowerCase().includes(ql)?5:0)+(all(s.h)?3:0)+((s.x.toLowerCase().includes(ql))?2:0)})).sort((x,y)=>y.n-x.n);
+ const m=[],l=[];for(const f of B.files){const lang=f.p;for(const s of f.s){if(s.t=='m'&&all(s.name+' '+(s.note||s.doc||'')))m.push([f,s]);if(ql.length>2&&l.length<400)s.code.split('\n').forEach((c,i)=>{if(c.toLowerCase().includes(ql))l.push([f,s.line+i,c.trim()])})}}
+ m.sort((x,y)=>(y[1].name.toLowerCase().includes(ql)-x[1].name.toLowerCase().includes(ql))||(!!y[1].note-!!x[1].note));
+ h+='<p class="lead">'+(a.length+m.length+l.length?'':'Nothing found for "'+esc(q)+'". Try one shorter word.')+'</p>';
+ const sec=(t,x,max,fn)=>{if(x.length)h+='<h2>'+t+' ('+x.length+(t=='Lines of code'&&x.length>=400?' or more':'')+')</h2>'+x.slice(0,max).map(fn).join('')+(x.length>max?'<p>Showing the first '+max+'. Type more words to narrow it.</p>':'')};
+ sec('In the chapters',a,40,({s})=>'<a class="r" href="#'+s.k+(s.id?'/'+s.id:'')+'"><small>'+esc(s.c)+'</small><b>'+hi(s.h,ws)+'</b><div>'+hi(snip(s.x,ws),ws)+'</div></a>');
+ sec('Pieces of code',m,30,([f,s])=>'<a class="r" href="#file/'+f.p+'@'+s.line+'"><small>'+esc(f.p)+'</small><b>'+hi(s.name,ws)+'</b><div>'+hi(snip(s.note||s.doc||'',ws),ws)+'</div></a>');
+ sec('Lines of code',l,60,([f,n,c])=>'<a class="r" href="#file/'+f.p+'@'+n+'"><small>'+esc(f.p)+', line '+n+'</small><code>'+hi(c.slice(0,240),[ql])+'</code></a>');
+ page.innerHTML=h;mark('');scrollTo(0,0)}
+let tm;$('#q').addEventListener('input',e=>{clearTimeout(tm);tm=setTimeout(()=>{const q=e.target.value.trim();q.length>1?search(q):q?0:show()},200)});
+page.addEventListener('click',e=>{const a=e.target.closest('a.r');if(a&&a.getAttribute('href')=='#'+decodeURIComponent(location.hash.slice(1))){e.preventDefault();show()}});
+$('#menu').onclick=()=>nav.classList.toggle('open');addEventListener('hashchange',show);show();
+
+// a click on a picture shows it in its full size; another click or Esc closes it
+function closeBig(){const b=document.getElementById('big');if(b)b.remove()}
+document.addEventListener('click',e=>{if(e.target.closest('#big')){closeBig();return}const i=e.target.closest('figure img');if(!i)return;const b=document.createElement('div');b.id='big';const p=document.createElement('img');p.src=i.src;p.alt=i.alt;b.appendChild(p);document.body.appendChild(b)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeBig()});
+window.addEventListener('hashchange',closeBig);
+</script></body></html>

@@ -1,0 +1,137 @@
+<h1>Delivery Management</h1>
+<p class="lead">Here the stock comes in. You write down what a supplier delivered, check it, and send it to the inventory.</p>
+<h2>What it is for</h2>
+<p>One delivery is one <b>batch</b>. A batch starts as a <b>Draft</b>: you can change it, and the stock does not move yet. When everything is right you click <b>Send to inventory</b>. Then the stock goes up, the prices are updated, and the batch is locked.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>Transactions &gt; Delivery Management, or press <kbd>Alt</kbd> + <kbd>D</kbd>.</td></tr>
+<tr><td>Who can open it?</td><td>The Superadmin always. An Admin can, unless it was turned off. A Cashier cannot, unless the Superadmin allows it. The Mobile App also gives this screen.</td></tr>
+<tr><td>What is NOT done here?</td><td>You do not pay the supplier here. Correcting a wrong stock count is done in <a href="#inventory">Inventory</a>. Lists of old deliveries to print are in the <a href="#delivery-report">Delivery Report</a>.</td></tr></table>
+<h2>The screen</h2>
+<picture file="delivery.png" caption="Delivery Management with a draft open." />
+<h3>At the top and on the left</h3>
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>+ New batch button</td><td>Starts a new delivery. You choose the supplier and the date.</td></tr>
+<tr><td>All / Drafts / Delivered buttons</td><td>Choose which batches are in the list.</td></tr>
+<tr><td>Batch card</td><td>Shows the number, the supplier, the date, the number of items, the total cost and the status. Click it to open it. Drafts are first.</td></tr></table>
+<h3>The status of a batch</h3>
+<table><tr><th>Status</th><th>What it means</th></tr>
+<tr><td>Draft status</td><td>Not in the stock yet. You can still change or delete it.</td></tr>
+<tr><td>Delivered status</td><td>Sent to inventory. It cannot be changed anymore.</td></tr>
+<tr><td>Checking status</td><td>Only old batches that came from a purchase order. The system no longer has purchase orders, so you normally never see this.</td></tr></table>
+<h3>The open batch</h3>
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>Edit details button</td><td>Changes the supplier or the date of a draft.</td></tr>
+<tr><td>Delete batch button</td><td>Deletes the draft with everything in it, after asking.</td></tr>
+<tr><td>Send to inventory button</td><td>Puts all items in the stock and locks the batch, after asking.</td></tr>
+<tr><td>Scan a barcode or type a product name box</td><td>Scan the item, or type a part of the name and press <kbd>Enter</kbd>.</td></tr>
+<tr><td>Browse products button</td><td>Opens the list of products.</td></tr>
+<tr><td>Add to batch button</td><td>Puts the item in the batch. It says <b>Update item</b> when the item is already in it.</td></tr>
+<tr><td>Supplier changed its price? link</td><td>Unlocks the cost. An Admin or the Superadmin must approve.</td></tr>
+<tr><td>Remove selected line button</td><td>Takes the chosen item out of the draft, after asking.</td></tr></table>
+<h3>The table of items</h3>
+<table><tr><th>Column</th><th>What it shows</th></tr>
+<tr><td>ITEM column (delivery)</td><td>The product. Under it the category and barcode, or how the packs or kilos were worked out.</td></tr>
+<tr><td>QUANTITY column (delivery)</td><td>How many pieces or kilos came in.</td></tr>
+<tr><td>COST EACH column</td><td>What one piece or kilo cost the shop.</td></tr>
+<tr><td>SELLING PRICE column (delivery)</td><td>The price for the customer, VAT included.</td></tr>
+<tr><td>LINE COST column</td><td>What the shop pays for this whole line.</td></tr>
+<tr><td>PROFIT column (delivery)</td><td>The profit if everything on this line is sold at this price.</td></tr>
+<tr><td>REMAINING column</td><td>Only for a delivered batch: how much of it is not sold yet.</td></tr></table>
+<h2>Step by step</h2>
+<h3>Receive a delivery</h3>
+<picture file="delivery_new.png" caption="A new batch: choose the supplier and the date." />
+<ol><li>Click <b>+ New batch</b>, choose the supplier and the date, and click <b>Create batch</b>.</li><li>Scan the first item, or type its name and press <kbd>Enter</kbd>.</li><li>Type the quantity.</li><li>Check the cost. If this supplier delivered the item before, the last cost is already there and locked.</li><li>Check the selling price, and click <b>Add to batch</b>.</li><li>Do this for each item.</li><li>Compare the total cost with the paper of the supplier.</li><li>Click <b>Send to inventory</b> and answer Yes.</li></ol>
+<picture file="delivery_item.png" caption="An item with its quantity, cost and price. The text beside the button shows the profit." />
+<h3>Choose how the cost is written</h3>
+<table><tr><th>Cost price is</th><th>Use it when</th><th>Example</th></tr>
+<tr><td>Per piece</td><td>The paper gives the price of one piece.</td><td>20 pieces at ₱45.00</td></tr>
+<tr><td>Per pack / box</td><td>You got whole packs and the paper gives the price of one pack.</td><td>3 packs of 50, ₱850.00 per pack. The system makes it 150 pieces at ₱17.00.</td></tr>
+<tr><td>By weight (per kilo)</td><td>The shop sells pieces, but the supplier weighs them. For example L-bar or Tubular.</td><td>10 pieces, together 72 kg at ₱60.00 per kilo. That is ₱4,320.00, so ₱432.00 per piece.</td></tr>
+<tr><td>Per kilo</td><td>The item itself is sold per kilo.</td><td>25 kg of nails at ₱70.00</td></tr>
+<tr><td>Per pack / sack</td><td>An item sold per kilo that comes in sacks.</td><td>2 sacks of 25 kg, ₱1,600.00 per sack. The system makes it 50 kg at ₱64.00.</td></tr></table>
+<h3>The supplier changed its price</h3>
+<ol><li>Choose the item. The cost is locked at the last price.</li><li>Click <b>Supplier changed its price? Click here to unlock the cost</b> and answer Yes.</li><li>An Admin or the Superadmin approves.</li><li>Type the new cost. Look at the selling price too: maybe it must also go up.</li><li>Click <b>Add to batch</b>. The Audit Trail keeps the old cost, the new cost and who approved it.</li></ol>
+<h3>The item is not in the list</h3>
+<picture file="delivery_picker.png" caption="Choose a product. At the bottom is the link to create a new one." />
+<ol><li>Click <b>Browse products</b>.</li><li>Click <b>Not in the list? Create a new product or size</b>.</li><li>Fill in the product and save it. Then choose it from the list.</li></ol>
+<h3>Change or remove an item</h3>
+<ol><li>Double-click the item in the table. It goes back to the boxes.</li><li>Change it and click <b>Update item</b>.</li><li>To remove it, click it once and click <b>Remove selected line</b>.</li></ol>
+<h2>What you can type</h2>
+<table><tr><th>Box</th><th>Required</th><th>Allowed</th><th>Limits</th></tr>
+<tr><td>Supplier (delivery)</td><td>Yes</td><td>Choose from the list</td><td>The supplier must be saved first.</td></tr>
+<tr><td>Delivery date</td><td>Yes</td><td>Choose from the calendar</td><td>Today or earlier.</td></tr>
+<tr><td>Quantity (pieces) / Quantity (packs)</td><td>Yes</td><td>Whole numbers</td><td>1 to 999,999</td></tr>
+<tr><td>Weight (kg)</td><td>Yes</td><td>Numbers with a dot</td><td>From 0.001, at most 3 decimals</td></tr>
+<tr><td>Pieces in 1 pack</td><td>With packs</td><td>Whole numbers</td><td>2 to 100,000</td></tr>
+<tr><td>Kilos in 1 pack</td><td>With sacks</td><td>Numbers with a dot</td><td>From 0.001, at most 3 decimals</td></tr>
+<tr><td>Total kilos</td><td>By weight</td><td>Numbers with a dot</td><td>0.001 to 999,999.999</td></tr>
+<tr><td>Cost price / Price per kilo</td><td>Yes</td><td>Money</td><td>₱0.01 to ₱9,999,999.99</td></tr>
+<tr><td>Selling price (VAT incl.)</td><td>Yes</td><td>Money</td><td>₱0.01 to ₱9,999,999.99</td></tr></table>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>Add a supplier first (File Maintenance &gt; Suppliers).</td><td>There are no suppliers yet.</td><td>Save the supplier, then start the batch.</td></tr>
+<tr><td>Choose the supplier first. / The delivery date cannot be in the future.</td><td>The new batch is not complete.</td><td>Choose a supplier and a date up to today.</td></tr>
+<tr><td>No product matches.</td><td>Nothing has this name or barcode.</td><td>Type less letters, or create the product.</td></tr>
+<tr><td>Create a category first (Products &gt; Categories).</td><td>A new product needs a category.</td><td>Make one in Products.</td></tr>
+<tr><td>First delivery of this item from ...: enter its cost price (...).</td><td>This supplier never delivered it before, so there is no last cost.</td><td>Type the cost from the paper.</td></tr>
+<tr><td>... is locked at ... - what ... charged (...).</td><td>The supplier delivered it before. The system keeps that cost.</td><td>Leave it, or use the link if the price really changed.</td></tr>
+<tr><td>Only unlock the cost price if ... really changed its price.</td><td>The system asks before it unlocks.</td><td>Yes only when the paper shows another price.</td></tr>
+<tr><td>... unlocked, approved by ... . ... charged ... before. A change is recorded in the audit trail.</td><td>The approval worked.</td><td>Type the new cost.</td></tr>
+<tr><td>Enter how many pieces are in 1 pack. / Enter how many kilos are in 1 pack. / A pack holds at least 2 pieces.</td><td>The pack size is missing or too small.</td><td>Look on the pack and type it.</td></tr>
+<tr><td>Type the number of pieces received as a whole number. / The weight must be more than 0 kg. / Weigh to the gram at most: 3 decimals (0.125 kg).</td><td>A by-weight line is not complete.</td><td>Correct the pieces or the kilos.</td></tr>
+<tr><td>The selling price ... is not higher than the cost ... . / Add it anyway?</td><td>You would sell without profit.</td><td>No, and correct the price. Yes only if you really want it.</td></tr>
+<tr><td>Add at least one item to the batch first. / The batch is empty.</td><td>There is nothing to send.</td><td>Add the items.</td></tr>
+<tr><td>Stock goes up and the cost and selling prices are updated. After this the batch is locked and cannot be edited.</td><td>The last question before sending.</td><td>Check the totals. Yes sends it.</td></tr>
+<tr><td>... is now in inventory.</td><td>It worked.</td><td>Nothing. The items can be sold.</td></tr>
+<tr><td>This batch was already sent to inventory. / This batch was already sent. / This batch no longer exists.</td><td>Someone else sent or deleted it on another laptop or phone.</td><td>Nothing. The list shows the newest.</td></tr>
+<tr><td>A line has no selling price yet. Double-click it and type the selling price first.</td><td>Every item needs a price before it can be sold.</td><td>Double-click the line and fill it in.</td></tr>
+<tr><td>Delete the draft batch ... and everything in it?</td><td>The system asks before it deletes.</td><td>Yes deletes it. The stock does not change.</td></tr>
+<tr><td>Click a line in the list first.</td><td>No item was chosen to remove.</td><td>Click the item, then the button.</td></tr>
+<tr><td>Could not send the batch. Nothing was changed. Try again. / Could not save the item: ... / Could not load the batches: ...</td><td>The connection to the main PC was lost.</td><td>Check the network and try again. A batch is never sent for half.</td></tr></table>
+<h2>Behind the screen</h2>
+<h3>What is saved</h3>
+<table><tr><th>Table</th><th>What it keeps</th></tr>
+<tr><td>deliveries</td><td>The batch: number, supplier, date, status, totals, who started it, who sent it and when</td></tr>
+<tr><td>delivery_items</td><td>Each item: quantity, how much is left, cost, selling price, line cost and expected profit</td></tr>
+<tr><td>products (when sent)</td><td>The stock goes up, and the new cost and selling price are saved</td></tr>
+<tr><td>inventory_movements (when sent)</td><td>One line per item in the stock history</td></tr></table>
+<h3>How the amounts are worked out</h3>
+<table><tr><th>Amount</th><th>How</th></tr>
+<tr><td>Cost of one piece, from packs</td><td>Price of the pack divided by the pieces in it</td></tr>
+<tr><td>Cost of one piece, by weight</td><td>Kilos x price per kilo, divided by the pieces</td></tr>
+<tr><td>Expected profit</td><td>Quantity x selling price, minus the line cost</td></tr>
+<tr><td>Margin</td><td>Profit divided by sales. ₱20 profit on a price of ₱100 is 20%.</td></tr></table>
+<h3>What is written in the Audit Trail</h3>
+<p>Starting, editing, deleting and sending a batch, and each changed supplier price with who approved it.</p>
+<h2>Questions and answers</h2>
+<h3>Why is there a draft first?</h3>
+<p>A delivery can have many items, and people make mistakes. In a draft you can correct everything before the stock changes.</p>
+<h3>I sent a wrong quantity. What now?</h3>
+<p>A sent batch cannot be changed. Correct the stock in <a href="#inventory">Inventory</a> with <b>Correct stock</b>. The correction is saved with its reason.</p>
+<h3>Why is the cost locked?</h3>
+<p>So a typing mistake, or somebody dishonest, cannot change what the shop pays without an Admin knowing. The system compares with the last delivery of the same supplier.</p>
+<h3>What if another supplier sells it cheaper?</h3>
+<p>No problem. Each supplier has its own last cost. The first time, you type it freely.</p>
+<h3>Which cost is used when I sell?</h3>
+<p>The oldest delivery is sold first. The system calls this FIFO: first in, first out. So the profit in the reports uses the real cost of those pieces.</p>
+<h3>Why does the selling price not go back to the old one?</h3>
+<p>A new line starts with the price of today, not the price of the last delivery. So a price you changed in Inventory stays.</p>
+<h3>Can two people work on the same batch?</h3>
+<p>Yes. The screen refreshes by itself. If one sends it, the other gets a message that it was already sent.</p>
+<h3>Where are damaged items written down?</h3>
+<p>Only put the good items in the delivery. If something breaks later, use <b>Correct stock</b> in Inventory.</p>
+<h2>The code</h2>
+<h3>What happens when you send a batch</h3>
+<ol><li><code>OnSend</code> in DeliveryForm.vb checks that there are items and asks you.</li><li><code>SendToInventory</code> in DeliveryData.vb locks the batch and checks each line.</li><li>It raises the stock, saves the prices and writes the stock history.</li><li>It saves everything together with <code>Commit</code>. With an error, <code>Rollback</code> undoes it all.</li><li><code>AuditLog.Write</code> writes who sent it.</li><li>The other laptops see it with the live refresh.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/Process/DeliveryForm.vb"></div>
+<div data-file="Forms/Process/DeliveryDialogs.vb"></div>
+<div data-file="Modules/DeliveryData.vb"></div>
+<div data-file="Modules/SellingPriceRules.vb"></div>
+<div data-file="Modules/CostPreview.vb"></div>
+<div data-file="Forms/Process/CheckLineDialog.vb"></div>
+<h3>Shared code that Delivery also uses</h3>
+<table><tr><th>File</th><th>What Delivery uses it for</th></tr>
+<tr><td><a href="#file/Modules/BoxAndWeightRules.vb">Modules/BoxAndWeightRules.vb</a></td><td>The cost of items bought by weight, and comparing with the last cost</td></tr>
+<tr><td><a href="#file/Modules/PurchaseOrderMath.vb">Modules/PurchaseOrderMath.vb</a></td><td>The sums for the cost of a line</td></tr>
+<tr><td><a href="#file/Forms/FileMaintenance/ProductDialogs.vb">Forms/FileMaintenance/ProductDialogs.vb</a></td><td>The window to create a new product</td></tr></table>

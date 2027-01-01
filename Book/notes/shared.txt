@@ -1,0 +1,671 @@
+## Controls/InputField.vb
+The text box used everywhere, and the rules for what may be typed. It has three parts: `InputRules` (the rules), `FilteredTextBox` (a box that refuses wrong letters) and `InputField` (the box with its name above it and its red border).
+
+### .InputKind
+All kinds of boxes: a name, a mobile number, money, kilos, a barcode... The kind decides what you can type.
+### InputRules.DefaultMaxLength
+The longest text for each kind.
+### InputRules.HasLetterOrDigit
+Is there at least one letter or number? So "..." is not a name.
+### InputRules.IsDigit
+Is it 0 to 9?
+### InputRules.IsAsciiLetter
+Is it a to z, or A to Z?
+### InputRules.AllowedChar
+May this one letter be in this kind of box? Example: a mobile number only takes numbers.
+### InputRules.IsTextAllowed
+Looks at the whole text as it would be after this key. Example: for money, a third decimal is refused.
+### InputRules.StaysWithin
+Stops you when a number would go over the maximum. Example: 51 is refused when the most is 50.
+### InputRules.Sanitize
+For pasted text: keeps only the letters that could also be typed.
+### InputRules.TidyPasted
+Fixes text that was copied from Google Maps or a chat: curly quotes become straight, and a new line in an address becomes a comma.
+### InputRules.ShortName
+The name of the box without the part between brackets, for messages.
+### InputRules.PasswordProblem
+Says what is wrong with a new password: 8 to 64 letters, with at least one letter and one number.
+### InputRules.Problem
+The full check when you click Save. It gives back a message, or "" when it is fine. This is where messages like "... is required." come from.
+### FilteredTextBox.OnKeyDown
+In a barcode box Enter must not press the Save button, because a scanner sends Enter after every code.
+### FilteredTextBox.OnKeyPress
+Runs for every key. It works out how the text would look, and refuses the key when that is not allowed. `e.Handled = True` means "forget this key".
+### FilteredTextBox.WndProc
+Catches pasting (`WM_PASTE`) and puts in only the letters that are allowed.
+### InputField.MaxNumber
+The highest number you can type.
+### InputField.SwallowEnter
+True for barcode boxes: Enter does not press the Save button.
+### InputField.New
+Makes a simple box without rules, or a password box.
+### InputField.New#2
+Makes a box with rules. You give its name, its kind, its width, and if it is required.
+### InputField.Setup
+Builds the name, the border and the box.
+### InputField.Kind
+Sets the kind: which letters, how long, hidden for passwords, and capitals for barcodes.
+### InputField.Required
+True puts a * behind the name. Then it may not be empty.
+### InputField.Caption
+The name above the box.
+### InputField.UpdateCaption
+Writes the name, with the * when it is required.
+### InputField.Value
+The text in the box.
+### InputField.IsPassword
+Hides the letters, or shows them.
+### InputField.MaxLength
+The longest text.
+### InputField.IsReadOnly
+Grey: you can read it but not change it. Used for a locked price.
+### InputField.FocusInput
+Puts the cursor in the box.
+### InputField.Check
+Checks this box. Wrong: a red border and the message. Right: "".
+### InputField.CheckAll
+Checks all boxes of a form at once, and puts the cursor in the first wrong one. Almost every Save button starts with this.
+### InputField.SetInvalid
+Turns the red border on or off. The message also shows when you hold the mouse on the box.
+### InputField.OnBoxClick
+A click on the border also puts the cursor in the box.
+### InputField.OnInnerTextChanged
+You are typing again: the red border goes away.
+### InputField.OnInnerEnter
+Passes the Enter key on to the screen.
+### InputField.OnTextEnter
+The cursor came in: the border becomes maroon.
+### InputField.OnTextLeave
+The cursor left: it takes away extra spaces, writes names with capitals, and checks the box.
+### InputField.ProperCase
+"JUAN DELA CRUZ" becomes "Juan Dela Cruz". "McArthur" stays as it is.
+### InputField.OnBoxPaint
+Draws the rounded border: red when wrong, maroon when you are in it, otherwise grey.
+### InputField.Dispose
+Cleans up when the box is thrown away.
+
+## Controls/UiKit.vb
+Small parts that many screens use: status labels, photos, figure cards with a "?", the search box, and the look of all lists.
+
+### Pills.Measure
+How wide a label must be for its text.
+### Pills.Draw
+Draws a label inside a row of a list.
+### Pills.PaintPill
+Draws the label itself: a rounded color with text.
+### Pills.RoleBack
+The background color for a role.
+### Pills.RoleFore
+The text color for a role.
+### Pills.StatusBack
+The background color for a status, such as Active or Locked.
+### Pills.StatusFore
+The text color for a status.
+### PillLabel.New
+Makes one label for a card.
+### PillLabel.SetPill
+Sets the text and colors of the label.
+### Avatar.New
+Makes the round photo.
+### Avatar.DisplayName
+The name, used for the letters when there is no photo.
+### Avatar.Photo
+The photo. The old one is thrown out of memory.
+### Avatar.Initials
+"Ana Cruz" becomes "AC".
+### Avatar.PaintInitials
+Draws the circle with the letters.
+### Avatar.Dispose
+Throws the photo out of memory.
+### StatCard.FitFont
+Makes the letters a little smaller when the number is too wide for the card.
+### StatCard.FitRow
+Lets all cards in a row share the width.
+### StatCard.New
+Makes a card with a number.
+### StatCard.Value
+The number.
+### StatCard.Caption
+The words that go with the number.
+### StatCard.Warn
+True shows the number in red.
+### StatCard.HelpArea
+Which screen this card is on. With it the card finds its explanation and shows a "?".
+### StatCard.Explanation
+Looks up the explanation in `FigureHelp`.
+### StatCard.HelpRect
+Where the "?" is.
+### StatCard.OverHelp
+Is the mouse on the "?"?
+### StatCard.OnMouseClick
+A click on the "?" opens the explanation.
+### StatCard.PaintHelp
+Draws the "?".
+### StatCard.PaintClassic
+The older look, only for the POS.
+### HelpBadge.RectFor
+Where the "?" goes on a card.
+### HelpBadge.Hit
+Is this click on the "?"? The area is a bit larger, so it is easy to hit.
+### HelpBadge.Paint
+Draws the "?".
+### HelpBadge.Open
+Opens the explanation.
+### FigureHelpPopup.ShowFor
+Opens the small window of a "?" and keeps it inside the screen.
+### FigureHelpPopup.RoundCorners
+Gives that window round corners.
+### FigureHelpPopup.BuildPanel
+Fills it: the name, the number now, how it is calculated and where it comes from.
+### FigureHelpPopup.AddSection
+Adds one part with a title and text.
+### FigureHelpPopup.MakeLabel
+Makes one text that goes to the next line by itself.
+### SearchBox.New
+Makes the search box. The timer of 300 (0.3 second) waits until you stop typing, so the database is not asked for every letter.
+### SearchBox.Query
+What you typed, without spaces around it.
+### SearchBox.LayoutText
+Puts the text beside the magnifying glass.
+### SearchBox.OnTextHandleCreated
+Shows the grey hint while the box is empty.
+### SearchBox.OnInnerTextChanged
+A letter was typed: the timer starts again.
+### SearchBox.OnTimerTick
+You stopped typing: now it tells the screen to search.
+### SearchBox.OnTextEnter
+The cursor came in: the border becomes maroon.
+### SearchBox.OnTextLeave
+The cursor left: the border becomes grey.
+### SearchBox.OnMouseDown
+A click anywhere on the box puts the cursor in it.
+### SearchBox.Dispose
+Stops the timer and cleans up.
+### GridStyle.KeepPosLook
+Lists on the POS keep their older look.
+### GridStyle.FitContent
+Makes sure a column is wide enough for its numbers, also with large text.
+### GridStyle.PaintHeader
+Draws the column titles.
+### GridStyle.FitHeader
+Makes a column wide enough for the longest word in its title.
+### GridStyle.SetMinWidth
+Sets the smallest width without moving the other columns.
+### GridStyle.Apply
+Gives a list the look of the system: no lines up and down, one row at a time, and read only.
+### HeaderLayout.FitSubtitle
+Keeps the line under a title away from the buttons.
+### HeaderLayout.Fit
+Does the measuring. When there is no room the text ends with "...", and you see all of it with the mouse on it.
+
+## Controls/MaroonButton.vb
+The button of the system, in four looks.
+
+### MaroonButton.Look
+Primary = maroon. Outline = white with maroon text. Grey = Cancel. Danger = something that removes.
+### MaroonButton.New
+Makes a maroon button.
+### MaroonButton.MakePrimary
+Makes it the main button (maroon).
+### MaroonButton.MakeSecondary
+Makes it white with maroon text.
+### MaroonButton.MakeGrey
+For Cancel and Close.
+### MaroonButton.MakeDanger
+For Delete and the like. The system always asks first.
+### MaroonButton.IsPrimary
+Is it the main button?
+### MaroonButton.Outline
+Sets the colors for a white button.
+### MaroonButton.FitWidth
+How wide it must be for its text.
+### MaroonButton.OnMouseDown
+Pressed: it becomes darker.
+### MaroonButton.OnMouseUp
+Let go: back to normal.
+### MaroonButton.OnEnabledChanged
+Turned off: pale colors, so you see it cannot be clicked.
+### MaroonButton.FitFont
+Makes the letters smaller when the text is too long.
+
+## Controls/OnOffSwitch.vb
+The On / Off switch. It never changes by itself. The screen saves first and then moves the switch, so it always shows what is really saved.
+
+### OnOffSwitch.New
+Makes the switch.
+### OnOffSwitch.IsOn
+On or off.
+### OnOffSwitch.OnMouseDown
+A click also selects it, so the keyboard works after that.
+### OnOffSwitch.OnKeyUp
+The space bar does the same as a click.
+
+## Controls/PillTabs.vb
+The row of buttons like Daily, Weekly, Monthly and Yearly, where one is chosen.
+
+### PillTabs.New
+Makes the row.
+### PillTabs.SetItems
+Sets the words and measures how wide each one is.
+### PillTabs.SelectedIndex
+Which one is chosen. 0 is the first. The screen hears it when this changes.
+### PillTabs.SegmentAt
+Which button is at this place?
+### PillTabs.OnMouseClick
+Chooses the one you clicked.
+
+## Controls/DateChip.vb
+The button with a date in the reports.
+
+### DateChip.New
+Makes the button.
+### DateChip.SetValue
+Sets the date and the words, such as "November 2026".
+### DateChip.DrawCalendarIcon
+Draws the small calendar.
+### DateChip.OnClick
+Opens the calendar, or the list of years in the Yearly report.
+### DateChip.ShowYears
+Shows the last 10 years.
+### DateChip.ShowCalendar
+Shows a calendar to choose a day.
+
+## Controls/DetailsLayout.vb
+The card on the right of a list: the information can scroll, and the buttons always stay in view at the bottom.
+
+### DetailsLayout.Setup
+Puts the information on top and the buttons at the bottom.
+### DetailsLayout.FitRows
+Makes everything fit. Too little room? First the photo gets smaller, then the rows come closer, and then it scrolls.
+
+## Controls/DesignKit.vb
+The building blocks of the new look: page titles, white cards, status tags, filter chips, tiles and option cards. One place, so every screen looks the same.
+
+### ClassicLook.IsPos
+Is this part on the POS? The POS keeps its older look, because the owner wanted that.
+### ClassicLook.PosIsOpen
+Is the POS the open screen?
+### ClassicLook.BackBehind
+The color behind a part, so round corners look right.
+### .TagKind
+The colors a tag can have.
+### Tags.Colors
+Gives the two colors of a tag: behind it and the text.
+### Tags.Width
+How wide a tag is.
+### Tags.Height
+How high a tag is.
+### Tags.Paint
+Draws a tag.
+### Tags.PaintAt
+Draws a tag at a place and gives back its width.
+### Tags.ForOrderState
+The color for a purchase order. Purchase orders were removed from the system, so this is no longer used.
+### TagLabel.New
+Makes one tag.
+### TagLabel.SetTag
+Sets its text and color. Without text it is hidden.
+### CardPanel.New
+Makes a white card with a soft shadow.
+### CardPanel.SetInner
+The empty space inside the card.
+### CardPanel.CardRect
+The white part, without the shadow.
+### PageHeader.New
+Makes the top of a page: a big title and a grey line.
+### PageHeader.AddAction
+Adds a button at the right.
+### PageHeader.UseCompact
+No big title, for a page inside another page.
+### PageHeader.UseTwoLineSubtitle
+Lets the grey line use two lines.
+### PageHeader.OnLayout
+Puts the title and buttons in their place. The text makes room for the buttons.
+### RecordHeader.New
+Makes the top of one record, such as a delivery: its number, its status and its details.
+### RecordHeader.AddButton
+Adds a small button.
+### RecordHeader.StyleSmall
+Makes a button small.
+### RecordHeader.Relayout
+Puts the buttons beside the title. Not enough room? Then they go under it.
+### RecordHeader.OnResize
+The window got another size: puts everything in its place again.
+### ChipBar.New
+Makes a row of filter buttons.
+### ChipBar.SetItems
+Sets the words.
+### ChipBar.SelectedIndex
+Which one is chosen.
+### ChipBar.ChipHeight
+How high a button is.
+### ChipBar.NaturalWidth
+How wide the row is when all fit on one line.
+### ChipBar.LayoutChips
+Puts them in a row, and on the next line when they do not fit.
+### ChipBar.HitIndex
+Which one is under the mouse?
+### ChipBar.OnMouseDown
+Chooses the one you clicked.
+### ChipBar.OnKeyDown
+The left and right arrow keys choose another one.
+### StepsLine.New
+Makes the line with dots that shows how far something is.
+### StepsLine.SetSteps
+Sets the steps and which one is now.
+### TileItem.New
+One tile: its name, its number and maybe a tag.
+### TileRow.New
+Makes a row of tiles.
+### TileRow.SetItems
+Sets the tiles.
+### TileRow.ValueFont
+The size of the numbers.
+### TileRow.PadY
+Empty space above and under the text.
+### TileRow.PadX
+Empty space beside the text.
+### TileRow.TileHeight
+How high a tile is.
+### TileRow.PerRow
+How many tiles fit next to each other.
+### TileRow.Fit
+Makes the row as high as needed.
+### NoteStrip.New
+Makes a soft strip with an explanation.
+### NoteStrip.OnTextChanged
+Other text: measures the height again.
+### NoteStrip.FontOf
+The normal or the bold letters.
+### NoteStrip.Measure
+How wide a piece of text is.
+### NoteStrip.Lines
+Splits the text into lines. Words between `**` become bold.
+### NoteStrip.LineH
+How high one line is.
+### NoteStrip.Fit
+Makes the strip as high as its text.
+### OptionCard.New
+Makes a choice as a card: a circle, a title and an explanation.
+### OptionCard.Checked
+Is this one chosen? Choosing one turns the others off.
+### OptionCard.PadX
+Empty space beside the text.
+### OptionCard.TextLeft
+Where the text starts.
+### OptionCard.Fit
+Makes the card as high as needed.
+### OptionCard.OnMouseDown
+Chooses this card.
+### OptionCard.OnKeyDown
+Space chooses it. The up and down arrow keys go to another card.
+### ListCards.RowHeight
+How high one card in a list is.
+### ListCards.Setup
+Makes a list show cards in place of rows. Used for the deliveries at the left.
+### ListCards.Paint
+Draws one card: three lines and a tag.
+### ListScreen.DetailsWidth
+How wide the card on the right is.
+### ListScreen.ContentWidth
+How wide the text in that card is.
+### ListScreen.Assemble
+Puts a list screen together: title on top, list at the left, card at the right. Products, Suppliers, Users and Customers all use this.
+### ListScreen.TileHeight
+How high the figure tiles are.
+### ListScreen.StatsRow
+The row with figures above a list.
+### ListScreen.KeepOneRow
+Keeps those figures on one line.
+### ListScreen.FitTiles
+Shares the width between the figures.
+### ListScreen.SetupDetails
+Makes the card on the right, with its buttons at the bottom.
+### ListScreen.Row
+Adds one line to that card: a small name and the value under it.
+### ListScreen.StyleName
+The large name in that card.
+### ListScreen.AddAction
+Adds a button to that card.
+### ListScreen.FieldHeight
+How high a drop-down list is.
+### ListScreen.StyleCombo
+Gives a drop-down list the same rounded border as the other boxes.
+### ListScreen.StyleEmpty
+The text when a list is empty.
+### ListScreen.PaintTwoLines
+Draws two lines in one cell, such as a name with the size under it.
+### ListScreen.PaintCellBack
+Draws the background of a cell.
+### ListScreen.PaintPadlock
+Draws the small padlock at a locked price.
+### PickTile.New
+Makes a tile you can choose.
+### PickTile.Show
+Sets its number and the line under it. Red when something is wrong.
+### PickTile.Chosen
+Is this tile chosen?
+### PickTile.TileHeight
+How high it is.
+### PickTile.OnMouseDown
+A click also selects it for the keyboard.
+### PickTile.OnKeyDown
+Space and Enter do the same as a click.
+
+## Modules/Db.vb
+The only place that talks to MySQL. All `...Data.vb` files use it.
+
+### .DbStatus
+What can be the matter with the database: fine, cannot connect, not there, or too old.
+### Db.Settings
+Where the database is, and with which login.
+### Db.Configure
+Sets where the database is.
+### Db.BuildConnectionString
+Makes the line of text MySQL wants: server, port, name, user and password. It waits at most 5 seconds for a connection.
+### Db.OpenConnection
+Opens a connection. Whoever asked for it must close it again, and `Using` does that.
+### Db.Params
+Makes the list of values for a SQL command: `Db.Params("@name", "Cement")`. This is what stops SQL injection: what people type is never part of the SQL itself.
+### Db.Bind
+Puts those values in the command. Nothing becomes NULL.
+### Db.Scalar
+Runs SQL that gives ONE value, such as a count.
+### Db.NonQuery
+Runs SQL that changes something. Gives back how many rows changed.
+### Db.Table
+Runs SQL that gives a whole list.
+### Db.CheckStatus
+Is the database there and ready?
+### Db.CheckStatusFor
+The real check, when the system starts.
+1. Tries to connect.
+2. Reads the version of the database.
+3. Is it older? Then it upgrades it by itself.
+4. Is it newer than this program? Then it stops and says to install the newest version. An old program must not work in a new database.
+5. Otherwise it turns the error number of MySQL into plain words.
+
+## Modules/FormHelpers.vb
+Messages and questions in the middle of the main window.
+
+### FormHelpers.OwnerOf
+Finds the main window.
+### FormHelpers.Notify
+Shows a message with OK.
+### FormHelpers.Confirm
+Asks Yes or No. No is the chosen button, so Enter by accident does nothing.
+
+## Modules/TextLimits.vb
+The longest text of each box. The phone and the mobile server have the same numbers.
+
+## Modules/Theme.vb
+All colors, letters and sizes of the system. Change a color here and every screen changes.
+
+### Theme.S
+Turns a size into the right size for the chosen Text Size. That is why you see `Theme.S(...)` everywhere.
+### Theme.MakeFont
+Makes letters in the right size for the chosen Text Size.
+### Theme.FontPx
+The same, but with the size in pixels.
+### Theme.LineHeight
+How high one line of text is.
+### Theme.RoundedRect
+Makes the shape of a box with round corners.
+
+## Modules/WindowStyle.vb
+The maroon title bar and the DT icon of every window.
+
+### WindowStyle.ApplyMaroonTitleBar
+Asks Windows 11 to make the title bar maroon. An older Windows just does nothing.
+### AppIcon.Current
+The DT icon, read from inside the program.
+### AppIcon.Picture
+The DT icon as a picture in the size that is needed.
+
+## Modules/BoxAndWeightRules.vb
+The math for buying by the kilo and selling by the box. No database here, so it is easy to test. The mobile server has the same rules.
+
+### WeightCost.LineCost
+Kilos times the price of one kilo, rounded to the centavo.
+### WeightCost.UnitCost
+What one piece costs: the whole amount divided by the pieces. Example: ₱4,320 for 10 pieces is ₱432 each.
+### WeightCost.Problem
+Says what is wrong with the pieces, the kilos or the price.
+### PriceLockRules.Kind
+"kilo" for bought by weight, "each" for the rest.
+### PriceLockRules.ComparedValue
+What the price lock compares: the price of a kilo, or the cost of a piece.
+### PriceLockRules.StartKind
+How a new line starts. By weight only when this supplier always sent it by weight.
+### BoxRules.SizeProblem
+Says what is wrong with a box size.
+### BoxRules.PerBoxText
+The text in the PER BOX column: "50 pcs" or "-".
+### BoxRules.PriceProblem
+Says what is wrong with a box price.
+### BoxRules.AtOrBelowCost
+Would you earn nothing on this box? Then the system asks first.
+### BoxRules.DearerThanPieces
+Is a box more expensive than its pieces one by one? Then Inventory gives a warning.
+### BoxRules.AuditText
+The sentence for the Audit Trail.
+### BoxRules.ReceiptQtyText
+The text on the receipt: "2 boxes of 50 x 850.00".
+### BoxRules.SaleCheck
+Looks at a box in the cart just before the sale is saved. Did the price or size change meanwhile? Then the cashier hears it first.
+### BoxRules.ReportLabel
+The name in a report: "Rod 3.2mm, box of 50".
+### BoxRules.ReportQty
+The quantity in a report: "100 pcs (2 boxes)".
+### BoxRules.ItemsSoldText
+The text of "Items sold" in the Sales Report.
+### BoxRules.BoxesCell
+The text in the BOXES SOLD column.
+### SaleStock.PiecesByProduct
+How many pieces a sale takes from the stock. 2 boxes of 50 and 3 loose pieces is 103 pieces.
+
+## Modules/RunLog.vb
+Writes in a small file when the system started, which screen was opened and why it stopped. With that file you can find out why it closed. It is in `%APPDATA%\DTSIMS2\run.log`.
+
+### RunLog.FilePath
+Where that file is.
+### RunLog.Start
+Begins a new part in the file. Too big? The old one is kept as `.old`. It also starts listening for errors nobody caught.
+### RunLog.Write
+Adds one line with the time. If writing fails, the system just goes on.
+### RunLog.OnScreenError
+An error nobody caught on a screen: writes it down, shows "Something went wrong", and the system stays open.
+### RunLog.OnFatal
+An error that is too bad to go on: writes it down and says so before closing.
+
+## Modules/PerfLog.vb
+For the developer: writes how long each step takes, to find what is slow. It is off. It only works when you make an empty file `perf.enable`.
+
+### PerfLog.IsEnabled
+Is that file there?
+### PerfLog.Mark
+Writes one line: how long since the start and since the last line.
+
+## Modules/PurchaseOrderMath.vb
+Left over from the purchase orders, which were removed from the system. Only the part for old deliveries that were still "being checked" is still used. The tests use the rest.
+
+### PurchaseOrderMath.Good
+What arrived minus what goes back.
+### PurchaseOrderMath.Over
+What came extra.
+### PurchaseOrderMath.CheckProblem
+Says what is wrong with the quantities of a checked item.
+### PurchaseOrderMath.ReferenceCost
+The cost an order line was locked to.
+### PurchaseOrderMath.UnitCost
+What one piece costs when the cost was typed per pack.
+### PurchaseOrderMath.LineCost
+What the whole line costs.
+### PurchaseOrderMath.Owed
+What the supplier still had to send.
+### PurchaseOrderMath.State
+How far an order was.
+### PurchaseOrderMath.StateText
+The same in words.
+### PurchaseOrderMath.IsOpenForReceiving
+Was it still waiting for items?
+### PurchaseOrderMath.OrderedText
+How it was ordered: "4 packs of 10 pcs".
+### PurchaseOrderMath.CheckNote
+The short text beside a checked item: "6 over, goes back".
+### PurchaseOrderMath.SmsText
+The text message to the supplier.
+### PurchaseOrderMath.Compose
+Puts that message together.
+
+## Modules/SchemaUpgrade.vb
+Makes an older database fit the newest program, by itself, when the system starts. So nobody has to run SQL by hand. Every step looks first, so running it twice does no harm.
+
+### SchemaUpgrade.Apply
+Runs the missing steps one by one. A database with version 16 gets step 17 and then 18.
+### SchemaUpgrade.UpgradeTo18
+Correcting stock: the movement keeps the reason, who approved it and the cost.
+### SchemaUpgrade.UpgradeTo17
+Voiding a sale: who voided it, who approved it, when and why.
+### SchemaUpgrade.UpgradeTo16
+Takes away the tables of the purchase orders and supplier returns. First the tables that point to others, then the others.
+### SchemaUpgrade.UpgradeTo15
+Selling by the box and buying by the kilo.
+### SchemaUpgrade.UpgradeTo14
+How a supplier return ended. Removed again in version 16.
+### SchemaUpgrade.EnsureUnlockSupport
+The email address of a user, and the table for unlock codes.
+### SchemaUpgrade.UpgradeTo13
+Purchase orders. Removed again in version 16.
+### SchemaUpgrade.UpgradeTo12
+One GCash or bank reference can only be used once, and pressing Done twice never saves a sale twice. Was a reference already used two times? Then it changes nothing and says so.
+### SchemaUpgrade.UpgradeTo11
+Items sold per kilo: all quantities get 3 decimals.
+### SchemaUpgrade.UpgradeTo10
+Marks the new rule for suppliers, and removes tables that nothing used.
+### SchemaUpgrade.UpgradeTo6
+The list of text messages that wait to be sent.
+### SchemaUpgrade.UpgradeTo9
+The rule for reference numbers of each payment method.
+### SchemaUpgrade.UpgradeTo8
+One computer per account, payment methods, and how each sale was paid.
+### SchemaUpgrade.EnsureSeedRows
+Puts back rows that the system always needs, after restoring an old backup: Cash, and the permissions of each role.
+### SchemaUpgrade.EnsureCurrentRules
+Small rules that are checked at every start. Example: the same company at the same address may only be there once.
+### SchemaUpgrade.DropIfEmpty
+Removes an old table, but only when it is empty. So no data is ever lost.
+### SchemaUpgrade.IndexExists
+Is this index there? An index makes searching fast, or keeps something unique.
+### SchemaUpgrade.ColumnExists
+Is this column there?
+### SchemaUpgrade.ForeignKeyExists
+Is this link between two tables there?
+### SchemaUpgrade.AddColumnIfMissing
+Adds a column when it is not there yet.
+### SchemaUpgrade.SeedRoleRows
+Gives every role a permission row for every module. Rows that are there stay as they are.
+### SchemaUpgrade.UpgradeTo7
+Permissions for one person, and the "before reset" backup.
+### SchemaUpgrade.Exec
+Runs one SQL command.

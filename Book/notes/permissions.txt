@@ -1,0 +1,186 @@
+## Forms/Settings/PermissionsForm.vb
+The Permission Maintenance screen. Modules are in folders. Most of the code draws the switches and round buttons; the last part saves a click.
+
+### Folder.New
+Makes one folder with its name.
+### Folder.Editable
+The modules in this folder that can be given to someone. Modules only for the Superadmin are left out.
+### Folder.IsMobileApp
+True for the folder Mobile App, which has its own question.
+### PermissionsForm.GuideSteps
+The helper tips of this screen.
+### PermissionsForm.New
+Builds the screen: two tabs, the buttons at the top and both pages.
+### PermissionsForm.BuildFolders
+Makes the folders from `ModuleCatalog`, in the order of the menu, and adds the Mobile App. Shortcut Keys and Helper Tips are left out because everyone always has them.
+### PermissionsForm.Col
+Makes one column.
+### PermissionsForm.AddFolderRows
+Adds a line for each folder and under it a line for each module. The module lines are hidden until you open the folder.
+### PermissionsForm.FitFor
+How wide a button must be for another text.
+### PermissionsForm.BuildRolePage
+Builds the page "By role" with the columns ADMIN and CASHIER.
+### PermissionsForm.BuildUserPage
+Builds the page "By user": the people at the left, their modules at the right.
+### PermissionsForm.NoSelectionLook
+A clicked line does not get a color, because these lists are switches.
+### PermissionsForm.LinkedTitles
+"Products, Delivery Management and Suppliers", for the questions about the Mobile App.
+### PermissionsForm.Titles
+The names of the modules with commas between them.
+### PermissionsForm.OpenSet
+The list of open folders for this page.
+### PermissionsForm.CurrentGrid
+The table of the page you see.
+### PermissionsForm.ApplyFolders
+Shows the lines of open folders and hides the others.
+### PermissionsForm.ToggleFolder
+Opens a folder, or closes it.
+### PermissionsForm.OpenFolder
+Opens a folder if it was closed.
+### PermissionsForm.AllOpen
+Are all folders open?
+### PermissionsForm.UpdateFoldersButton
+Changes the button between "Open all folders" and "Close all folders".
+### PermissionsForm.OnOpenCloseAll
+That button was clicked.
+### PermissionsForm.LayoutBar
+Places the tabs, the message and the buttons at the top.
+### PermissionsForm.LayoutUserPage
+Divides the page "By user" in people and modules.
+### PermissionsForm.ShowPage
+Shows the page of the chosen tab.
+### PermissionsForm.WatchedTables
+The screen reloads when permissions or users change.
+### PermissionsForm.RefreshData
+The live refresh.
+### PermissionsForm.OnLoad
+Loads everything when the screen opens.
+### PermissionsForm.LoadAll
+Reads the settings of the roles, the people, and the settings of the chosen person.
+### PermissionsForm.RoleValue
+Does this role have this module? Uses the saved setting, or the original one.
+### PermissionsForm.UserResult
+What this person really has: their own setting first, else the role.
+### PermissionsForm.CountRole
+How many modules of a folder are on for a role.
+### PermissionsForm.FillRoleValues
+Puts the right value behind each switch.
+### PermissionsForm.LoadUsers
+Fills the list of people. "+2" means this person has 2 own settings. If nothing changed it stops early, so the list does not blink.
+### PermissionsForm.OnUserSelected
+Another person was clicked: reads their settings and opens the folders where they have one.
+### PermissionsForm.FillUserValues
+Fills the columns THE ROLE GIVES and RESULT, and the line under the name.
+### PermissionsForm.UpdateClearButton
+"Follow role for everything" only works when this person has own settings.
+### PermissionsForm.UserChoice
+The choice as a number: -1 follow, 1 allow, 0 deny.
+### PermissionsForm.DrawSwitch
+Draws a switch. When only some modules of a folder are on, the knob is in the middle.
+### PermissionsForm.DrawRadio
+Draws a round button. A small line means: some modules in this folder have this choice.
+### PermissionsForm.DrawMuted
+Draws a grey text.
+### PermissionsForm.PaintFolderBack
+Colors the line of a folder.
+### PermissionsForm.DrawFolderTitle
+Draws the arrow, the folder picture and the name.
+### PermissionsForm.CountText
+"All 7 allowed", "3 of 7 allowed" or "None allowed".
+### PermissionsForm.OnRolePainting
+Draws each box of the page "By role".
+### PermissionsForm.OnUserPainting
+Draws each box of the page "By user".
+### PermissionsForm.OnGridMouseEnter
+Shows a hand when something can be clicked.
+### PermissionsForm.OnRoleClick
+A click on "By role". On a name it opens the folder, on a switch it changes the setting.
+### PermissionsForm.SetRoleModule
+Turns one module on or off for a role.
+1. Stops when it is only for the Superadmin.
+2. For the Mobile App it first asks, because other modules change too.
+3. Saves it, writes the Audit Trail and says what changed.
+### PermissionsForm.SetRoleFolder
+Turns a whole folder on. If everything was on already, it turns it off. It always asks first.
+### PermissionsForm.OnUserGridClick
+A click on "By user": Follow role, Allow or Deny.
+### PermissionsForm.SetUserModule
+Saves one choice for one person.
+### PermissionsForm.SetUserFolder
+Saves the same choice for a whole folder. It only changes what is different. If it fails halfway, it shows what was really saved.
+### PermissionsForm.ChoiceText
+The choice in words, for the message and the Audit Trail.
+### PermissionsForm.AfterUserChange
+Shows the new result and the new "+" number in the list.
+### PermissionsForm.OnRestoreDefaults
+Asks, then puts Admin and Cashier back to the original settings.
+### PermissionsForm.OnClearUser
+Asks, then removes all own settings of this person.
+### PermissionsForm.Say
+Writes a message at the top, red for an error.
+
+## Modules/Permissions.vb
+Decides who may open what. Every screen, the menu and the home screen ask this file. `Permissions` has the rules in memory, `PermissionRepository` reads and saves them in the database.
+
+### Permissions.IsPersonal
+True for Shortcut Keys and Helper Tips. Everyone has them.
+### Permissions.JoinNames
+Writes names like a person does: "A, B and C".
+### Permissions.NormalizeRole
+Makes the role small letters without spaces, so "Admin" and "admin" are the same.
+### Permissions.IsSuperadminOnly
+True for Database Settings, Permission Maintenance and Audit Trail.
+### Permissions.DefaultAccess
+The original setting. An Admin has everything except the list `AdminDenied`. A Cashier has only the list `CashierAllowed`.
+### Permissions.RoleAccess
+What the role gives, before a person's own setting.
+### Permissions.CanAccess
+The main question of this file: may the person who is logged in open this module?
+1. Superadmin: yes.
+2. Personal module: yes. Superadmin-only module: no.
+3. Does this person have an own setting? That one counts.
+4. Else the role decides.
+### Permissions.Reload
+Reads the settings from the database. If that fails, the old ones stay.
+### Permissions.ClearUser
+Forgets the person's settings at logout.
+### Permissions.Signature
+All modules this person may open, as one text. When the text changes, the main window builds its menu again.
+### Permissions.RoleDisplay
+The role with a capital letter.
+### PermissionRepository.GetRoleRules
+Reads all settings of the roles.
+### PermissionRepository.UpsertRole
+Saves one setting of a role. `ON DUPLICATE KEY UPDATE` means: change the line if it is already there.
+### PermissionRepository.SetRole
+Saves a module for a role. With the Mobile App it also saves Products, Delivery Management and Suppliers.
+### PermissionRepository.RestoreRoleDefaults
+Writes the original settings for both roles.
+### PermissionRepository.GetUsers
+All Admins and Cashiers, and how many own settings they have.
+### PermissionRepository.GetUserRules
+The own settings of one person.
+### PermissionRepository.SetUser
+Saves Allow or Deny for one person. "Follow role" deletes the line. If the Mobile App goes away, their phone is signed out.
+### PermissionRepository.ClearUser
+Deletes all own settings of one person.
+### PermissionRepository.RoleGivesMobileApp
+Does this role have the Mobile App?
+### PermissionRepository.EndMobileSessionsForRole
+Signs out the phones of a role, except people with their own Allow.
+### PermissionRepository.EndMobileSessionsForUser
+Signs out the phone of one person.
+### PermissionRepository.NotifyChanged
+Writes a line in `change_log` by hand, because `user_permissions` has no trigger.
+
+## Modules/ModuleCatalog.vb
+The one list of all modules: key, group, title, description and standard shortcut key. The menu, the home screen, the permissions and the shortcut keys all use it. A new module is added here once and appears everywhere.
+
+### ModuleInfo.New
+Makes one module.
+### ModuleCatalog.BuildAll
+The list itself, in the order of the menu.
+### ModuleCatalog.ForRole
+Only the modules this person may open.

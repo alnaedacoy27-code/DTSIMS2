@@ -1,0 +1,132 @@
+<h1>Devices</h1>
+<p class="lead">The machines on this laptop: text modem, email, receipt printer, barcode scanner and cash drawer. See if they work, test them and set them up.</p>
+<h2>What it is for</h2>
+<p>When something does not print, scan or send, look here first. The screen says what is wrong and what to do.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>Utilities &gt; Devices, or <kbd>Alt</kbd> + <kbd>E</kbd>.</td></tr>
+<tr><td>Who can open it?</td><td>The Superadmin and Admins. Shop details and email settings can only be changed by the Superadmin.</td></tr>
+<tr><td>What is NOT done here?</td><td>Installing a printer driver. That is done in Windows.</td></tr></table>
+<h2>The screen</h2>
+<picture file="devices.png" caption="Five tiles at the top. Click one to see its card." />
+<p>Each tile has a status. Green is fine, red is wrong, orange means: be careful, grey means: not checked or not set up.</p>
+<h3>SMS modem</h3>
+<p>The modem is a small box with a SIM card. It sends the texts of the system: unlock codes, and the loyalty texts to customers. Only one laptop needs it; the others send through that one.</p>
+<table><tr><th>Button or box</th><th>What it does</th></tr>
+<tr><td>Check modem button</td><td>Looks for the modem, SIM, network and signal.</td></tr>
+<tr><td>Check load balance button</td><td>Asks the SIM provider how much load is left.</td></tr>
+<tr><td>Send test message button</td><td>Sends a real text to a number you type.</td></tr>
+<tr><td>View waiting texts button</td><td>Shows texts that are not sent yet. Unlock codes are hidden.</td></tr>
+<tr><td>Use Globe / TM and Use Smart / TNT / Sun links</td><td>Fill in how to ask that provider for the load.</td></tr>
+<tr><td>Price of 1 text box</td><td>Used to show about how many texts you can still send.</td></tr>
+<tr><td>Save button (load settings)</td><td>Saves these settings.</td></tr></table>
+<h3>Email</h3>
+<table><tr><th>Button</th><th>What it does</th></tr>
+<tr><td>Email settings button</td><td>The shop's email account that sends unlock codes. Only for the Superadmin.</td></tr></table>
+<picture file="email_settings.png" caption="The email settings. The saved password is never shown." />
+<h3>Receipt printer</h3>
+<picture file="devices_printer.png" caption="The printer card says the state and what to do." />
+<table><tr><th>Button or box</th><th>What it does</th></tr>
+<tr><td>Printer list</td><td>All printers of this laptop.</td></tr>
+<tr><td>Refresh list button</td><td>Looks again.</td></tr>
+<tr><td>Find Bluetooth printer button</td><td>Finds a Bluetooth printer nearby and uses it. No driver and no pairing needed.</td></tr>
+<tr><td>Print test slip button</td><td>Prints a small slip with letters and a barcode.</td></tr>
+<tr><td>Use for receipts and labels button</td><td>This laptop prints on this printer from now on.</td></tr>
+<tr><td>Edit shop details button</td><td>The name, address and number on top of every receipt. Only for the Superadmin.</td></tr></table>
+<h3>Barcode scanner</h3>
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>The scan box</td><td>Scan something here. It says what the code is, and if it came from a scanner or from typing.</td></tr>
+<tr><td>Clear button (scanner)</td><td>Empties the test.</td></tr></table>
+<h3>Cash drawer</h3>
+<table><tr><th>Button or box</th><th>What it does</th></tr>
+<tr><td>How it is connected box</td><td>No drawer, through the receipt printer, or with its own cable.</td></tr>
+<tr><td>COM port box</td><td>Only for a drawer with its own cable.</td></tr>
+<tr><td>Drawer pin box</td><td>Pin 2 for most drawers. Try pin 5 when it does not open.</td></tr>
+<tr><td>Open drawer now button</td><td>Opens it as a test.</td></tr>
+<tr><td>Save for this laptop button</td><td>Saves it. From now on the drawer opens after each cash sale.</td></tr></table>
+<p>At the bottom you see who opened a drawer without a sale.</p>
+<h2>Step by step</h2>
+<h3>Set up a printer with a USB cable</h3>
+<ol><li>Install its driver in Windows and plug it in.</li><li>Click the tile <b>Receipt printer</b>, then <b>Refresh list</b>.</li><li>Choose the printer and click <b>Print test slip</b>.</li><li>Can you read everything? Click <b>Use for receipts and labels</b>.</li></ol>
+<h3>Set up a Bluetooth printer</h3>
+<ol><li>Turn the printer on, and Bluetooth on this laptop.</li><li>Click <b>Find Bluetooth printer</b> and wait about 10 seconds.</li><li>Click <b>Print test slip</b>.</li></ol>
+<h3>Set up the email for unlock codes</h3>
+<ol><li>In your Google account, go to Security and make an <b>app password</b>. That is a password of 16 letters, only for this system.</li><li>Click <b>Email settings</b>.</li><li>Type the Gmail address twice: as sender and as sign-in name.</li><li>Type the app password, not your normal one.</li><li>Click <b>Send test email</b>, look in the inbox, then click <b>Save</b>.</li></ol>
+<h3>Change the shop details on the receipt</h3>
+<picture file="shop_details.png" caption="What stands on top of each receipt." />
+<ol><li>Click <b>Edit shop details</b>.</li><li>Change the name, address or number.</li><li>Click <b>Save</b>. All computers print it from now on.</li></ol>
+<h2>What you can type</h2>
+<table><tr><th>Box</th><th>Required</th><th>Allowed</th><th>Limits</th></tr>
+<tr><td>Send to number (load)</td><td>Yes, for a text</td><td>Numbers</td><td>15</td></tr>
+<tr><td>Word to send</td><td>Yes, for a text</td><td>Letters and numbers</td><td>20</td></tr>
+<tr><td>USSD code</td><td>Yes, for a code</td><td>Like *143#</td><td>20</td></tr>
+<tr><td>Mobile number to test</td><td>Yes</td><td>A Philippine mobile number</td><td>11 numbers, starting with 09.</td></tr>
+<tr><td>Message (test)</td><td>Yes</td><td>Any text</td><td>100 letters</td></tr>
+<tr><td>Mail server</td><td>Yes</td><td>Like smtp.gmail.com</td><td>120</td></tr>
+<tr><td>Port (email)</td><td>Yes</td><td>Numbers</td><td>1 to 65535. Gmail uses 587.</td></tr>
+<tr><td>Send from</td><td>Yes</td><td>An email address</td><td>120</td></tr>
+<tr><td>Password or app password</td><td>No, leave it empty to keep the old one</td><td>Anything</td><td>120</td></tr>
+<tr><td>Shop name and Address</td><td>Yes</td><td>Letters, numbers and normal signs</td><td>See the box.</td></tr>
+<tr><td>Contact number (shop)</td><td>No</td><td>Any text</td><td>40. Empty is not printed.</td></tr></table>
+<h2>Messages</h2>
+<h3>SMS modem</h3>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>The modem is not plugged into this PC</td><td>It is not here, or it is on another laptop.</td><td>Plug it in. It is found by itself in some seconds.</td></tr>
+<tr><td>Cannot send - check the SIM card</td><td>No SIM, or it is locked with a PIN.</td><td>Put the SIM in a phone and take off the PIN.</td></tr>
+<tr><td>Cannot send - the SIM is not connected to a network</td><td>No network yet.</td><td>Wait a minute, or check the SIM.</td></tr>
+<tr><td>Maybe - the signal is weak, some texts may fail</td><td>1 bar.</td><td>Put the modem near a window.</td></tr>
+<tr><td>Probably not - the load is too low</td><td>Not enough load for one text.</td><td>Buy load for that SIM.</td></tr>
+<tr><td>Type the number and the word to send (for example BAL to 222). / Type the USSD code (for example *143#).</td><td>A box is empty.</td><td>Use the link of your provider.</td></tr>
+<tr><td>The provider replied, but the balance amount could not be extracted.</td><td>There was no amount in the answer.</td><td>Read the answer on the screen yourself.</td></tr>
+<tr><td>Sent! The modem accepted the message. Check the phone.</td><td>It works.</td><td>Look at the phone.</td></tr>
+<tr><td>Queued. This PC has no modem: the PC with the modem sends it within a few seconds. Check the phone.</td><td>Another laptop sends it.</td><td>That laptop must be open.</td></tr>
+<tr><td>Not sent: it failed 3 times, or it was an unlock code that expired. These leave the list after a day.</td><td>In View waiting texts.</td><td>Check the modem and the load.</td></tr></table>
+<h3>Printer and drawer</h3>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>The printer is off or not plugged in. Switch it on and check its cable. / The printer is out of paper. Put in a new roll. / The printer's cover is open. Close it.</td><td>The printer says so itself. Nothing was printed.</td><td>Do what it says and print again.</td></tr>
+<tr><td>The Bluetooth printer does not answer. Switch it on and bring it closer. / Bluetooth is off on this laptop. Turn it on.</td><td>No connection.</td><td>Do what it says.</td></tr>
+<tr><td>No Bluetooth printer was found.</td><td>It is off or too far.</td><td>Turn it on and try again.</td></tr>
+<tr><td>Windows has no printer installed. Plug the receipt printer in and install its driver.</td><td>The list is empty.</td><td>Install it in Windows.</td></tr>
+<tr><td>The test slip was sent to '...'.</td><td>It was sent.</td><td>Look at the paper.</td></tr>
+<tr><td>The signal was sent to the drawer.</td><td>The drawer should be open.</td><td>If not: try the other pin, the cable and the key of the drawer.</td></tr>
+<tr><td>Pick the drawer's COM port first.</td><td>A drawer with its own cable needs a port.</td><td>Choose it.</td></tr></table>
+<h3>Email messages</h3>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>A password is saved. Leave the password box empty to keep it.</td><td>The saved one is never shown.</td><td>Leave it empty, or type a new one.</td></tr>
+<tr><td>Port must be a number from 1 to 65535 (Gmail: 587).</td><td>The port is not right.</td><td>Type 587.</td></tr>
+<tr><td>The mail server did not accept the sign-in name and password.</td><td>Often the normal password was typed.</td><td>Use an app password of the same address.</td></tr>
+<tr><td>Sent. Check the inbox of ... Press Save to keep these settings.</td><td>It works.</td><td>Click Save.</td></tr></table>
+<h2>Behind the screen</h2>
+<table><tr><th>What</th><th>Where it is saved</th></tr>
+<tr><td>Printer and cash drawer</td><td>On this laptop, in <code>devices.cfg</code>. Each laptop has its own.</td></tr>
+<tr><td>Email, load settings and shop details</td><td>In the database, for all laptops.</td></tr></table>
+<h3>What is written in the Audit Trail</h3>
+<p>EDIT for each change, DEVICE_TEST for a test. Passwords are never written.</p>
+<h2>Questions and answers</h2>
+<h3>It says "Prints are stuck". What is that?</h3>
+<p>Windows still has prints that did not come out. Turn the printer off and on again.</p>
+<h3>Why does a receipt not come out later, after I put in paper?</h3>
+<p>On purpose. The system checks first, and prints nothing when there is no paper. Press print again.</p>
+<h3>Do I need to keep the laptop with the modem open?</h3>
+<p>Yes, if you want texts to be sent. They wait until it is open. An unlock code waits at most 10 minutes.</p>
+<h3>Can I use the phone as the modem?</h3>
+<p>No. The system only knows a modem of the type SIM800.</p>
+<h3>The scanner works in the test but not in the POS. Why?</h3>
+<p>Click in the search box of the POS first. The scanner types where the cursor is.</p>
+<h2>The code</h2>
+<h3>How a text message is sent</h3>
+<ol><li>A screen calls <code>SmsService.QueueSms</code>. The text goes into the table <code>sms_queue</code>.</li><li>The laptop with the modem looks every 5 seconds in <code>ProcessQueue</code>.</li><li><code>SendViaModem</code> gives the text to the modem.</li><li>The network says yes, and the text is deleted from the table.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/SystemUtilities/DevicesForm.vb"></div>
+<div data-file="Forms/Settings/ReceiptDetailsDialog.vb"></div>
+<div data-file="Forms/SystemUtilities/EmailSettingsDialog.vb"></div>
+<div data-file="Forms/SystemUtilities/WaitingTextsDialog.vb"></div>
+<div data-file="Modules/DeviceTools.vb"></div>
+<div data-file="Modules/DeviceRules.vb"></div>
+<div data-file="Modules/SmsService.vb"></div>
+<div data-file="Modules/ModemParsers.vb"></div>
+<div data-file="Modules/EmailService.vb"></div>
+<div data-file="Modules/BluetoothPrinter.vb"></div>
+<div data-file="Modules/PaperSensor.vb"></div>
+<div data-file="Modules/SlipBytes.vb"></div>
+<div data-file="Modules/CashDrawerRules.vb"></div>
+<div data-file="Modules/DeviceHistoryData.vb"></div>

@@ -1,0 +1,48 @@
+<h1>Stock Threshold</h1>
+<p class="lead">For each item: at which number must the system warn you that the stock is low?</p>
+<h2>What it is for</h2>
+<p>You need more time to buy steel bars than nails. So each item has its own warning level, called the threshold. When the stock is at that number or lower, the item goes into the <b>red moving line</b> at the top of the system.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>Settings &gt; Stock Threshold.</td></tr>
+<tr><td>Who can open it?</td><td>The Superadmin. An Admin only when the Superadmin allows it.</td></tr>
+<tr><td>What is NOT done here?</td><td>The stock itself cannot be changed here. That is in <a href="#inventory">Inventory</a>.</td></tr></table>
+<h2>The screen</h2>
+<picture file="stock_threshold.png" caption="Choose an item at the left, type the warning at the right." />
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>Search name, size or barcode box</td><td>Finds an item.</td></tr>
+<tr><td>Category list (stock threshold)</td><td>Shows one category.</td></tr>
+<tr><td>IN STOCK column (threshold)</td><td>The stock now.</td></tr>
+<tr><td>WARN AT column</td><td>The warning level. "not set" means there is no warning.</td></tr>
+<tr><td>Warn me at box</td><td>The number for the chosen item. 0 means no warning.</td></tr>
+<tr><td>Use this for every size of this product tick box</td><td>Saves the same number for all sizes at once.</td></tr>
+<tr><td>Save button (threshold)</td><td>Saves it. <kbd>Enter</kbd> does the same.</td></tr></table>
+<h2>Step by step</h2>
+<h3>Set a warning</h3>
+<ol><li>Click the item.</li><li>Type the number, like 10.</li><li>Tick <b>Use this for every size of this product</b> if all sizes need the same.</li><li>Click <b>Save</b>.</li></ol>
+<h2>What you can type</h2>
+<table><tr><th>Box</th><th>Required</th><th>Allowed</th><th>Limits</th></tr>
+<tr><td>Warn me at</td><td>Yes</td><td>Whole numbers. Items sold by the kilo may have decimals, like 2.5.</td><td>0 to 999,999.</td></tr></table>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>Saved. The warning appears at ... or less.</td><td>It is saved.</td><td>Nothing.</td></tr>
+<tr><td>Warning turned off for this item.</td><td>You saved 0.</td><td>Nothing.</td></tr>
+<tr><td>No products to show.</td><td>No item fits the search or the category.</td><td>Clear the search.</td></tr>
+<tr><td>Could not load the products: ... / Could not save: ...</td><td>The connection was lost.</td><td>Check the main PC and the network.</td></tr></table>
+<h2>Behind the screen</h2>
+<p>The number is saved with the product, in <code>low_stock_threshold</code>. It is also used for the status in <a href="#inventory">Inventory</a> and the card "Low / out of stock" on <a href="#home">Home</a>.</p>
+<h3>What is written in the Audit Trail</h3>
+<p>EDIT with the item, its new level, and "(all sizes)" when you ticked that.</p>
+<h2>Questions and answers</h2>
+<h3>Which number should I choose?</h3>
+<p>Think: how many do I sell while I wait for a new delivery? If you sell 3 a day and a delivery takes 5 days, choose 15 or a little more.</p>
+<h3>Does the system buy new stock by itself?</h3>
+<p>No. It only warns.</p>
+<h2>The code</h2>
+<h3>What happens when you click Save</h3>
+<ol><li><code>OnSave</code> checks the number. <code>Units.Problem</code> checks pieces or kilos.</li><li><code>DeliveryHelpers.SaveThreshold</code> saves it and writes the Audit Trail.</li><li>The database writes a line in <code>change_log</code>, and the other laptops refresh.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/Settings/StockThresholdForm.vb"></div>
+<h3>Shared code that Stock Threshold also uses</h3>
+<table><tr><th>File</th><th>What it is used for</th></tr>
+<tr><td><a href="#file/Modules/ProductData.vb">Modules/ProductData.vb</a></td><td>The list of products and categories</td></tr>
+<tr><td><a href="#file/Modules/InventoryData.vb">Modules/InventoryData.vb</a></td><td>Saving the level, and the text of the red line (<code>LowStockAlerts</code>)</td></tr></table>

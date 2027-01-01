@@ -1,0 +1,22 @@
+### (made)
+Runs when this part is made, once for each request. The server hands it the things it needs (settings, other services), and it keeps them for the other methods.
+### createState
+Flutter asks for this once. It makes the object that remembers what changes on this screen, such as the loaded list.
+### initState
+Runs once when this screen opens. It starts loading and starts listening for changes.
+### dispose
+Runs when this screen closes. It stops listening and frees the boxes, so the phone does not waste memory.
+### toString
+Gives the message as text, so it can be shown or logged.
+### _row
+Draws one line of a card: the name on the left, the value on the right.
+### _onRemoteChange
+Something changed on the PC or on another phone. It loads again quietly, without the spinning circle.
+### _editing
+True when you are changing something that already exists, false when you are adding a new one.
+### NullableString
+Reads a text from the database. An empty database value becomes "nothing" and not an error.
+### NullableInt
+Reads a whole number from the database. An empty database value becomes "nothing" and not an error.
+### Exists
+Runs a small SELECT and says if it found anything.

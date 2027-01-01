@@ -1,0 +1,95 @@
+<h1>Sales Report</h1>
+<p class="lead">What was sold, what the shop earned, and every receipt. Here you also print a copy of a receipt and void a wrong sale.</p>
+<h2>What it is for</h2>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>Reports &gt; Sales Report.</td></tr>
+<tr><td>Who can open it?</td><td>Everyone, unless it was turned off. A <b>Cashier sees only their own sales</b>. An Admin and the Superadmin see all sales.</td></tr>
+<tr><td>What is NOT done here?</td><td>New sales are made in the <a href="#pos">POS</a>. A receipt cannot be changed, only voided.</td></tr></table>
+<h2>The screen</h2>
+<picture file="sales_report.png" caption="The Sales Report, Summary tab." />
+<p>The days, the date button, the search and the save and print buttons work the same on every report. They are explained in <a href="#inventory-report">Inventory Report</a>.</p>
+<h3>The number cards</h3>
+<table><tr><th>Card</th><th>What it counts</th></tr>
+<tr><td>Total sales card</td><td>The totals of all receipts, after discounts and special prices, VAT included. Points used to pay are part of it.</td></tr>
+<tr><td>Transactions card</td><td>How many receipts.</td></tr>
+<tr><td>Items sold card</td><td>All quantities together. 3 bolts and 2 rods on one receipt = 5. Kilos stay apart.</td></tr>
+<tr><td>Average sale card</td><td>Total sales ÷ receipts.</td></tr>
+<tr><td>Profit (sales - cost) card</td><td>Total sales minus what those items cost the shop. The cost is the one from the delivery they came from, saved at the moment of the sale.</td></tr>
+<tr><td>Discounts given card</td><td>All discounts and special prices together. Points are a payment, not a discount.</td></tr>
+<tr><td>Largest sale card</td><td>The highest receipt (Receipts tab).</td></tr>
+<tr><td>Voided card</td><td>How many receipts were voided. Only shown when there are some (Receipts tab).</td></tr></table>
+<h3>Summary tab (sales report)</h3>
+<p>A graph with the sales per hour, day or month, a graph with the ten best products, and a table with those ten: units sold, boxes sold, sales, profit and share.</p>
+<h3>Receipts tab</h3>
+<picture file="sales_receipts.png" caption="The Receipts tab. Choose a line, then View receipt, Print copy or Void sale." />
+<table><tr><th>Button or column</th><th>What it does</th></tr>
+<tr><td>View receipt button</td><td>Shows the receipt the way it was printed. Double-clicking the line does the same.</td></tr>
+<tr><td>Print copy button</td><td>Prints the receipt again, marked REPRINT / COPY.</td></tr>
+<tr><td>Void sale button</td><td>Cancels the whole receipt.</td></tr>
+<tr><td>Receipt copy button</td><td>At the top right. It jumps to this tab.</td></tr>
+<tr><td>STATUS column (receipts)</td><td>VOID for a voided receipt. The column is only there when one was voided.</td></tr>
+<tr><td>PAID WITH column</td><td>Cash, GCash, card or bank, with the reference number.</td></tr></table>
+<h3>Categories tab</h3>
+<p>Pieces sold, kilos sold, sales, profit and share for each category. A discount on a receipt is shared over its items, so these sales add up to the same Total sales. The cards <b>Best category</b> and <b>Best category share</b> show the one that sells the most.</p>
+<h2>Step by step</h2>
+<h3>Print a copy of a receipt</h3>
+<picture file="receipt_copy.png" caption="A receipt copy." />
+<ol><li>Click <b>Receipt copy</b> at the top, or the <b>Receipts</b> tab.</li><li>Choose the day, then find the sale by receipt number, customer or cashier.</li><li>Click it and choose <b>Print copy</b>.</li><li>Answer Yes. The copy comes out of the receipt printer.</li></ol>
+<h3>Void a wrong sale</h3>
+<picture file="void_sale.png" caption="Void sale. It says what will happen before you do it." />
+<ol><li>Find the receipt in the <b>Receipts</b> tab and click it.</li><li>Click <b>Void sale</b>.</li><li>Type why, like "wrong quantity".</li><li>Click <b>Void sale</b>. If you are a Cashier, an Admin or the Superadmin types their login to approve.</li><li>Give the money back, or ring up the correct sale in the POS and use the money for that.</li></ol>
+<p class="warn">A void cancels the whole receipt and cannot be undone. To change one item, void the sale and ring up the correct one.</p>
+<h2>What you can type</h2>
+<table><tr><th>Box</th><th>Required</th><th>Allowed</th><th>Limits</th></tr>
+<tr><td>Reason (void sale)</td><td>Yes</td><td>Any text</td><td>5 to 100 letters.</td></tr></table>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>No sales were made in this period.</td><td>Nothing was sold in these days. For a Cashier: nothing by you.</td><td>Choose other days.</td></tr>
+<tr><td>Type why this sale is voided. / Type a clearer reason (at least ... letters).</td><td>The reason is empty or too short.</td><td>Write why, like "customer changed the item".</td></tr>
+<tr><td>Receipt ... is already voided. / This sale is already voided.</td><td>Someone did it before you.</td><td>Nothing to do.</td></tr>
+<tr><td>Only an Admin or the Superadmin can approve a void.</td><td>The login typed is not from one of them, or that account was turned off.</td><td>Ask an Admin.</td></tr>
+<tr><td>Receipt ... is voided and its items are back in stock.</td><td>The void is done.</td><td>Read the next line: it says how much money goes back.</td></tr>
+<tr><td>If the customer already paid, ... goes back to them, or counts toward the correct sale.</td><td>This is the money of the voided receipt. The part paid with points is not in it.</td><td>Give it back or use it for the correct sale.</td></tr>
+<tr><td>... points from this sale were already spent and could not be taken back.</td><td>The customer already used the points they earned here. Points never go below 0.</td><td>Nothing to do. It is only to let you know.</td></tr>
+<tr><td>The sale was not voided and nothing was changed. Try again. / The sale could not be voided.</td><td>The connection broke. Nothing was half done.</td><td>Try again.</td></tr>
+<tr><td>Print a copy of receipt ... on the receipt printer?</td><td>It asks before it uses paper.</td><td>Yes prints it.</td></tr>
+<tr><td>The receipt could not be printed. / Check the receipt printer in Utilities &gt; Devices.</td><td>The printer is off, has no paper, or is not connected.</td><td>Check it, then print again. See <a href="#devices">Devices</a>.</td></tr>
+<tr><td>The receipt could not be loaded. / This sale could not be found any more.</td><td>The connection was lost, or a reset removed the sale.</td><td>Load the report again.</td></tr></table>
+<h2>Behind the screen</h2>
+<h3>What a void does</h3>
+<table><tr><th>What</th><th>What happens</th></tr>
+<tr><td>The receipt</td><td>It stays, marked VOID, with who did it, who approved it, when and why.</td></tr>
+<tr><td>The totals</td><td>It leaves every total, also of an older day.</td></tr>
+<tr><td>The stock</td><td>The items go back to the stock, and to the newest delivery they were sold from.</td></tr>
+<tr><td>The points</td><td>Used points come back to the customer. Earned points are taken away.</td></tr>
+<tr><td>The GCash or card reference</td><td>It is set free, so the correct sale can use the same payment.</td></tr></table>
+<h3>What is written in the Audit Trail</h3>
+<p>VOID with the receipt, total, reason and approver. REPRINT for every copy.</p>
+<h2>Questions and answers</h2>
+<h3>Why can the profit be below zero?</h3>
+<p>The items were sold for less than they cost, mostly by a big special price or discount. Click the <b>?</b> on the card. It shows the calculation and why. The <a href="#loss-report">Loss Report</a> shows which receipts.</p>
+<h3>Why does a Cashier not see the sales of others?</h3>
+<p>A cashier needs their own receipts to check their drawer. The sales of the whole shop are for the Admin and the owner.</p>
+<h3>Why does a void need an approval?</h3>
+<p>Otherwise someone could sell an item, void the sale and keep the money.</p>
+<h3>Is a void the same as a return?</h3>
+<p>No. A void is for a sale that was made wrong. The system has no separate return of one item.</p>
+<h3>Why is the receipt number still there after a void?</h3>
+<p>A missing number looks like a hidden sale. A voided receipt that stays proves that nothing was hidden.</p>
+<h3>Does the cost change when a new delivery is cheaper?</h3>
+<p>Not for old sales. Every sale keeps the cost it had.</p>
+<h2>The code</h2>
+<h3>What happens when you void a sale</h3>
+<ol><li><code>OnRowAction3</code> in SalesReportForm.vb reads the receipt and opens <code>VoidSaleDialog</code>.</li><li><code>VoidRules.ReasonProblem</code> checks the reason.</li><li>A Cashier needs <code>ApprovalDialog</code>.</li><li><code>SaleVoid.VoidSale</code> does everything in one transaction: marks the sale, puts the stock back, corrects the points, writes the Audit Trail.</li><li>The report loads again, here and on the other laptops.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/Reports/SalesReportForm.vb"></div>
+<div data-file="Forms/Reports/ReceiptCopyDialog.vb"></div>
+<div data-file="Forms/Reports/VoidSaleDialog.vb"></div>
+<div data-file="Modules/SaleVoidData.vb"></div>
+<div data-file="Modules/VoidRules.vb"></div>
+<h3>Shared code that this report also uses</h3>
+<table><tr><th>File</th><th>What it is used for</th></tr>
+<tr><td><a href="#file/Forms/Reports/ReportFormBase.vb">Forms/Reports/ReportFormBase.vb</a></td><td>The whole screen</td></tr>
+<tr><td><a href="#file/Modules/ReportData.vb@SalesSummary">Modules/ReportData.vb</a></td><td>The numbers: <code>SalesSummary</code>, <code>SalesTransactions</code> and <code>SalesCategories</code></td></tr>
+<tr><td><a href="#file/Modules/PosData.vb@LoadReceipt">Modules/PosData.vb</a></td><td><code>LoadReceipt</code>, which reads one old sale</td></tr>
+<tr><td><a href="#file/Forms/Process/PosDialogs.vb@ApprovalDialog">Forms/Process/PosDialogs.vb</a></td><td><code>ApprovalDialog</code>, the approval window</td></tr></table>

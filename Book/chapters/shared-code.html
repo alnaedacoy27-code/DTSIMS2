@@ -1,0 +1,108 @@
+<h1>Code that all screens share</h1>
+<p class="lead">Buttons, boxes, colors and rules are written once, and every screen uses them. This chapter is where you find them.</p>
+<h2>What it is for</h2>
+<p>A mobile number must be checked in Users, Suppliers and Customers. If each screen had its own check, they would soon differ. So there is one check, and all three use it. Change it once and it is right everywhere.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>In the folders <code>Controls</code> and <code>Modules</code>. It has no screen of its own.</td></tr>
+<tr><td>Who uses it?</td><td>Every screen of the PC system.</td></tr></table>
+<h2>I want to change something. Which file?</h2>
+<table><tr><th>I want to change</th><th>File</th></tr>
+<tr><td>The maroon color, or another color</td><td><a href="#file/Modules/Theme.vb">Modules/Theme.vb</a></td></tr>
+<tr><td>How long a name may be</td><td><a href="#file/Modules/TextLimits.vb">Modules/TextLimits.vb</a>. Change it on the server and the phone too.</td></tr>
+<tr><td>Which letters a box takes</td><td><a href="#file/Controls/InputField.vb@AllowedChar">Controls/InputField.vb</a></td></tr>
+<tr><td>The words of "... is required."</td><td><a href="#file/Controls/InputField.vb@Problem">Controls/InputField.vb</a></td></tr>
+<tr><td>How all lists look</td><td><a href="#file/Controls/UiKit.vb@Apply">Controls/UiKit.vb</a>, the part GridStyle</td></tr>
+<tr><td>How all buttons look</td><td><a href="#file/Controls/MaroonButton.vb">Controls/MaroonButton.vb</a></td></tr>
+<tr><td>The rules for boxes and for buying by the kilo</td><td><a href="#file/Modules/BoxAndWeightRules.vb">Modules/BoxAndWeightRules.vb</a>. Change the server and the phone too.</td></tr>
+<tr><td>How it connects to MySQL</td><td><a href="#file/Modules/Db.vb">Modules/Db.vb</a></td></tr></table>
+<h2>What you can type in each kind of box</h2>
+<p>Every box has a kind. The kind refuses wrong keys while you type, also when you paste, and checks again when you save. A * means the box may not be empty.</p>
+<table><tr><th>Kind</th><th>Allowed</th><th>Longest</th><th>Must be</th></tr>
+<tr><td>PersonName</td><td>Letters, space, ' . -</td><td>60</td><td>At least 2 letters</td></tr>
+<tr><td>Username</td><td>Letters, numbers, . _ -</td><td>30</td><td>At least 3</td></tr>
+<tr><td>Password</td><td>Everything</td><td>64</td><td>At least 8, with a letter and a number</td></tr>
+<tr><td>MobilePH</td><td>Numbers</td><td>11</td><td>11 numbers, starting with 09</td></tr>
+<tr><td>Phone</td><td>Numbers, + - ( ) and space</td><td>20</td><td>7 to 15 numbers</td></tr>
+<tr><td>Email</td><td>Letters, numbers, . _ % + - @</td><td>100</td><td>Like name@gmail.com</td></tr>
+<tr><td>Address</td><td>Letters, numbers, space and . , # ' / ( ) &amp; - + : ;</td><td>150</td><td>At least 2, with a letter or number</td></tr>
+<tr><td>Title (names of things)</td><td>Letters, numbers, space and . , # ' / ( ) &amp; -</td><td>60</td><td>At least 2, with a letter or number</td></tr>
+<tr><td>Measurement</td><td>Letters, numbers, space and . , * / - " ' ( ) #</td><td>30</td><td>-</td></tr>
+<tr><td>Barcode</td><td>Letters, numbers, -</td><td>20</td><td>At least 4. Always in capitals.</td></tr>
+<tr><td>WholeNumber</td><td>Numbers</td><td>9</td><td>Inside the limits of that box</td></tr>
+<tr><td>Money</td><td>Numbers and one dot</td><td>12</td><td>At most 2 decimals</td></tr>
+<tr><td>Weight</td><td>Numbers and one dot</td><td>10</td><td>At most 3 decimals</td></tr>
+<tr><td>Digits</td><td>Numbers</td><td>40</td><td>-</td></tr>
+<tr><td>Code</td><td>Letters, numbers, -</td><td>40</td><td>Always in capitals</td></tr>
+<tr><td>AccountNumber</td><td>Numbers, space, -</td><td>30</td><td>-</td></tr>
+<tr><td>Text</td><td>Everything</td><td>100</td><td>-</td></tr></table>
+<p>A screen can make a box shorter or longer. Example: a company name is a Title, but it may have 80 letters.</p>
+<h3>What a box does by itself</h3>
+<ul><li>It takes away spaces at the sides when you leave it.</li><li>A name typed as JUAN DELA CRUZ becomes Juan Dela Cruz.</li><li>An address copied from Google Maps is made tidy: new lines become commas.</li><li>A wrong box gets a red border. Hold the mouse on it to read why.</li></ul>
+<h2>Messages</h2>
+<h3>From every box</h3>
+<p>The dots at the start are the name of the box.</p>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>... is required.</td><td>A box with a * is empty.</td><td>Fill it in.</td></tr>
+<tr><td>... can be at most ... characters.</td><td>The text is too long.</td><td>Make it shorter.</td></tr>
+<tr><td>... must have at least 2 letters.</td><td>The name is too short.</td><td>Type the full name.</td></tr>
+<tr><td>... must be 3 to 30 characters: letters, numbers, dot, dash or underscore.</td><td>The username is too short.</td><td>Type a longer one.</td></tr>
+<tr><td>... must be 11 digits starting with 09, for example 09171234567.</td><td>The mobile number is not complete.</td><td>Type all 11 numbers.</td></tr>
+<tr><td>... must have 7 to 15 digits.</td><td>The phone number is too short or too long.</td><td>Check the number.</td></tr>
+<tr><td>... is not a valid email address, for example name@gmail.com.</td><td>The @ or the last part is missing.</td><td>Check the email.</td></tr>
+<tr><td>... is too short. / ... must contain letters or numbers.</td><td>It is only one letter, or only signs.</td><td>Type a real name or address.</td></tr>
+<tr><td>... must be 4 to 20 letters, numbers or dashes.</td><td>The barcode is too short.</td><td>Scan it again.</td></tr>
+<tr><td>Password must be at least 8 characters. / Password must contain at least one letter and one number.</td><td>The password is too easy.</td><td>Make it longer and mix letters and numbers.</td></tr>
+<tr><td>... must be a number. / ... must be at least ... / ... must be at most ...</td><td>The number is outside the limits.</td><td>Type a number between them.</td></tr></table>
+<h3>From the database</h3>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>Cannot connect to ...</td><td>The main laptop is off, or the network is down.</td><td>Turn on the main laptop and check the Wi-Fi.</td></tr>
+<tr><td>The server refused the username or password.</td><td>The database login is wrong.</td><td>Check it in Server settings.</td></tr>
+<tr><td>Connected to the server, but the database ...</td><td>MySQL works, but the shop's database is not there.</td><td>Restore a backup, or ask the developer.</td></tr>
+<tr><td>This database is used by a newer version of the DARWIN TRADING app ...</td><td>Another laptop was updated, and this one was not.</td><td>Install the newest version here too.</td></tr>
+<tr><td>The database needs an update the app could not make: ...</td><td>The automatic upgrade failed.</td><td>Do not try to fix it yourself. Show the message to the developer.</td></tr></table>
+<h3>When something unexpected happens</h3>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>Something went wrong: ...</td><td>An error on this screen that nobody expected.</td><td>The system stays open. Open the screen again. Comes back? Tell the developer.</td></tr>
+<tr><td>The program has to close: ...</td><td>An error that is too bad to go on.</td><td>Start it again. Sales that were finished are saved.</td></tr></table>
+<h2>Behind the screen</h2>
+<h3>Where does the system write errors?</h3>
+<p>In <code>%APPDATA%\DTSIMS2\run.log</code> on that laptop. Press <kbd>Windows</kbd> + <kbd>R</kbd>, type <code>%APPDATA%\DTSIMS2</code> and press Enter to open the folder. Each line has the time. It is not sent anywhere.</p>
+<h3>How a screen asks the database</h3>
+<ol><li>The screen calls a <code>...Data.vb</code> file, such as <code>ProductData</code>.</li><li>That file makes the SQL and calls <code>Db.Table</code>, <code>Db.Scalar</code> or <code>Db.NonQuery</code>.</li><li><code>Db</code> opens a connection, puts in the values, runs it, and closes the connection.</li></ol>
+<table><tr><th>Call</th><th>Gives back</th><th>Example</th></tr>
+<tr><td><code>Db.Table</code></td><td>A list</td><td>All products</td></tr>
+<tr><td><code>Db.Scalar</code></td><td>One value</td><td>How many products?</td></tr>
+<tr><td><code>Db.NonQuery</code></td><td>How many rows changed</td><td>Change one name</td></tr></table>
+<h2>Questions and answers</h2>
+<h3>What is SQL injection, and how is it stopped?</h3>
+<p>It is when someone types a piece of SQL in a box, hoping the database will run it. Here the text goes in as a value (<code>@name</code>) and never as a part of the SQL. So the database only sees strange text, and nothing happens.</p>
+<h3>Why is money a Decimal?</h3>
+<p>Other kinds of numbers make small mistakes: 0.1 + 0.2 is not exactly 0.3. A Decimal is exact, and that is what you want for money.</p>
+<h3>Why do I see Theme.S( ) everywhere?</h3>
+<p>It makes a size larger when you choose a larger <a href="#text-size">Text Size</a>.</p>
+<h3>Why does the POS look a little different?</h3>
+<p>The owner wanted to keep the POS as it was. <code>ClassicLook.IsPos</code> checks that.</p>
+<h3>Why is there code for purchase orders?</h3>
+<p>Purchase orders were removed from the system. A small part stayed for old deliveries that were still being checked. You do not need it.</p>
+<h2>The code</h2>
+<h3>Parts you see on the screen</h3>
+<div data-file="Controls/InputField.vb"></div>
+<div data-file="Controls/UiKit.vb"></div>
+<div data-file="Controls/DesignKit.vb"></div>
+<div data-file="Controls/MaroonButton.vb"></div>
+<div data-file="Controls/OnOffSwitch.vb"></div>
+<div data-file="Controls/PillTabs.vb"></div>
+<div data-file="Controls/DateChip.vb"></div>
+<div data-file="Controls/DetailsLayout.vb"></div>
+<div data-file="Modules/Theme.vb"></div>
+<div data-file="Modules/WindowStyle.vb"></div>
+<div data-file="Modules/FormHelpers.vb"></div>
+<h3>Rules</h3>
+<div data-file="Modules/TextLimits.vb"></div>
+<div data-file="Modules/DuplicateRules.vb"></div>
+<div data-file="Modules/BoxAndWeightRules.vb"></div>
+<div data-file="Modules/PurchaseOrderMath.vb"></div>
+<h3>Database and logs</h3>
+<div data-file="Modules/Db.vb"></div>
+<div data-file="Modules/RunLog.vb"></div>
+<div data-file="Modules/PerfLog.vb"></div>

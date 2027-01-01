@@ -1,0 +1,44 @@
+<h1>How to read the code</h1>
+<p class="lead">You do not need to be a programmer. These are the words you will see again and again.</p>
+<h2>How the system is built</h2>
+<p>The PC system is written in <b>VB.NET</b>. It keeps its records in a <b>MySQL</b> database. The code is in folders, and each folder has its own job:</p>
+<table><tr><th>Folder</th><th>Job</th></tr>
+<tr><td>Forms</td><td>The screens and windows. They show things and react to clicks.</td></tr>
+<tr><td>Modules</td><td>The rules and the database work. Files ending in <code>Data.vb</code> read and save records.</td></tr>
+<tr><td>Controls</td><td>Parts that many screens share: buttons, input boxes, charts, receipts.</td></tr>
+<tr><td>DTSIMS2.Tests</td><td>Automatic tests that check if the rules still work after a change.</td></tr>
+<tr><td>Database</td><td>The steps that changed the database from one version to the next.</td></tr></table>
+<p>So one click goes like this: <b>screen</b> (Forms), then <b>rules</b> and <b>database</b> (Modules), then back to the screen with an answer.</p>
+<h2>Words in the code</h2>
+<table><tr><th>Word</th><th>Meaning</th></tr>
+<tr><td><code>Sub</code></td><td>A piece of code that does something, for example saves a product.</td></tr>
+<tr><td><code>Function</code></td><td>A piece of code that gives an answer back. <code>Return</code> is the answer.</td></tr>
+<tr><td><code>Dim x As Integer</code></td><td>Makes a place to keep a value. Integer is a whole number, String is text, Decimal is an exact number (used for money), Boolean is True or False.</td></tr>
+<tr><td><code>If ... Then ... Else</code></td><td>Does one thing or another.</td></tr>
+<tr><td><code>Select Case</code></td><td>Chooses between many answers.</td></tr>
+<tr><td><code>For Each</code></td><td>Repeats something for every item in a list.</td></tr>
+<tr><td><code>Try ... Catch</code></td><td>Tries something. If it fails (for example, the network is off), Catch runs and the system does not crash.</td></tr>
+<tr><td><code>Using</code></td><td>Opens something and always closes it again, even after an error.</td></tr>
+<tr><td><code>AddHandler ... AddressOf</code></td><td>Connects a button to the Sub that runs when it is clicked.</td></tr>
+<tr><td><code>Class</code> / <code>Module</code></td><td>A group of code that belongs together. A window is a Class.</td></tr>
+<tr><td><code>Private</code> / <code>Public</code></td><td>Private: only this file can use it. Public: other files can use it too.</td></tr>
+<tr><td><code>Nothing</code></td><td>Empty: there is no value.</td></tr>
+<tr><td><code>Async</code> / <code>Await</code></td><td>Waits for something slow without freezing the screen.</td></tr>
+<tr><td><code>' text</code></td><td>A note for people. The computer skips it.</td></tr></table>
+<h2>Words for the database</h2>
+<table><tr><th>Word</th><th>Meaning</th></tr>
+<tr><td><code>SELECT</code></td><td>Reads records.</td></tr><tr><td><code>INSERT</code></td><td>Adds a record.</td></tr><tr><td><code>UPDATE</code></td><td>Changes a record.</td></tr><tr><td><code>DELETE</code></td><td>Removes a record.</td></tr>
+<tr><td><code>id</code></td><td>The number MySQL gives to every record. It never changes, even when the name does.</td></tr>
+<tr><td><code>@name</code></td><td>A safe place for what the user typed. The text never becomes part of the SQL command. This is what stops <b>SQL injection</b>.</td></tr>
+<tr><td>Transaction (<code>tx</code>)</td><td>Several changes that count as one. <code>Commit</code> saves them all. <code>Rollback</code> cancels them all.</td></tr>
+<tr><td>Unique key</td><td>A rule in the database that refuses the same value twice, for example the same barcode.</td></tr>
+<tr><td>Foreign key</td><td>A link between two tables. It stops you from deleting a record that another record still needs.</td></tr>
+<tr><td>Trigger</td><td>Something MySQL does by itself after a change. The system uses it to tell the other laptops to refresh.</td></tr></table>
+<h2>An example, line by line</h2>
+<pre>Private Sub OnAdd(sender As Object, e As EventArgs)
+    If Not HasCategories() Then Return
+    Using dlg As New ProductEditForm()
+        If dlg.ShowDialog(OwnerOf(Me)) = DialogResult.OK Then LoadProducts()
+    End Using
+End Sub</pre>
+<ol><li>This Sub runs when <b>+ Add product</b> is clicked.</li><li>If there are no categories yet, stop here. (HasCategories already showed the message.)</li><li>Make the Add product window.</li><li>Show it and wait. If the person saved, load the list again.</li><li>Close the window and clean up.</li></ol>

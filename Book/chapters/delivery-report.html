@@ -1,0 +1,57 @@
+<h1>Delivery Report</h1>
+<p class="lead">What the suppliers brought in a day, a week, a month or a year, what it cost, and how much of it is still left.</p>
+<h2>What it is for</h2>
+<p>Use it to see how much the shop buys, from who, and which deliveries are not sold yet.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>Reports &gt; Delivery Report.</td></tr>
+<tr><td>Who can open it?</td><td>The Superadmin always. An Admin can, unless it was turned off. A Cashier cannot, unless the Superadmin allows it.</td></tr>
+<tr><td>What is NOT done here?</td><td>Deliveries are made and sent in <a href="#delivery">Delivery Management</a>.</td></tr></table>
+<h2>The screen</h2>
+<picture file="delivery_report.png" caption="The Delivery Report, Summary tab." />
+<p>The days, the date button, the search and the save and print buttons work the same on every report. They are explained in <a href="#inventory-report">Inventory Report</a>.</p>
+<h3>The number cards</h3>
+<table><tr><th>Card</th><th>What it counts</th></tr>
+<tr><td>Deliveries received card</td><td>Deliveries that were sent into stock, with a delivery date in these days. Drafts do not count.</td></tr>
+<tr><td>Units received card</td><td>All pieces and kilos in those deliveries.</td></tr>
+<tr><td>Total cost card</td><td>What those deliveries cost: quantity × cost for every item.</td></tr>
+<tr><td>Expected profit card</td><td>(Selling price − cost) × quantity for every item. It is what the shop earns if everything sells at its normal price. Later discounts are not taken off.</td></tr>
+<tr><td>Suppliers card (delivery report)</td><td>How many different suppliers brought something.</td></tr>
+<tr><td>Drafts not yet sent card</td><td>All drafts, of any date. Their items are <b>not</b> in the stock yet.</td></tr></table>
+<h3>Summary tab (delivery report)</h3>
+<p>One line for each supplier, with the number of deliveries, units, total cost, expected profit and the share of all cost. One graph compares the suppliers. The other shows the cost per day or month; a single day has no such graph.</p>
+<h3>Deliveries tab</h3>
+<table><tr><th>Column</th><th>What it shows</th></tr>
+<tr><td>BATCH NO column (report)</td><td>The number of the delivery.</td></tr>
+<tr><td>STATUS column (delivery report)</td><td>Received means it is in the stock. Draft means it is not.</td></tr>
+<tr><td>ITEMS and UNITS columns</td><td>How many lines, and how many pieces or kilos.</td></tr>
+<tr><td>STILL LEFT column</td><td>How much of this delivery is not sold yet.</td></tr>
+<tr><td>TOTAL COST and EXPECTED PROFIT columns</td><td>For this delivery.</td></tr></table>
+<h2>Step by step</h2>
+<h3>See what was in a delivery</h3>
+<picture file="delivery_report_items.png" caption="The items of one delivery, with what is still left." />
+<ol><li>Open the <b>Deliveries</b> tab.</li><li>Double-click the delivery, or click it and then <b>View items</b>.</li></ol>
+<h3>See which supplier you buy the most from</h3>
+<ol><li>Choose Yearly.</li><li>Look at the <b>SHARE OF COST</b> column in the Summary tab. The biggest is on top.</li></ol>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>No deliveries were received in this period. / No deliveries in this period.</td><td>No delivery has a date in these days.</td><td>Choose other days.</td></tr>
+<tr><td>The items could not be loaded.</td><td>The connection to the main PC was lost.</td><td>Check the main PC and the network, then try again.</td></tr></table>
+<p>The messages about loading, saving and printing are in <a href="#inventory-report">Inventory Report</a>.</p>
+<h2>Behind the screen</h2>
+<p>The report reads the tables <code>deliveries</code>, <code>delivery_items</code> and <code>suppliers</code>. The day is the <b>delivery date</b> you typed, not the day it was sent in the system. "Still left" comes from <code>qty_remaining</code>. Every sale takes from the oldest delivery first, so this number goes down by itself.</p>
+<h2>Questions and answers</h2>
+<h3>Why is a delivery I made today not here?</h3>
+<p>Look at its delivery date. If that is another day, choose that day. If it is still a draft, it is only in the Deliveries tab, not in the numbers.</p>
+<h3>Why is the expected profit not the same as the profit in the Sales Report?</h3>
+<p>Expected profit is about what came <b>in</b>, if all of it sells. The <a href="#sales-report">Sales Report</a> is about what was really <b>sold</b>, with discounts.</p>
+<h3>Can I see who still has old stock?</h3>
+<p>Yes. In the Deliveries tab choose an older month and look at STILL LEFT.</p>
+<h2>The code</h2>
+<h3>What happens when you open a delivery</h3>
+<ol><li>A double-click calls <code>RunRowAction</code> in ReportFormBase.</li><li>That calls <code>OnRowAction</code> in DeliveryReportForm.</li><li><code>ReportData.DeliveryItems</code> reads the items.</li><li><code>DeliveryItemsDialog</code> shows them.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/Reports/DeliveryReportForm.vb"></div>
+<h3>Shared code that this report also uses</h3>
+<table><tr><th>File</th><th>What it is used for</th></tr>
+<tr><td><a href="#file/Forms/Reports/ReportFormBase.vb">Forms/Reports/ReportFormBase.vb</a></td><td>The whole screen</td></tr>
+<tr><td><a href="#file/Modules/ReportData.vb@DeliverySummary">Modules/ReportData.vb</a></td><td>The numbers: <code>DeliverySummary</code>, <code>DeliveryList</code> and <code>DeliveryItems</code></td></tr></table>

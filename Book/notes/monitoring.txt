@@ -1,0 +1,143 @@
+## Forms/SystemUtilities/UserMonitoringForm.vb
+The User Monitoring screen. The module `MonitoringData` at the top asks the database; the class under it is the screen with the two tabs.
+
+### MonitoringData.GetActiveSessions
+The people who are logged in now. "Now" means: the session is open and that computer reported in during the last 30 seconds. The database also counts the seconds since the login and since the screen was opened.
+### MonitoringData.GetLastAuditId
+The number of the newest Audit Trail line. If it did not change, the activity list does not have to be loaded again.
+### MonitoringData.GetRecentActivity
+The latest lines of the Audit Trail with the person's full name.
+### UserMonitoringForm.WatchedTables
+This screen watches `user_sessions` (logins) and `audit_trail` (what people do).
+### UserMonitoringForm.RefreshData
+The live refresh. On the Duty records tab it does nothing, because that tab has its own slower timer.
+### UserMonitoringForm.GuideSteps
+One helper tip: it points to the Duty records tab.
+### UserMonitoringForm.New
+Builds the screen: header, the table with people, the activity list and the two tabs.
+### UserMonitoringForm.BuildModeBar
+Makes the tabs Live monitoring and Duty records.
+### UserMonitoringForm.OnModeChanged
+Runs when you click a tab. The Duty records screen is made the first time you open it, and then shown inside this one.
+### UserMonitoringForm.BuildHeader
+The title and the search box.
+### UserMonitoringForm.AddColumn
+Adds one column to a table.
+### UserMonitoringForm.BuildSessionGrid
+Builds the table: USER, ROLE, PC, LOGGED IN, ACTIVE FOR, CURRENT SCREEN, and the four number cards.
+### UserMonitoringForm.BuildFeed
+Builds the "Recent activity" list on the right.
+### UserMonitoringForm.OnLoad
+Loads both lists and starts two timers: one every 30 seconds as a safety net, one every second for the clocks.
+### UserMonitoringForm.OnPoll
+Runs every 30 seconds. Loads the lists again in case a live signal was missed.
+### UserMonitoringForm.OnTick
+Runs every second. It only draws the two columns with clocks again. It does not ask the database.
+### UserMonitoringForm.OnSearchChanged
+Loads the people again with the typed text.
+### UserMonitoringForm.RefreshSessions
+Loads the people. It makes a short "signature" of who is in which screen; when that is the same as before, the table is left alone and does not blink. Then it counts the cards with `HashSet`, which keeps every name only once. Phones are not counted as PCs.
+### UserMonitoringForm.RefreshFeed
+Loads the last 60 actions, but only when there is something new. It turns each into a sentence, like "Ana Cruz opened POS".
+### UserMonitoringForm.FriendlyTime
+Today: only the time. Yesterday: "Yesterday 3:10 PM". Before that: the date.
+### UserMonitoringForm.DayLabel
+"Today", "Yesterday" or the date.
+### UserMonitoringForm.FormatClock
+Seconds as a clock: 01:05:09. After 24 hours it becomes days and hours.
+### UserMonitoringForm.FormatShort
+Seconds in short words: 42s, 3m 12s, 1h 05m.
+### UserMonitoringForm.LiveSeconds
+The seconds from the database plus the time since they were loaded. So the clock runs without asking again.
+### UserMonitoringForm.TwoLines
+Draws two lines of text in one cell.
+### UserMonitoringForm.OnSessionCellPainting
+Draws every cell by hand: the circle with initials, the role tag, the PC with its network address, the clock and the screen.
+### UserMonitoringForm.OnFeedCellPainting
+Draws one action: a colored dot, the sentence, and the time with the PC. Green is a login, grey a logout, red a failed login, blue a screen opened, maroon the rest.
+### UserMonitoringForm.Dispose
+Stops both timers when the screen closes, so they do not keep running.
+
+## Forms/SystemUtilities/DutyRecordsForm.vb
+The Duty records tab. It is a normal report (see ReportFormBase) that is shown inside User Monitoring.
+
+### DutyRecordsForm.ViewNames
+The three tabs: Duty records, Per person and Sessions.
+### DutyRecordsForm.WatchedTables
+The report loads again when someone logs in or out.
+### DutyRecordsForm.BuildDoc
+Chooses the function in `DutyData` for the open tab.
+### DutyRecordsForm.SearchEnabled
+Duty records and Sessions have a search box. Per person does not.
+
+## Modules/DutyData.vb
+Works out how long each person was logged in. It reads the sessions, cuts them at midnight, and joins times that overlap.
+
+### DutyData.RoleText
+The role with a capital letter.
+### DutyData.Duration
+Seconds as "8 h 12 min".
+### DutyData.Hours
+Seconds as hours with 2 decimals, for adding in Excel.
+### DutyData.TimeText
+A time like 8:05 AM.
+### DutyData.StatusText
+How a session ended, in words.
+### DutyData.NewDoc
+Starts an empty report with the shop name, title, period, and who made it when.
+### DutyData.LoadSegs
+Reads every session that touches the period and decides when it ended. Logged out: the logout time. Still logged in: now. No logout (closed, crashed, switched off): the last time the PC reported in.
+### DutyData.BuildDays
+Makes one record for each person for each day.
+1. Cuts every session at midnight, so each day gets its own part.
+2. Sorts the parts by time.
+3. Joins parts that overlap. Someone on two computers at once is counted once.
+4. Adds the seconds, and keeps the first time in and the last time out.
+### DutyData.ByTimeIn
+Sorts by time in. Used for one day.
+### DutyData.ByPersonThenDay
+Sorts by name, then by day. Used for a week, month or year.
+### DutyData.AddKpis
+The six number cards, and the calculation behind the "?".
+### DutyData.PersonChart
+The graph with the time for each person, at most 10 people.
+### DutyData.TrendChart
+The graph over time. For one day it shows how many people were logged in each hour. For a longer period it shows the hours of everyone added up.
+### DutyData.Records
+Makes the first tab: one line for each person for each day. "Continued" means the person was already logged in at midnight; "Continues" means they stayed logged in past midnight.
+### DutyData.PerPerson
+Makes the second tab: days present, total time and average for each person.
+### DutyData.Sessions
+Makes the third tab: every single login with its PC. At most 3,000 lines.
+
+## Modules/SessionTracker.vb
+Keeps in the table `user_sessions` who is logged in, where, since when and in which screen. It also makes sure that one account works on one computer at a time.
+
+### SessionTracker.CurrentSessionId
+The number of this login, or "" when nobody is logged in here.
+### SessionTracker.StartSession
+Runs after a login. It makes a random session number (`Guid`), saves the login with the PC name and network address, and ends the other computer sessions of this account.
+### SessionTracker.SignalSessionsChanged
+Tells the other laptops that someone logged in or out. This table has no database trigger, so the code does it itself.
+### SessionTracker.OnComputer
+A piece of SQL that leaves phones out. An account may be on one computer and one phone at the same time.
+### SessionTracker.LiveDevicesOf
+On which computers this account is logged in now. The login screen asks this before it lets you in.
+### SessionTracker.EndOtherSessions
+Ends the sessions of this account on other computers and writes why. Those computers see it and go back to the login screen.
+### SessionTracker.EndedByOtherLogin
+Checks if this computer's session was ended because the account logged in somewhere else. Gives the name of that computer.
+### SessionTracker.EndIfNewerSessionElsewhere
+Checks it the other way: is there a newer login on another computer? Then this computer ends itself. This also works when the other computer has an older version of the system.
+### SessionTracker.Abandon
+Forgets the session here without writing anything.
+### SessionTracker.Left
+The first letters of a text, so it fits the database column.
+### SessionTracker.Heartbeat
+Runs every few seconds: "I am still here". This is how the system knows who is online.
+### SessionTracker.SetModuleAsync
+Saves which screen was opened, and writes OPEN in the Audit Trail. It runs on another thread, so opening a screen is not slower.
+### SessionTracker.EndSession
+Runs at logout: closes the session and writes LOGOUT in the Audit Trail.
+### SessionTracker.LocalIp
+Finds this PC's address in the shop's network. It prefers the real network card over virtual ones.

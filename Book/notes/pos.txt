@@ -1,0 +1,614 @@
+## Forms/Process/PosForm.vb
+The whole POS screen: the products on the left, the cart on the right, and the payment and receipt panels that cover the cart. It shows things and reacts to clicks. The rules of the cart are in PosCart.vb and the saving is in PosData.vb.
+
+### PosForm.GuideSteps
+The six helper tips of the POS: add an item, sell a box, change the quantity, discount, special price, take the payment.
+### PosForm.New
+Builds the screen and sets the timers: search (waits 0.15 second after typing), live refresh, short messages (3.5 seconds), printer check (every 4 seconds) and the clock.
+### PosForm.WatchedTables
+The POS watches products, discounts, sales, VAT and categories. A change on another laptop shows here by itself.
+### PosForm.RefreshData
+The live refresh. It waits 0.7 second first, so many changes at once give only one refresh.
+### PosForm.BuildTop
+Makes the maroon bar: the name, who is logged in, the clock and Exit POS.
+### PosForm.OnTopResize
+Puts the parts of the top bar in place when the width changes.
+### PosForm.BuildLeft
+Makes the left side: the search box, the Box button, the category list, the product cards and the two number cards at the bottom.
+### PosForm.OnToolbarResize
+Divides the width over the search box, the Box button and the category list.
+### PosForm.BoxButtonText
+The text on the Box button with its key, for example "Box (F4)". Everyone can choose their own key.
+### PosForm.SetBoxMode
+Turns box mode on or off. The button is filled maroon while it is on.
+### PosForm.ToggleBoxMode
+Changes box mode to the other state and shows a short message.
+### PosForm.OnBoxClick
+The Box button was clicked.
+### PosForm.OnToolbarPaint
+Draws the thin line under the search box.
+### PosForm.OnFooterResize
+Divides the width over the two number cards at the bottom.
+### PosForm.OnFooterPaint
+Draws the thin line above the number cards.
+### PosForm.MakeLabel
+A small helper that makes one text label.
+### PosForm.BuildRight
+Makes the right side. Cart, payment and receipt lie on top of each other; only one is shown.
+### PosForm.OnRightPaint
+Draws the line between left and right.
+### PosForm.OnRightResize
+Makes the three panels fit when the window changes its size.
+### PosForm.BuildCart
+Makes the cart: the title, Clear all, Open drawer (only when this laptop has a drawer), the list of items and the totals.
+### PosForm.OnCartHeadResize
+Puts the title, the message and the links in the head of the cart in place.
+### PosForm.OnCartListSize
+Makes every line in the cart as wide as the list.
+### PosForm.BuildSummary
+Makes the part under the cart: subtotal, discount, special price, VAT, TOTAL and the PROCEED button.
+### PosForm.OnSummaryPaint
+Draws the two lines in the totals part.
+### PosForm.OnSummaryResize
+Puts the amounts on the right side when the width changes.
+### PosForm.BuildPay
+Makes the payment panel: total to pay, payment method, amount received, change, the quick buttons (Exact, + 100, + 500, + 1,000), the number pad, Back and Complete sale.
+### PosForm.FitMoney
+Makes the letters of a big amount smaller until it fits, so no number is cut off.
+### PosForm.LayoutPay
+Places everything in the payment panel. On a low screen the parts above are smaller, so the number keys stay big enough to press.
+### PosForm.BuildReceipt
+Makes the "Sale complete" panel: the change, the receipt on paper, the printer message, Print receipt and New sale.
+### PosForm.LayoutReceipt
+Places everything in the receipt panel.
+### PosForm.OnLoad
+Runs when the POS opens: shows who is logged in, and loads the categories, discounts, VAT, products and the two numbers.
+### PosForm.OnShown
+Puts the cursor in the search box, so you can scan right away.
+### PosForm.OnClockTick
+Updates the clock every second.
+### PosForm.LoadCategories
+Reads the categories from the database.
+### PosForm.ListText
+Turns a whole list into one text. Comparing two texts is a quick way to see if the list changed.
+### PosForm.ShowCategories
+Fills the category list and keeps the chosen one. When nothing changed it does nothing, so an open list does not close while you look at it.
+### PosForm.CurrentCategoryId
+The id of the chosen category. 0 means all categories.
+### PosForm.CurrentDiscountId
+The id of the chosen discount. 0 means no discount.
+### PosForm.CurrentDiscountPct
+The percentage of the chosen discount.
+### PosForm.LoadDiscounts
+Reads the active discounts from the database.
+### PosForm.ShowDiscounts
+Fills the discount list, for example "Contractor  (10%)", and keeps the chosen one.
+### PosForm.LoadVat
+Reads the VAT rate and the two rules for points. Without a connection the last known values stay.
+### PosForm.LoadStats
+Reads your number of sales and your total of the last 24 hours.
+### PosForm.ShowStats
+Shows those two numbers.
+### PosForm.LoadTilesSoon
+Reads the products in the background, so typing and scanning never wait. `_tilesAsked` counts the questions: an answer to an older question is thrown away.
+### PosForm.LoadTiles
+Reads the products right now and waits for the answer. Used when the next step needs it.
+### PosForm.ShowTiles
+Makes a card for each product and shows them, or shows why there are none.
+### PosForm.OnSearchTyped
+A letter was typed: start the waiting time again. So the database is only asked when you stop typing.
+### PosForm.OnSearchTimer
+The waiting time is over: search now.
+### PosForm.OnCategoryChanged
+Another category was chosen: load its products.
+### PosForm.ReadSnapshot
+Reads everything the POS shows in one go, in the background. Each part has its own `Try`, so one failed part does not stop the others.
+### PosForm.ShowSnapshot
+Puts that result on the screen. It keeps what the cashier chose and typed meanwhile.
+### PosForm.OnLiveTimer
+Starts the background reading. When one is still running, it remembers to do it again afterwards.
+### PosForm.OnSnapshotRead
+The background reading is done: show it, and read once more if something changed meanwhile.
+### PosForm.OnSearchEnter
+Enter was pressed in the search box. A barcode scanner does this by itself after the code.
+1. Looks for the item with exactly this barcode.
+2. Not found: looks at the search result. If exactly one item matches, it takes that one.
+3. Adds the item to the cart, empties the box and puts the cursor back for the next scan.
+### PosForm.Toast
+Shows a short message at the top of the cart. It goes away by itself.
+### PosForm.OnMsgTimer
+Takes the short message away.
+### PosForm.FindItem
+Looks for the line of an item in the cart. A box line is separate.
+### PosForm.AddToCart
+Adds an item to the cart.
+1. Box mode is used once and then turned off.
+2. Reads the item again from the database, so the price and stock are right at this moment.
+3. Piece or box: `PosCart.Add` checks the stock and adds 1.
+4. Kilo: opens the weight window.
+### PosForm.NewCartItem
+Makes a new cart line from what was read from the database.
+### PosForm.DecimalOrZero
+Reads a number. An empty value in the database becomes 0.
+### PosForm.StepOf
+How much + and - change: 1 piece, 1 box or half a kilo.
+### PosForm.OnCartChanged
+Runs after every change in the cart. A special price is taken away, because the Admin approved it for the old total. The loyalty card is asked again.
+### PosForm.RenderCart
+Shows the cart. It only changes the lines that are different, which keeps the POS fast, and scrolls to a new line.
+### PosForm.RemoveLine
+Takes one line off the screen and frees its memory.
+### PosForm.OnLineMinus
+The - button: one less. At zero the line disappears.
+### PosForm.OnLinePlus
+The + button: one more, if the stock allows it.
+### PosForm.OnLineQty
+The number was clicked: opens the window to type the quantity.
+### PosForm.OnLineSwitch
+The Pc | Box switch: changes the line from pieces to boxes or back.
+### PosForm.OnLineRemove
+The X button: takes the line out.
+### PosForm.OnClearAll
+Empties the cart after a question.
+### PosForm.ResetSale
+Starts clean: an empty cart, no discount, no special price, no loyalty card, and a new checkout code.
+### PosForm.OnDiscountChanged
+Another discount was chosen: work out the totals again.
+### PosForm.SubtotalOf
+Adds the totals of all lines.
+### PosForm.CostOf
+Adds what the items cost the shop. It is used to warn when a special price is below cost.
+### PosForm.UpdateTotals
+Works out and shows all amounts. It also locks what cannot be used together: with a discount the special price is off, and the other way around. When paying with points both are off.
+### PosForm.ClearSpecial
+Forgets the special price and who approved it.
+### PosForm.OnRemoveSpecial
+The "remove" link next to the special price.
+### PosForm.OnSpecial
+The Special price button.
+1. Opens the window to type the new total or the amount off.
+2. An Admin or the Superadmin who is logged in approves it themselves.
+3. For a cashier, the approval window asks an Admin to type their login.
+### PosForm.OnProceed
+The PROCEED button: checks the box lines, asks for the loyalty card, and opens the payment.
+### PosForm.ResetLoyalty
+Forgets the loyalty choice, so it is asked again.
+### PosForm.ClearDiscountAndSpecial
+Takes off the discount and special price, for a customer who pays with points.
+### PosForm.AskLoyalty
+Opens the loyalty window. OK means a customer was chosen, No means no card, anything else goes back to the cart.
+### PosForm.OnChangeLoyalty
+The link in the payment panel to add a card or change the choice.
+### PosForm.PointsValueNow
+How many pesos the used points are worth, never more than the total.
+### PosForm.CashDue
+What is left to pay after the points.
+### PosForm.LoadPayMethods
+Fills the list PAID WITH. When only Cash exists the list is hidden.
+### PosForm.SelectedPayMethod
+The chosen payment method.
+### PosForm.PayingNonCash
+True when the customer pays with GCash, Maya or a bank. Then the amount is always exact.
+### PosForm.OnPayMethodChanged
+Another method was chosen: fills in the exact amount, or 0 for cash.
+### PosForm.OpenPay
+Shows the payment panel with an empty amount. Helper tips close, so they are not in the way of Enter.
+### PosForm.ShowPanel
+Shows a panel over the cart.
+### PosForm.OnPayBack
+The Back button.
+### PosForm.ClosePay
+Closes the payment panel and goes back to the cart.
+### PosForm.OnPayKey
+A key of the number pad was pressed.
+### PosForm.OnQuickAmount
+The quick buttons. Exact fills in the amount to pay; the others add 100, 500 or 1,000 to what is there.
+### PosForm.UpdatePayDisplay
+Shows everything in the payment panel: the total, the member, the points, the amount received, and "Change" or "Short by". Complete sale only works when enough was received.
+### PosForm.OnPayDone
+The Complete sale button.
+### PosForm.DoComplete
+Saves the sale.
+1. Collects everything in one `SaleRequest`.
+2. Not cash: opens the window with the QR code and reference number.
+3. Turns the button off, so a double click cannot save twice.
+4. `CompleteSale` in PosData.vb saves it.
+5. Looks at the answer: done, out of stock, price changed, or another problem. After a stock or price problem the cart is updated and the cashier checks it.
+### PosForm.FinishSale
+Runs when the sale is saved.
+1. Writes in the Audit Trail.
+2. Opens the cash drawer when the customer paid cash.
+3. Puts the text message about the points in line.
+4. Loads the receipt and shows the change.
+5. Empties the cart and asks the printer if it is ready.
+### PosForm.OnPrintClicked
+Prints the receipt in the background, so the screen does not freeze. It shows what went wrong when it fails. The sale is already saved, so a printer problem never loses a sale.
+### PosForm.OnPrinterTimer
+Asks the printer every few seconds if it is ready. A Bluetooth printer that answered well is left alone.
+### PosForm.AskPrinter
+Asks the printer in the background if it is plugged in and has paper. It prints nothing.
+### PosForm.ShowPrinterLine
+Shows one message about the printer. A problem comes first.
+### PosForm.OnNewSale
+The New sale button.
+### PosForm.NewSale
+Closes the receipt and makes the POS ready for the next customer, with a new checkout code.
+### PosForm.RefreshCartFromDb
+Brings the cart up to date after a problem: new prices, no more than the stock, and items that are gone are taken out.
+### PosForm.DrawerLinkText
+The text of the drawer link with its key, for example "Open drawer (F8)".
+### PosForm.OpenDrawerInBackground
+Opens the cash drawer after a cash sale without making the cashier wait.
+### PosForm.TryOpenDrawer
+Sends the signal to open the drawer. It gives back an empty text when that worked, or the reason.
+### PosForm.OpenDrawerNoSale
+Opens the drawer without a sale, for example to give change. An Admin must approve, and it is written in the Audit Trail.
+### PosForm.ProcessCmdKey
+The keyboard of the POS. In the cart: the Box key and the drawer key. In the payment: the numbers, <kbd>Enter</kbd> to complete and <kbd>Esc</kbd> to go back. At the receipt: <kbd>Enter</kbd> starts a new sale.
+### PosForm.OnExit
+Leaves the POS. With items in the cart it asks first.
+### PosForm.Dispose
+Stops all timers when the POS closes.
+
+## Forms/Process/PosDialogs.vb
+The windows the POS opens: quantity or weight, special price, and the approval of an Admin. Other screens also use the approval window.
+
+### QtyDialog.New
+The short version for pieces. It calls the next one.
+### QtyDialog.New#2
+Builds the window for pieces, boxes or kilos. Kilos also get Kilos / Pesos and the quick weights from 1/4 to 5 kg.
+### QtyDialog.SetupToggle
+Gives the Kilos and Pesos buttons their place and look.
+### QtyDialog.SetPesoMode
+Changes between typing kilos and typing pesos. What you typed is changed along: kilos become their price, and the other way around.
+### QtyDialog.CurrentKilos
+The weight that will be sold. For pesos: the amount divided by the price per kilo, rounded DOWN to the gram, so the customer never pays more than they asked for.
+### QtyDialog.Refresh2
+Shows what you typed, and under it what it means, for example "= 0.416 kg  (charged ₱49.92)".
+### QtyDialog.OnQuick
+One of the quick weights was clicked.
+### QtyDialog.OnPadKey
+A key of the number pad was pressed.
+### QtyDialog.ProcessCmdKey
+Makes the number keys of the keyboard work like the number pad.
+### QtyDialog.OnSave
+Checks the quantity: more than zero, whole pieces or boxes, and not more than the stock.
+### SpecialPriceDialog.New
+Builds the window for a special price with the total of now.
+### SpecialPriceDialog.OnModeTotal
+"New total": you type what the customer will pay.
+### SpecialPriceDialog.OnModeOff
+"Amount off": you type how much goes off.
+### SpecialPriceDialog.UpdateModeUi
+Colors the chosen button and changes the caption.
+### SpecialPriceDialog.AmountOff
+Works out how much goes off, for both ways of typing.
+### SpecialPriceDialog.UpdateDisplay
+Shows what will happen while you type: how much off, the percentage, the new total, and a warning when it is below what the items cost the shop.
+### SpecialPriceDialog.OnPadKey
+A key of the number pad was pressed.
+### SpecialPriceDialog.ProcessCmdKey
+Makes the number keys of the keyboard work.
+### SpecialPriceDialog.OnApply
+Checks that the new total is lower than now and more than zero. Below cost is allowed, with the warning.
+### ApprovalDialog.New
+The short version for a special price.
+### ApprovalDialog.New#2
+Builds the approval window. `what` says what is approved and `area` is the module name in the Audit Trail.
+### ApprovalDialog.OnShown
+Puts the cursor in the username.
+### ApprovalDialog.OnApprove
+Checks the login with `SupervisorAuth.Verify`. It does not log the Admin in; the cashier stays logged in. After a wrong password the password box is emptied.
+### PriceChangeApproval.Ask
+The short version for a supplier's price change.
+### PriceChangeApproval.Ask#2
+Asks for approval when it is needed. An Admin or the Superadmin who is logged in approves by themselves; anyone else must call one.
+
+## Forms/Process/LoyaltyDialogs.vb
+The loyalty card in the POS: a window to find the customer and choose what to do with the points, and a number pad window.
+
+### NumberPadDialog.New
+Builds a window with a big number pad. It is used to type how many points to use.
+### NumberPadDialog.ShowValue
+Shows the typed number with its unit, for example "120 pts".
+### NumberPadDialog.OnPadKey
+A key of the number pad was pressed.
+### NumberPadDialog.ProcessCmdKey
+Makes the number keys of the keyboard work.
+### NumberPadDialog.OnSave
+Checks that the number is more than zero and not more than allowed.
+### LoyaltyDialog.Choice
+The customer and the choice, for the POS to read.
+### LoyaltyDialog.New
+Builds the window: the scan box, the list, the card of the customer and the buttons.
+### LoyaltyDialog.OnShown
+Puts the cursor in the scan box.
+### LoyaltyDialog.OnFormClosed
+Stops the search timer.
+### LoyaltyDialog.OnInfoPaint
+Draws the border around the customer.
+### LoyaltyDialog.OnScanTyped
+Something was typed: wait 0.35 second before searching.
+### LoyaltyDialog.OnSearchTimer
+The waiting time is over: search.
+### LoyaltyDialog.OnScanEnter
+Enter was pressed, which the scanner also does: search at once.
+### LoyaltyDialog.DoSearch
+Finds the customer.
+1. First tries the exact card number, as with a scanned card.
+2. Otherwise searches by name, number or card.
+3. One result is chosen right away, more results are shown in a list.
+### LoyaltyDialog.ClearFound
+Empties the result.
+### LoyaltyDialog.OnListChanged
+A customer in the list was clicked.
+### LoyaltyDialog.HideInfo
+Hides the customer and the buttons, and forgets the choice.
+### LoyaltyDialog.SelectCustomer
+Shows the customer with points and what they are worth, and how many points this sale would give. Use points is grey when there are none.
+### LoyaltyDialog.OnAddPoints
+The customer wants to collect points.
+### LoyaltyDialog.OnUsePoints
+The customer wants to pay with points. It asks how many; the most is what they have, or what the sale costs.
+### LoyaltyDialog.OnNoCard
+The customer has no card: go on without one.
+### LoyaltyDialog.OnBack
+Back to the cart.
+
+## Controls/PosControls.vb
+The special parts of the POS screen: the number pad, the product cards, a line in the cart and the receipt on the screen.
+
+### CartItem.IsBox
+True when this line is sold as boxes.
+### CartItem.Pieces
+How many pieces go out of stock: 2 boxes of 50 is 100 pieces.
+### CartItem.IsKilo
+True when the item is sold per kilo.
+### CartItem.Label
+The name of the item as shown.
+### CartItem.LineTotal
+Quantity times price, rounded to the centavo.
+### PadKeys.FromKeyboard
+Changes a key of the keyboard into a key of the number pad.
+### AmountBuffer.Text
+What was typed so far.
+### AmountBuffer.Shown
+The same with commas: 8131.2 shows as 8,131.2.
+### AmountBuffer.Grouped
+Puts a comma after every three digits, only before the dot.
+### AmountBuffer.Value
+The typed text as a number.
+### AmountBuffer.SetValue
+Puts a number in, as if it was typed.
+### AmountBuffer.Press
+Handles one key: a digit, 00, the dot, Backspace or Clear. Only one dot is accepted.
+### AmountBuffer.AddDigit
+Adds a digit, unless there are already enough digits. Money stops at 2 decimals, kilos at 3.
+### NumpadPad.New
+Builds the number pad: 0 to 9, 00, the dot, Backspace and Clear.
+### NumpadPad.MakeButton
+Makes one key.
+### NumpadPad.OnPadClick
+A key was clicked: tell the window which one.
+### ProductCard.LooksLike
+True when two cards look the same. Then the card does not need to be drawn again.
+### CardLayout.Fit
+Works out how many cards fit side by side and how wide they are.
+### CardLayout.Bounds
+The place of one card.
+### CardLayout.IndexAt
+Which card is at this point, or -1 when there is none.
+### CardLayout.FullHeight
+The height of all cards together, for the scroll bar.
+### ProductGrid.New
+Prepares the area for the product cards. `OptimizedDoubleBuffer` draws without flicker.
+### ProductGrid.Count
+How many products are shown.
+### ProductGrid.Card
+One card by its number.
+### ProductGrid.ShowCards
+Shows a new list. When only a price or stock changed, only those cards are drawn again.
+### ProductGrid.Arrange
+Works out the places again after a change in size or number.
+### ProductGrid.OnScreen
+Where a card is now, counting how far you scrolled.
+### ProductGrid.CardAt
+Which card is under the mouse.
+### ProductGrid.SetHover
+Lights up the card under the mouse.
+### ProductGrid.OnSizeChanged
+The window changed its size: arrange again.
+### ProductGrid.OnMouseMove
+The mouse moved: light up the right card.
+### ProductGrid.OnMouseLeave
+The mouse left: no card is lit.
+### ProductGrid.OnMouseWheel
+After scrolling another card is under the mouse.
+### ProductGrid.OnMouseDown
+Remembers on which card the button went down.
+### ProductGrid.OnMouseUp
+The button came up on the same card: add it. Quick taps all count, because it does not wait for a double click.
+### ProductGrid.OnPaint
+Draws only the cards you can see. That is why hundreds of products do not make the POS slow.
+### ProductGrid.DrawCard
+Draws one card: name, size or category, price and stock. Stock of 5 or less is red.
+### CartLine.New
+Builds one line in the cart with - , the number, + and X, and Pc | Box for an item that is sold by the box.
+### CartLine.QtyText
+The text on the number button: "3", "2 boxes" or "0.5 kg".
+### CartLine.Shows
+True when this line can stay for this item.
+### CartLine.UpdateNumbers
+Shows the new numbers on the same line.
+### CartLine.SetupSmall
+The look of a small button.
+### CartLine.SetupSwitch
+The look of one half of the Pc | Box switch. The chosen side is filled.
+### CartLine.PlaceButtons
+Puts the buttons in place for the width of the line.
+### CartLine.OnResize
+The width changed: place the buttons again.
+### CartLine.OnPaint
+Draws the name, the total, the label BOX or PIECE, the price and the stock.
+### ReceiptPaper.New
+Prepares the grey area where the receipt is shown.
+### ReceiptPaper.Model
+The receipt to show.
+### ReceiptPaper.OnResize
+Draws again when the size changes.
+### ReceiptPaper.OnPaint
+Draws the receipt with the same code as the printer. So what you see is what prints.
+
+## Modules/PosData.vb
+The heart of the POS: the calculation of a sale, and the saving of it in the database. It also checks the login of an Admin who approves something.
+
+### PosMath.Round2
+Rounds to centavos. Exactly half goes up: 0.125 becomes 0.13.
+### PosMath.OneReductionProblem
+The rule that a sale has a discount or a special price, never both.
+### PosMath.Compute
+Works out all amounts in this order:
+1. Subtotal minus the discount percentage.
+2. Minus the special price. The total stays at least 1 centavo.
+3. The VAT inside the total: `total x 12 / 112`. The VAT is not added, because prices already include it.
+### .SaleResult
+The possible answers after saving a sale.
+### PosRepository.EscapeLike
+Makes signs like % safe in a search, so they are looked for as normal signs.
+### PosRepository.GetSellable
+Reads the products for the cards: only with stock and a price, at most 400.
+### PosRepository.GetSellableOne
+Reads one product at this moment, or nothing when it cannot be sold.
+### PosRepository.GetActiveDiscounts
+Reads the active discounts.
+### PosRepository.GetMyStats
+Counts your sales and adds their totals over the last 24 hours. Voided sales do not count.
+### PosRepository.ShopSetting
+Reads one setting, or gives a normal value.
+### PosRepository.LoadReceipt
+Reads a saved sale with its items and makes a receipt of it. The Sales Report uses it too, for a copy.
+### PosRepository.Run
+Runs one SQL command inside the transaction.
+### PosRepository.Scalar
+Reads one value inside the transaction.
+### PosRepository.Rows
+Reads a table inside the transaction.
+### PosRepository.ReadDecimal
+Reads a number from the settings inside the transaction.
+### PosRepository.Reject
+Undoes everything and gives back why. Nothing is saved.
+### PosRepository.SavedSaleFor
+Looks if a sale with this checkout code was already saved. Then that sale is given back, and it is not saved twice.
+### PosRepository.HasToken
+True when the request has a checkout code.
+### PosRepository.CompleteSale
+The most important Function of the system. Everything happens in one transaction: all of it, or nothing.
+1. Was this checkout already saved? Then give that sale back.
+2. Reads VAT, discount, prices and stock AGAIN from the database. The screen is not trusted.
+3. `FOR UPDATE` locks the products, so another laptop cannot sell the same last piece.
+4. Works out the totals, checks the approval of a special price, the points, and the amount received.
+5. Checks the reference number of a GCash or bank payment: each one only once.
+6. Gives the receipt the next number of this year, for example OR-2027-000001.
+7. For each item: takes it from the oldest delivery first, works out the cost, lowers the stock and writes the movement.
+8. Adds or takes the points.
+9. `tx.Commit()` makes it final. Any error before that undoes everything.
+### SupervisorAuth.Verify
+The short version for a special price.
+### SupervisorAuth.Verify#2
+Checks the login of an Admin or the Superadmin for an approval.
+1. An unknown username and a wrong password give the same message, so nobody can find out which usernames exist.
+2. Wrong passwords count, with the same waiting times as at the login.
+3. A cashier's login is refused.
+4. Failed tries are written in the Audit Trail.
+
+## Modules/PosCart.vb
+The rules of the cart for pieces, kilos and boxes. There is no database and no screen here, so these rules can be tested automatically.
+
+### PosCart.Num
+Writes a number without useless zeros.
+### PosCart.IsWhole
+True for a whole number.
+### PosCart.BoxCountText
+Writes "1 box" or "2 boxes".
+### PosCart.LineTag
+The label on a line: "BOX of 50" or "PIECE".
+### PosCart.LineProblem
+Checks if a box line has a box size and a box price, and a whole number of boxes.
+### PosCart.Problem
+The first problem in the whole cart. PROCEED uses it.
+### PosCart.ProductProblem
+The same for one item.
+### PosCart.PiecesInCart
+All pieces of one item in the cart, boxes and loose pieces together. This is compared with the stock.
+### PosCart.CostTotal
+What the whole cart cost the shop.
+### PosCart.BoxRefusal
+Why an item cannot be sold by the box. Empty text means it can.
+### PosCart.BoxRefusalOf
+The same for a line that is in the cart.
+### PosCart.StockMessage
+The message when there is not enough stock.
+### PosCart.FindLine
+Finds the piece line or the box line of an item.
+### PosCart.Add
+Adds to the cart. The same item is added to the line that is already there, with the newest price.
+### PosCart.Switch
+Changes 3 pieces into 3 boxes, or back, if the stock allows it. If the other line exists, the two become one.
+### PosCart.CanStep
+Checks the + button. Less is always allowed.
+### PosCart.MaxQty
+The most this line can have. For boxes only whole boxes count.
+### PosCart.CanSetQty
+Checks a typed quantity.
+### PosCart.ToSaleLine
+Makes the line ready to save: for a box line also how many boxes and pieces.
+
+## Modules/FifoCost.vb
+Works out what the sold items really cost the shop. FIFO means First In, First Out: the oldest delivery is sold first.
+
+### FifoCost.UnitCost
+Adds quantity x cost for every delivery that was used, and divides by the quantity. Example: 10 pieces at ₱50 and 5 at ₱56 is ₱780 for 15 pieces, so ₱52 per piece. Pieces that fit in no delivery use the cost of the product now.
+
+## Modules/ReceiptRules.vb
+The fixed texts of the receipt: the normal shop name and address, and the sentence that this is not an official invoice.
+
+## Controls/ReceiptRenderer.vb
+Draws the receipt for a 58 mm paper roll. The same code draws it on the screen and on paper.
+
+### ReceiptRenderer.Num
+Writes an amount with 2 decimals and commas.
+### ReceiptRenderer.QtyText
+The line under an item: "3 x 50.00", "0.5 kg x 120.00/kg" or "2 boxes of 50 x 850.00".
+### Painter.Center
+Writes text in the middle and goes to the next line.
+### Painter.Wrapped
+Writes text that may take more than one line.
+### Painter.QtyRow
+Writes the quantity and the total on one line, or on two when they do not fit.
+### Painter.PointsRow
+Writes the points line, shorter when it does not fit.
+### Painter.Row
+Writes something on the left and something on the right.
+### Painter.Rule
+Draws a dashed line.
+### Painter.Gap
+Leaves some white space.
+### Painter.DisposeFonts
+Frees the fonts from memory.
+### ReceiptRenderer.Render
+Draws the whole receipt from top to bottom: shop, number, date, cashier, items, totals, payment, points, VAT and the last sentences. With `draw = False` it only measures how long the paper must be. A voided sale gets VOID on it and a copy gets REPRINT.
+### ReceiptRenderer.PrintReceipt
+Sends the receipt to the printer.
+1. Measures the length.
+2. A Bluetooth printer gets the picture directly.
+3. Another printer goes through Windows. First it checks if the printer is ready, otherwise Windows would keep the receipt and print it hours later.
+
+## Modules/ReceiptDetailsData.vb
+Reads and saves the shop's name, address and contact number on the receipt. They are changed in Devices.
+
+### ReceiptDetailsRepository.Load
+Reads the three details from the settings.
+### ReceiptDetailsRepository.Pick
+Takes a saved detail, or the normal text when it is empty.
+### ReceiptDetailsRepository.Save
+Saves the three details with one command: all or none.

@@ -335,16 +335,12 @@ Public Class SpecialPriceDialog
 
     Private Sub UpdateModeUi()
         If _newTotalMode Then
-            _modeTotal.BackColor = Theme.Maroon
-            _modeTotal.ForeColor = Color.White
-            _modeOff.BackColor = Color.White
-            _modeOff.ForeColor = Theme.Maroon
+            _modeTotal.MakePrimary()
+            _modeOff.MakeSecondary()
             _caption.Text = "THE CUSTOMER PAYS (NEW TOTAL)"
         Else
-            _modeOff.BackColor = Theme.Maroon
-            _modeOff.ForeColor = Color.White
-            _modeTotal.BackColor = Color.White
-            _modeTotal.ForeColor = Theme.Maroon
+            _modeOff.MakePrimary()
+            _modeTotal.MakeSecondary()
             _caption.Text = "AMOUNT TAKEN OFF THE TOTAL"
         End If
         UpdateDisplay()

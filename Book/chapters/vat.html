@@ -1,0 +1,57 @@
+<h1>VAT</h1>
+<p class="lead">The VAT rate of the shop. Selling prices already have VAT inside; this rate only shows how much of the price is VAT.</p>
+<h2>What it is for</h2>
+<p>A price of ₱112 stays ₱112 for the customer. With a rate of 12%, the receipt shows that ₱12 of it is VAT. <b>Nothing is added on top.</b></p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>Settings &gt; VAT.</td></tr>
+<tr><td>Who can open it?</td><td>The Superadmin. An Admin only when the Superadmin allows it.</td></tr>
+<tr><td>What is NOT done here?</td><td>The name and address on the receipt are in <a href="#devices">Devices</a>.</td></tr></table>
+<h2>The screen</h2>
+<picture file="vat.png" caption="The VAT screen." />
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>CURRENT VAT RATE</td><td>The rate in use, and when it was changed.</td></tr>
+<tr><td>New VAT percentage box</td><td>Type the new rate here.</td></tr>
+<tr><td>Update VAT button</td><td>Saves it. When there is no rate yet it is called Set VAT.</td></tr>
+<tr><td>Highest rate allowed</td><td>Normally 12%. It stops a typing mistake like 21 or 120.</td></tr>
+<tr><td>Unlock a higher limit button</td><td>Only for the Superadmin. For when the law raises VAT. After that it is called Change the limit.</td></tr>
+<tr><td>WHAT THIS RATE DOES</td><td>An example with a price of ₱112.</td></tr></table>
+<h2>Step by step</h2>
+<h3>Change the rate</h3>
+<ol><li>Type the new number, like 12 or 0.</li><li>Click <b>Update VAT</b> or press <kbd>Enter</kbd>.</li><li>Answer Yes.</li></ol>
+<h3>When the law raises VAT above 12%</h3>
+<picture file="vat_limit.png" caption="Raising the limit." />
+<ol><li>The Superadmin clicks <b>Unlock a higher limit</b>.</li><li>Type the new highest rate (12 to 30) and your password.</li><li>Click <b>Save limit</b>.</li><li>Now type the new rate and click <b>Update VAT</b>. The limit alone changes nothing.</li></ol>
+<h2>What you can type</h2>
+<table><tr><th>Box</th><th>Required</th><th>Allowed</th><th>Limits</th></tr>
+<tr><td>New VAT percentage</td><td>Yes</td><td>Numbers and one dot</td><td>0 to 12, or to the unlocked limit.</td></tr>
+<tr><td>New highest rate</td><td>Yes</td><td>Numbers and one dot</td><td>12 to 30, and not lower than the rate in use.</td></tr>
+<tr><td>Your Superadmin password (VAT limit)</td><td>Yes</td><td>Anything</td><td>64 letters. 3 tries.</td></tr></table>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>That is already the current rate. / That is already the limit.</td><td>The number is the same as now.</td><td>Nothing to do.</td></tr>
+<tr><td>Past sales keep the rate they were made with.</td><td>Part of the question before saving.</td><td>Yes saves it.</td></tr>
+<tr><td>The VAT rate is ... now. Lower the rate first, then the limit.</td><td>The limit cannot be below the rate in use.</td><td>Change the rate first.</td></tr>
+<tr><td>Type your password. / Wrong password.</td><td>Raising the limit needs the Superadmin.</td><td>Type it again.</td></tr>
+<tr><td>Too many wrong passwords. The limit was not changed.</td><td>3 wrong passwords.</td><td>Open the window again.</td></tr>
+<tr><td>The VAT rate was changed on another computer. Close this window and try again.</td><td>Someone changed it at the same time.</td><td>Close it and look at the rate now.</td></tr>
+<tr><td>Could not load the VAT rate: ... / Could not save the VAT rate.</td><td>The connection was lost.</td><td>Check the main PC and the network.</td></tr></table>
+<h2>Behind the screen</h2>
+<p>The rate is in the table <code>vat_rates</code>. Only one line is active. The limit is in <code>settings</code>. Each sale saves its own rate, so an old receipt never changes.</p>
+<h3>What is written in the Audit Trail</h3>
+<p>EDIT with the old and the new rate, or the old and the new limit. Wrong passwords too.</p>
+<h2>Questions and answers</h2>
+<h3>What if the shop does not charge VAT?</h3>
+<p>Set it to 0. The receipt then shows no VAT.</p>
+<h3>Do my prices go up when I raise the rate?</h3>
+<p>No. Selling prices do not change. Only the part that is VAT gets bigger. If you want higher prices, change them in <a href="#inventory">Inventory</a>.</p>
+<h3>How is the VAT calculated?</h3>
+<p>Price × rate ÷ (100 + rate). For ₱500 at 12%: 500 × 12 ÷ 112 = ₱53.57.</p>
+<h2>The code</h2>
+<h3>What happens when you click Update VAT</h3>
+<ol><li><code>OnUpdate</code> in VatForm.vb checks the number and asks.</li><li><code>VatRepository.SetPercentage</code> checks the limit once more and saves.</li><li>The Audit Trail is written and the page loads again.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/Settings/VatForm.vb"></div>
+<div data-file="Modules/VatRules.vb"></div>
+<h3>Shared code that VAT also uses</h3>
+<table><tr><th>File</th><th>What it is used for</th></tr>
+<tr><td><a href="#file/Modules/SettingsData.vb@VatRepository.SetPercentage">Modules/SettingsData.vb</a></td><td>Reading and saving the rate: the module <code>VatRepository</code></td></tr></table>

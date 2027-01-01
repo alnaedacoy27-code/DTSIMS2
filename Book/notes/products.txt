@@ -1,0 +1,251 @@
+## Forms/FileMaintenance/ProductsForm.vb
+This is the Products screen itself: the list, the search, the category filter, the card on the right and its buttons. It only shows things and reacts to clicks. It never talks to the database by itself; it asks ProductData.vb.
+
+### ProductsForm.GuideSteps
+The list of helper tips (the bubbles that show where to click). Each GuideStep has a title, a sentence and the thing it points at.
+`StartHere` tips are for an empty system: "Start with a category" and "Then add a product". The other tips need at least one product in the list.
+### ProductsForm.New
+Builds the screen once, when it is opened. It makes the header, the table, the top of the right card, the six detail rows (size, barcode, stock, box, low-stock alert, date added) and the four buttons, then `ListScreen.Assemble` puts the pieces in place.
+### ProductsForm.WatchedTables
+Tells the system which tables this screen cares about: `products` and `categories`. When another laptop changes one of them, the main window calls `RefreshData` here.
+### ProductsForm.RefreshData
+Loads the category list and the products again. This is the live refresh: you do not press anything.
+### ProductsForm.BuildHeader
+Makes the top row: + Add product, Categories and the search box. `AddHandler ... AddressOf` connects each button to the Sub that runs when it is clicked.
+### ProductsForm.AddColumn
+A small helper that adds one column to the table. `dataProp` is the name of the database column it shows. Sorting by clicking the column title is turned off.
+### ProductsForm.BuildGrid
+Builds the table, the category drop-down and the three number cards.
+1. Adds the five columns: PRODUCT, SIZE, BARCODE, PER BOX, IN STOCK.
+2. Connects the events: drawing a cell, choosing a row, double-clicking a row.
+3. Makes the drop-down show at most 15 categories at a time and scroll for the rest.
+4. Adds the cards Products, Sizes in total and Categories.
+### ProductsForm.BuildDetailsTop
+Makes the top of the right card: the circle with the initials, the product name and the category.
+### ProductsForm.BuildActions
+Makes the four buttons of the right card and connects them: Edit product, Print barcode, Add another size, Delete product.
+### ProductsForm.OnLoad
+Runs when the screen appears for the first time. It loads the categories first, then the products.
+### ProductsForm.OnSearchChanged
+Runs when the search text changed. The search box itself waits 0.3 second after the last key, so the database is not asked for every letter.
+### ProductsForm.OnFilterChanged
+Runs when another category is chosen. `If _loading Then Return` stops it from running while the code itself is filling the drop-down.
+### ProductsForm.OnFilterClosed
+After the drop-down closes, the table gets the focus. Without this, turning the mouse wheel would change the category instead of scrolling the list.
+### ProductsForm.CurrentCategoryId
+Gives the database number (id) of the chosen category, or 0 for "All categories".
+### ProductsForm.LoadFilter
+Fills the category drop-down.
+1. Reads the categories from the database.
+2. If nothing changed, it leaves the drop-down alone, because someone may have it open.
+3. If something changed, it fills it again and chooses the same category as before.
+If the database cannot be reached, the old list stays.
+### ProductsForm.LoadProducts
+The main loading Sub.
+1. Remembers the chosen product and how far the list was scrolled.
+2. Asks `ProductRepository.GetProducts` for the products that match the search and the category.
+3. Updates the three number cards.
+4. If the list is empty, shows the right message (nothing found, no categories yet, or no products yet).
+5. Chooses the same product again and scrolls back to the same place, so a refresh never makes you lose your place.
+If the database cannot be reached, it shows "Could not load products".
+### ProductsForm.OnCellPainting
+Draws each cell of the table by hand: the initials circle with the name and category, the size, the barcode, the box and the stock.
+Stock is low when the alert number is more than 0 and the stock is the same as or less than it. Then the amount is red with a "Low" tag.
+### ProductsForm.OnGridSelectionChanged
+Runs when you click another product. It shows that product in the right card.
+### ProductsForm.OnGridDoubleClick
+Double-clicking a product does the same as the Edit product button. `RowIndex >= 0` means a real row, not the column titles.
+### ProductsForm.SelectedRow
+Gives the data of the chosen row, or Nothing when no row is chosen. The other Subs check for Nothing before they go on.
+### ProductsForm.ShowDetails
+Fills the right card with the chosen product. When nothing is chosen, the card is hidden. Here you find the texts "Not set (Edit product)" and "Not set (Settings > Stock Threshold)".
+### ProductsForm.HasCategories
+Checks that there is at least one category before a product can be added. If there is none, it shows "Create a category first".
+### ProductsForm.OnCategories
+Opens the Categories window. When it closes, the drop-down and the list are loaded again.
+### ProductsForm.OnAdd
+Opens an empty Add product window, but only if there is a category. If a product was saved, the list is loaded again.
+### ProductsForm.OnAddSize
+Opens the same window with the name and the category already filled in, so you only type the new size.
+### ProductsForm.OnPrintBarcode
+Opens the Print barcode window for the chosen product.
+### ProductsForm.OnEdit
+Opens the Edit product window for the chosen product and reloads the list if something was saved.
+### ProductsForm.OnDelete
+Deletes the chosen product.
+1. Asks "Delete ...? This cannot be undone." The default answer is No.
+2. Asks `ProductRepository.DeleteProduct` to delete it.
+3. `Ok`: writes it in the Audit Trail. `InUse`: the product has deliveries, sales or stock records, so it stays and a message explains why.
+4. Loads the list again.
+
+## Forms/FileMaintenance/ProductDialogs.vb
+Two windows are in this file: ProductEditForm (add a product, add a size, edit a product) and CategoriesDialog (the categories). This is where the typed information is checked before it is saved.
+
+### ProductEditForm.New
+Opens the window for a NEW product. When a name is given, it is "Add a size": the title changes and the name and category are already filled in.
+### ProductEditForm.New#2
+Opens the window to EDIT a product.
+1. Loads the product from the database.
+2. If it was deleted on another laptop, it shows "This product no longer exists." and turns off the Save button.
+3. Fills in all the boxes. The barcode becomes required, because an existing product must always have one.
+4. Checks if "Sold by" may still change. If the product already has stock, deliveries or sales, that box is locked.
+`_oldName`, `_oldSize` and `_oldBoxSize` remember what was saved, so the code later knows what you changed.
+### ProductEditForm.Build
+Places all the boxes and buttons and sets their limits. The box size must be 2 to 10000. `SwallowEnter` is for the barcode scanner: a scanner presses Enter after the code, and this keeps it from saving the product too early.
+`AcceptButton` means Enter saves. `CancelButton` means Esc closes.
+### ProductEditForm.LoadCategories
+Fills the Category box and remembers the id of each name in `_catIds`, because the database saves the id and not the name.
+### ProductEditForm.OnShown
+Puts the cursor in the right box when the window opens: in Size when you add another size, in Product name in all other cases.
+### ProductEditForm.UnitChosen
+Changes the words on the screen ("Per kilo" or "Per piece") into the words the database uses (`kilo` or `piece`).
+### ProductEditForm.OnUnitChanged
+Runs when you change "Sold by". It updates the box field.
+### ProductEditForm.UpdateBoxField
+Per kilo items cannot be sold by the box. So when you choose Per kilo, "Pieces in 1 box" is emptied and locked.
+### ProductEditForm.BoxSizeTyped
+Reads the number in "Pieces in 1 box". Empty gives Nothing (not sold by the box). Text that is not a number gives 0, which the box rules then refuse.
+### ProductEditForm.OnBarcodeEnter
+When the scanner (or you) presses Enter in the barcode box, the cursor moves to the next box.
+### ProductEditForm.OnCancel
+Closes the window without saving anything.
+### ProductEditForm.OnSave
+The most important Sub of this window. It checks everything in this order and stops at the first problem:
+1. Name, size and barcode follow the typing rules (`InputField.CheckAll`).
+2. The name and size look like real words (`ProductTextRules`). When editing, only if you changed them.
+3. The box size is allowed (`BoxRules.SizeProblem`).
+4. If the box size changed and there was a box price, it warns you that the price will be cleared.
+5. A category is chosen.
+Then it turns off the Save button, so a double click cannot save twice, and calls `CreateProduct` or `UpdateProduct`. The `Select Case` turns each answer into a message. When it worked, it writes in the Audit Trail and closes.
+### CategoriesDialog.New
+Builds the Categories window: the table (CATEGORY, DESCRIPTION, PRODUCTS), the two boxes and the four buttons. The name can have 40 characters and the description 150.
+### CategoriesDialog.OnClose
+Closes the window. It always answers OK, and the Products screen reloads its list.
+### CategoriesDialog.LoadCategories
+Reads the categories and chooses one again by its id. 0 means choose none.
+### CategoriesDialog.OnGridSelectionChanged
+Runs when you click a category. It remembers its id and fills the boxes.
+### CategoriesDialog.FillFromSelection
+Puts the chosen category in the boxes. The first button also changes: "Save changes" when a category is chosen, "Add category" when none is. Delete only works when one is chosen.
+### CategoriesDialog.OnClear
+The New button. It lets go of the chosen category and empties the boxes, so you can type a new one.
+### CategoriesDialog.OnSave
+Checks the name and description, then calls `Update` (a category is chosen) or `Create` (none is chosen). It shows the answer in green or red and writes in the Audit Trail.
+### CategoriesDialog.OnDelete
+Asks first, then deletes the category. If products still use it, the database refuses and the window says so.
+
+## Modules/ProductData.vb
+This file does the real work with the database for products and categories: reading, adding, changing and deleting. It also makes the automatic barcodes, cleans up sizes and catches random typing.
+
+### .SaveResult
+The possible answers when something is saved. The screen uses the answer to choose the right message. For example `Duplicate` becomes "This product already exists with the same category and size."
+### MeasurementRules.Normalize
+Writes every size the same way, so the same size is never saved twice. It uses `Regex`, which finds and replaces patterns in text.
+Examples: `2 x 2 x 3 MM` becomes `2x2x3mm`, `4*8` becomes `4x8`, `3 IN` becomes `3in`, `10mm x 6m` becomes `10mmx6m`.
+### Barcodes.CheckDigit
+Works out the last digit of a 13-digit barcode. Scanners use that digit to know they read the code correctly.
+How: the 12 digits are multiplied by 1, 3, 1, 3 and so on, and added. The check digit is what is missing to reach the next multiple of 10.
+### Barcodes.Ean13
+Makes a product barcode: `20`, then the product's id with zeros in front (10 digits), then the check digit. Product 1 becomes `2000000000015`. Since every id is different, every barcode is different.
+### Barcodes.CardNumber
+The same for loyalty cards, but starting with `21`. So the POS can tell a card from a product when it is scanned.
+### Barcodes.IsValidEan13
+Answers whether a code has 13 digits and a correct check digit.
+### CategoryRepository.GetAll
+Reads all categories in A to Z order, with the number of products in each one.
+### CategoryRepository.Create
+Adds a category. An empty description is saved as "nothing". Error 1062 is MySQL saying "this name already exists", and it becomes `Duplicate`.
+### CategoryRepository.Update
+Changes the name and description. If no row was changed, the category was already deleted: `NotFound`.
+### CategoryRepository.Delete
+Deletes a category. Error 1451 is MySQL saying "other records still use this", and it becomes `InUse`.
+### ProductTextRules.Problem
+Catches random typing. It looks at each word and refuses a word longer than 20 characters, or the same LETTER 4 times or more in a row (capital or small). Numbers may repeat: `1111 bar` is fine.
+It gives back an empty text when everything looks right.
+### ProductRepository.EscapeLike
+In SQL, `%` and `_` are special signs that mean "anything". This makes them normal characters, so searching for `50%` really searches for 50%.
+### ProductRepository.GetProducts
+Reads the products for the list. The search looks in the name, the size, the barcode and the category name. The list is in order of category, name, size.
+The typed words go in as `@s`, never inside the SQL itself. That is what stops SQL injection.
+### ProductRepository.GetProduct
+Reads one product by its id, or gives Nothing if it does not exist.
+### ProductRepository.GetCounts
+Gets the numbers for the three cards: all sizes, different product names, and categories.
+### ProductRepository.Classify
+Turns a MySQL error into an answer the screen understands: same barcode, same product, still in use, or failed.
+### ProductRepository.CreateProduct
+Adds a product.
+1. Checks the name, size and box size again, so nothing wrong gets in even if another screen calls it.
+2. If the barcode is empty, it uses a temporary code first, because the real one needs the id that MySQL has not given yet.
+3. Saves the product, gets its new id, and replaces the temporary code with the real barcode.
+Everything happens in one transaction (`tx`): all of it is saved (`Commit`) or none of it (`Rollback`).
+A new product starts with 0 stock and a price of 0.
+### ProductRepository.UpdateProduct
+Changes a product.
+1. Refuses to change per piece / per kilo when the product is already used (`UnitLocked`).
+2. Reads the product with `FOR UPDATE`. This locks it, so another laptop cannot change it at the same moment.
+3. If the box size changed, the old box price is cleared, because that price was for another number of pieces.
+4. Saves everything in one transaction.
+### ProductRepository.GetBoxPrice
+Gets the box price, so the window can warn you before it is cleared.
+### ProductRepository.UnitLocked
+Answers True when the unit would change AND the product has stock, a delivery or a sale. This protects the records: 10 pieces must never become 10 kilos.
+### ProductRepository.DeleteProduct
+Deletes a product. If a delivery, a sale or a stock record uses it, MySQL refuses and the answer is `InUse`.
+### ProductRepository.ChangeSellingPrice
+Changes the selling price. It is used by Inventory, after an Admin approved it, not by the Products screen.
+1. Locks the product and checks that the price is still the one you saw. If not: `Changed`.
+2. Saves the new price.
+3. Also updates the deliveries that are not sent yet, and their expected profit, so the old price does not come back later.
+### ProductRepository.ChangeBoxPrice
+Changes the box price. It is also used by Inventory. It checks that the box size and the old price are still what you saw, and that a box is not more expensive than the same pieces bought one by one.
+### .SellingPriceResult
+The possible answers when a price is changed.
+
+## Forms/FileMaintenance/BarcodeDialogs.vb
+The Print barcode window: it shows the label and asks how many you want.
+
+### PrintBarcodeDialog.New
+Builds the window with the preview, the "How many labels?" box (1 to 500, starting at 1) and the buttons. If the barcode has signs that cannot be printed, the Print button is turned off.
+### PrintBarcodeDialog.OnShown
+Puts the cursor in "How many labels?" so you can type the number right away.
+### PrintBarcodeDialog.OnClose
+Closes the window.
+### PrintBarcodeDialog.OnPrint2
+Prints the labels.
+1. Checks the number.
+2. Prints in the background (`Await`), so the window does not freeze.
+3. Writes in the Audit Trail who printed how many labels.
+If the printer is off or has no paper, the reason is shown after "Could not print:".
+
+## Controls/BarcodeLabels.vb
+Draws the barcode label and sends it to the receipt printer. The preview on the screen uses the same drawing, so what you see is what is printed.
+
+### BarcodeLabels.RenderLabel
+Draws one label from top to bottom: name, size, bars, number, dotted line. `Code128.Encode` gives the bars as a row of 1 and 0, and each group of 1s becomes one black bar.
+With `draw = False` it only measures how tall the label will be.
+### BarcodeLabels.PrintLabels
+Prints the label as many times as asked.
+1. Measures the height of one label.
+2. Bluetooth printer: turns the label into printer data and sends it directly.
+3. Normal printer: checks that it is on and has paper, puts several labels on each page, and starts a new page until all are printed.
+### LabelPreview.New
+Sets up the grey area for the preview. `DoubleBuffered` stops it from flickering.
+### LabelPreview.OnPaint
+Draws the label in the middle of the grey area, made bigger so it is easy to read.
+
+## Controls/Code128.vb
+Turns a barcode into black and white lines. Code 128 is a worldwide standard that every scanner can read.
+
+### Code128.IsDigit
+Answers whether a character is a number from 0 to 9.
+### Code128.DigitRun
+Counts how many numbers are next to each other from a given place. Used to decide if numbers can be packed in pairs.
+### Code128.CanEncode
+Answers whether every character can be printed as bars: the normal keyboard characters.
+### Code128.Encode
+Makes the bars.
+1. Chooses a start sign: pairs of numbers (set C) or normal characters (set B).
+2. Goes through the code. With 4 or more numbers in a row it packs them two by two, which makes the barcode narrower.
+3. Adds a check number (the sum divided by 103, and the rest is used), so a scanner notices a reading mistake.
+4. Replaces every value by its pattern of bars and adds the stop sign.

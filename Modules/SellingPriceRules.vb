@@ -18,6 +18,16 @@ Public Module SellingPriceRules
         Return ""
     End Function
 
+    ''' <summary>
+    ''' The selling price a new delivery line starts with: the item's price today. The price on this supplier's last
+    ''' delivery is only used while the item has no price yet, because sending a delivery saves its price on the item
+    ''' (an older price would undo a later price change).
+    ''' </summary>
+    Public Function StartPrice(currentPrice As Decimal, lastDeliveryPrice As Decimal) As Decimal
+        If currentPrice > 0D Then Return currentPrice
+        Return Math.Max(0D, lastDeliveryPrice)
+    End Function
+
     ''' <summary>True when the new price would not make a profit on the current cost (asks before saving).</summary>
     Public Function NotAboveCost(newPrice As Decimal, cost As Decimal) As Boolean
         Return cost > 0D AndAlso newPrice <= cost

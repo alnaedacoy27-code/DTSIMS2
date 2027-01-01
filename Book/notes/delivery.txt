@@ -1,0 +1,340 @@
+## Forms/Process/DeliveryForm.vb
+The Delivery Management screen: the batches on the left, the open batch on the right with the boxes to add an item. The rules and the database work are in DeliveryData.vb.
+Some parts are only for **old batches that came from a purchase order** (status "Checking"). Purchase orders were taken out of the system, so new batches never use them. They stay so an old batch can still be finished.
+
+### DeliveryForm.GuideSteps
+The five helper tips: start a delivery, open a delivery, add an item, change an item, send to inventory.
+### DeliveryForm.New
+Builds the screen once: header, list of batches, and the panel of the open batch.
+### DeliveryForm.WatchedTables
+This screen watches deliveries, delivery items and suppliers. A batch made on the phone shows here by itself.
+### DeliveryForm.RefreshData
+The live refresh. It waits when you are typing in the table, so your typing is not lost.
+### DeliveryForm.BuildHeader
+Makes the title and the button + New batch.
+### DeliveryForm.BuildLeft
+Makes the left side: the choices All / Drafts / Delivered, and the list of batches as cards.
+### DeliveryForm.AddGridColumn
+Adds one column to the table of items.
+### DeliveryForm.BuildBatchPanel
+Makes the panel of the open batch: its buttons, the boxes to add an item, the table and the totals. Here are also the lowest and highest numbers of each box, for example 1 to 999,999 pieces.
+### DeliveryForm.LayoutBatch
+Puts the parts under each other. The table gets all the room that is left.
+### DeliveryForm.OnEntryResize
+The width changed: place the boxes again.
+### DeliveryForm.LayoutEntry
+Places the boxes to add an item. On a narrow window they go to a second row.
+### DeliveryForm.IsKiloItem
+True when the chosen item is sold per kilo.
+### DeliveryForm.IsPackMode
+True when the cost is typed per pack, box or sack.
+### DeliveryForm.IsWeightMode
+True when the supplier charges by the kilo but the shop counts pieces, such as steel bars.
+### DeliveryForm.CurrentModeKey
+The same choice as it is saved: `piece`, `pack` or `kilo`.
+### DeliveryForm.ApplyUnitChoices
+Fills the list "Cost price is" with the choices that fit the item.
+### DeliveryForm.UpdateModeUi
+Shows the boxes that belong to the choice and changes their captions, for example "Kilos in 1 pack".
+### DeliveryForm.OnCostModeChanged
+Another way of typing the cost was chosen. By weight is compared with earlier by-weight deliveries only. A locked cost cannot be changed by switching between piece and pack.
+### DeliveryForm.ShowCostEntry
+Puts the way of typing, the pack size and the cost of last time in the boxes.
+### DeliveryForm.LoadReference
+Reads what this supplier charged last time and puts it in the boxes.
+### DeliveryForm.FetchReference
+Asks the database for that last price.
+### DeliveryForm.UseReference
+Remembers the last price, with the batch and the date, so the lock message can tell them.
+### DeliveryForm.DescribeCost
+Writes a cost in words, for example "₱850.00 per pack of 50 pcs (₱17.00 per piece)".
+### DeliveryForm.OnEntryPaint
+Draws the soft rounded box behind the fields.
+### DeliveryForm.OnLoad
+Runs when the screen appears. It loads the batches.
+### DeliveryForm.FilterKey
+Changes the choice All / Drafts / Delivered into the word for the database.
+### DeliveryForm.OnFilterChanged
+Another choice was clicked: load the list again.
+### DeliveryForm.LoadBatches
+Reads the list of batches and keeps the same one open. When nothing was open it opens the first.
+### DeliveryForm.OnBatchSelectionChanged
+Another batch was clicked: open it.
+### DeliveryForm.ShowBatch
+Shows the open batch: number, status, supplier, dates and items. A delivered batch has no boxes and no buttons, because it cannot be changed anymore.
+### DeliveryForm.StatusText
+The word on the label: Draft, Checking or Delivered.
+### DeliveryForm.StatusKind
+The color of that label.
+### DeliveryForm.BackText
+Old order batches: how much goes back to the supplier.
+### DeliveryForm.PcsKg
+Writes pieces and kilos together, for example "12 pcs, 3.5 kg".
+### DeliveryForm.UpdateSummary
+Works out the line under the table: items, total cost, expected sales, expected profit and margin.
+### DeliveryForm.UpdateCheckTotals
+Old order batches: the four cards with what is good, goes back, is still owed, and differs in cost.
+### DeliveryForm.FitSummary
+Shows the totals on one line, or on two when they do not fit.
+### DeliveryForm.OnBatchCellPainting
+Draws one batch card: number, cost, supplier, status, date and number of items.
+### DeliveryForm.CheckTag
+Old order batches: the result of a line, for example "Matches".
+### DeliveryForm.IsEditable
+Old order batches: may you type in this column?
+### DeliveryForm.CostLockedAt
+Old order batches: is the invoice cost of this line locked?
+### DeliveryForm.UnlockCost
+Old order batches: opens the invoice cost after a question.
+### DeliveryForm.OnItemCellPainting
+Decides who draws a cell: the item, the check result or a box to type in.
+### DeliveryForm.PaintBox
+Old order batches: draws a box to type in, amber or red when something is not right.
+### DeliveryForm.KiloLineText
+Writes how a by-weight line was worked out: "72 kg x ₱60.00 per kg = ₱4,320.00 (₱432.00 per piece)".
+### DeliveryForm.PaintItemCell
+Draws the item name. Under it: the category and barcode, or how the packs or kilos were worked out.
+### DeliveryForm.OnItemCellFormatting
+Writes the numbers in the table as text, with pcs, kg or the peso sign.
+### DeliveryForm.OnItemCellClick
+Old order batches: one click starts typing.
+### DeliveryForm.OnItemBeginEdit
+Old order batches: remembers the value before you type.
+### DeliveryForm.OnItemEditingControl
+Old order batches: the look of the box while typing.
+### DeliveryForm.ParseBox
+Changes typed text into a number. Commas and the peso sign are taken out.
+### DeliveryForm.OnItemValidating
+Old order batches: checks the number before you can leave the box.
+### DeliveryForm.OnItemParsing
+Old order batches: gives the checked number to the table.
+### DeliveryForm.OnItemEndEdit
+Old order batches: saves the line when the number changed.
+### DeliveryForm.ShowCheckMessage
+Shows a message under the table.
+### DeliveryForm.SaveCheckedLine
+Old order batches: saves one checked line. It asks when nothing arrived, when the price is not above the cost, and when the invoice differs from the order (an Admin approves).
+### DeliveryForm.OnNewBatch
+Opens the window for a new batch, makes it, and puts the cursor in the scan box.
+### DeliveryForm.OnEditBatch
+Changes the supplier or date of a draft.
+### DeliveryForm.OnDeleteBatch
+Deletes a draft with everything in it, after a question. The stock does not change, because nothing was added yet.
+### DeliveryForm.ClearEntry
+Empties all boxes and forgets the chosen item.
+### DeliveryForm.SetEntryEnabled
+Turns the boxes on or off. Without an item they are off.
+### DeliveryForm.OnScanEnter
+Something was scanned or typed. A known barcode chooses that item; anything else opens the list of products with that text.
+### DeliveryForm.OnBrowse
+The Browse products button.
+### DeliveryForm.OpenPicker
+Opens the list of products and uses the chosen one.
+### DeliveryForm.ChooseProduct
+Gets everything ready for the chosen item.
+1. Reads the item: unit, stock, cost and price now.
+2. Looks if it is already in this batch. Then that line is loaded, and the button says "Update item".
+3. Reads what this supplier charged last time and fills that in.
+4. Fills in the selling price of today, so an old delivery never brings back an old price.
+5. Locks the cost when there is a last price.
+### DeliveryForm.ApplyCostLock
+Locks or opens the cost, and writes the sentence that explains why.
+### DeliveryForm.OnUnlockCost
+The link to unlock the cost. It asks if the supplier really changed the price, then asks an Admin to approve.
+### DeliveryForm.OnFieldEnter
+<kbd>Enter</kbd> goes to the next box.
+### DeliveryForm.OnEntryChanged
+Something was typed: work out the preview again.
+### DeliveryForm.TryDec
+Tries to read text as a number.
+### DeliveryForm.UpdatePreview
+Shows while you type what one piece costs, the total cost, and the profit. Green is profit, red is loss.
+### DeliveryForm.OnAdd
+Enter in the last box or a click on the button. It calls the next one.
+### DeliveryForm.OnAdd#2
+Saves the item in the batch.
+1. Checks all boxes, and the special rules for packs and kilos.
+2. Works out the cost of one piece or kilo.
+3. Asks when the selling price is not higher than the cost.
+4. `SaveItem` saves it and checks the lock again.
+5. A changed supplier price is written in the Audit Trail with who approved it.
+6. Empties the boxes for the next item.
+### DeliveryForm.SelectedItem
+The line chosen in the table.
+### DeliveryForm.OnItemDoubleClick
+Loads the line in the boxes to change it.
+### DeliveryForm.OpenCheckFor
+Old order batches: opens the check window for a scanned item.
+### DeliveryForm.OpenCheck
+Old order batches: opens the check window for a line.
+### DeliveryForm.OnRemove
+Takes the chosen line out of the batch, after a question.
+### DeliveryForm.OnSend
+The button Send to inventory.
+1. The batch needs at least one item.
+2. Asks, with all totals in the question.
+3. `SendToInventory` raises the stock and the prices, all or nothing.
+4. Writes in the Audit Trail and shows the batch as Delivered.
+
+## Forms/Process/DeliveryDialogs.vb
+Three small things for the delivery screen: the date box, the window for a new batch, and the window to choose a product.
+
+### DateField.New
+A caption with a rounded box and a calendar in it.
+### DateField.MaxDate
+The latest date you can choose. For a delivery that is today.
+### DateField.MinDate
+The earliest date you can choose.
+### DateField.Value
+The chosen date. A date outside the limits becomes the nearest allowed date.
+### DateField.OnBoxPaint
+Draws the rounded line around the date.
+### DeliveryBatchDialog.New
+The window for a new batch. The date starts as today.
+### DeliveryBatchDialog.New#2
+The same window to change a draft. It starts with the supplier and date of that batch.
+### DeliveryBatchDialog.Build
+Places the boxes and the buttons. The date cannot be after today.
+### DeliveryBatchDialog.LoadSuppliers
+Fills the list with company, address and contact person. Without suppliers the button is off and a message tells you to add one first.
+### DeliveryBatchDialog.OnSave
+Checks that a supplier is chosen and the date is not in the future, then closes. The screen itself saves the batch.
+### ProductPickerDialog.New
+The window to choose a product: search box, list, and a link to make a new product. It is never larger than the screen.
+### ProductPickerDialog.OnStockFormatting
+Writes the stock, the box size and the price as text, for example "12 pcs".
+### ProductPickerDialog.AddCol
+Adds one column to the list.
+### ProductPickerDialog.OnShown
+Puts the cursor in the search box.
+### ProductPickerDialog.Reload
+Searches and selects the first product that is found.
+### ProductPickerDialog.OnSearchTyped
+Starts a short wait after each letter, so the database is not asked for every letter.
+### ProductPickerDialog.OnTimerTick
+You stopped typing for a quarter of a second: search now.
+### ProductPickerDialog.OnSearchEnter
+Enter or a scan. One product found: choose it. More found: go to the list.
+### ProductPickerDialog.ChooseCurrent
+Uses the selected product and closes.
+### ProductPickerDialog.OnSelect
+The Select button.
+### ProductPickerDialog.OnGridDoubleClick
+Double-click chooses the product.
+### ProductPickerDialog.OnGridKeyDown
+<kbd>Enter</kbd> in the list chooses the product.
+### ProductPickerDialog.OnNewProduct
+Opens the window for a new product. What you typed becomes its name, but not when it is only numbers, because that is a barcode.
+### ProductPickerDialog.IsAllDigits
+True when a text has only the numbers 0 to 9.
+### ProductPickerDialog.Dispose
+Stops the timer when the window closes.
+
+## Forms/Process/CheckLineDialog.vb
+The window "Check item". It is only for **old batches that came from a purchase order**. New batches never open it.
+
+### CheckLineDialog.New
+Shows the boxes Arrived, Damaged, Wrong item, Invoice cost and Selling price for one line.
+### CheckLineDialog.NonZero
+Shows a zero as an empty box.
+### CheckLineDialog.OnUnlockCost
+Opens the invoice cost after a question.
+### CheckLineDialog.Amount
+Reads the number in a box. Empty is 0.
+### CheckLineDialog.UnitCostTyped
+Works out the cost of one piece or kilo from what was typed.
+### CheckLineDialog.UpdatePreview
+Shows while typing how much is good, how much goes back, and the expected profit.
+### CheckLineDialog.OnRemove
+The button Nothing arrived: takes the line off, after a question.
+### CheckLineDialog.OnSave
+Checks and saves the line. A cost that is different needs an Admin.
+
+## Modules/DeliveryData.vb
+All database work of deliveries. The phone app has the same rules in `AuthService.cs` on the mobile server, so a rule that changes here must change there too.
+
+### .BatchResult
+The possible answers after saving: Ok, NotFound, NotDraft (already sent), Empty, Failed, BadDate, Invalid, PriceLocked and NoPrice. The screen turns each into a message.
+### ProductLookup.FindByBarcode
+Finds the product with exactly this barcode. 0 means not found.
+### ProductLookup.GetBrief
+Reads the short details of one product for the boxes.
+### DeliveryRepository.Run
+Runs one SQL command that changes something, inside a transaction.
+### DeliveryRepository.Scalar
+Asks the database for one value, inside a transaction.
+### DeliveryRepository.Rows
+Asks the database for rows, inside a transaction.
+### DeliveryRepository.RecalcTotals
+Adds up the cost and profit of all lines and saves them on the batch.
+### DeliveryRepository.IsDraft
+May this batch still be changed? `FOR UPDATE` locks it, so nobody can send it at the same moment.
+### DeliveryRepository.IsOpenStatus
+True for the statuses draft and checking.
+### DeliveryRepository.GetBatches
+The list of batches, drafts first, at most 300.
+### DeliveryRepository.GetBatch
+One batch with its supplier, who started it and who sent it.
+### DeliveryRepository.GetItems
+The lines of a batch. The columns about orders are always 0 now.
+### DeliveryRepository.GetSupplierChoices
+The suppliers for the list in the new batch window.
+### DeliveryRepository.CreateBatch
+Makes a draft with the next number, for example DEL-2027-0001. When two laptops take the same number, the second tries the next one, up to five times.
+### DeliveryRepository.UpdateBatch
+Changes supplier and date, only while it is a draft.
+### DeliveryRepository.DeleteBatch
+Deletes a draft. The database refuses when it was sent, because the status is part of the command.
+### DeliveryRepository.GetLastSupplierPrice
+What this company charged the last time for this item. Only delivered batches count, and by-weight lines are compared with by-weight lines only.
+### DeliveryRepository.SaveItem
+Saves one line of the batch. It checks everything again, because the screen is never trusted alone.
+1. Cost and price must be above zero, and the quantity must fit the unit.
+2. Works out the total pieces, the cost of one piece (4 decimals), the line cost (2 decimals) and the expected profit.
+3. The batch must still be a draft.
+4. When the cost differs from last time and nobody approved it, the answer is `PriceLocked`.
+5. An item that is already in the batch is changed. A new one is added.
+6. Updates the totals and saves everything together.
+### DeliveryRepository.RemoveItem
+Takes a line out of a draft and updates the totals.
+### DeliveryRepository.CheckLine
+Old order batches: saves what was found when checking one line.
+### DeliveryRepository.SendToInventory
+The most important Sub of this file. It puts a batch in the stock, all or nothing.
+1. Locks the batch. It must still be a draft with at least one item.
+2. Checks each line: it needs a selling price, and a by-weight line needs its weight.
+3. For each item: the stock goes up, and the new cost and selling price are saved on the product.
+4. Writes "delivery in" in the stock history, with the stock after it.
+5. Saves how much of this line is left to sell. The POS uses this to know the real cost of each sale.
+6. Old order batches: damaged and wrong items go straight out again.
+7. Changes the status to sent, with who and when. Any error undoes everything.
+
+## Modules/SellingPriceRules.vb
+Rules for selling prices, without database: used by the delivery and by the Inventory screen.
+
+### SellingPriceRules.Problem
+Checks a new selling price. An empty answer means it is good.
+### SellingPriceRules.StartPrice
+The price a new delivery line starts with: the price of today. Only an item without a price takes the price of the last delivery.
+### SellingPriceRules.NotAboveCost
+True when the price gives no profit. Then the system asks first.
+### SellingPriceRules.ProfitPerUnit
+Price minus cost.
+### SellingPriceRules.PriceForMargin
+The price that leaves a margin. Cost 80 with 20% margin: 80 / 0.80 = 100.
+### SellingPriceRules.SuggestedPrices
+Writes the three suggestions, for 10%, 20% and 30%.
+### SellingPriceRules.LineProfit
+The expected profit of a delivery line with another selling price.
+### SellingPriceRules.AuditText
+The sentence for the Audit Trail: old price, new price and who approved it.
+### SellingPriceRules.Money
+Writes an amount with the peso sign.
+
+## Modules/CostPreview.vb
+Writes the text beside the Add to batch button. It has no database, so it is easy to test.
+
+### CostPreview.Make
+Works out the total cost, the cost of one piece or kilo, the profit and the margin, and writes them in lines. Without a selling price it only shows the cost and the suggestions.
+### CostPreview.MarginText
+The margin: profit divided by sales. Sold for 5,000 with a cost of 4,500 is 10.0%.

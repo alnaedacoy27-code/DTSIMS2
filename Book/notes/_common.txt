@@ -1,0 +1,55 @@
+### InitializeComponent
+Made by Visual Studio's design window. It only sets the name of the form. The real screen is built by the other Subs.
+### EscapeLike
+Makes search text safe for SQL's `LIKE`. In `LIKE`, the signs `%` and `_` mean "anything". This puts a `\` in front of them, so searching for 50% really finds "50%".
+### NullIfBlank
+Turns an empty box into "no value" (NULL in the database). Other text is saved without spaces around it.
+### TextOrDash
+Gives the text to show, or "-" when there is nothing saved.
+### OnGridSelectionChanged
+Runs when you click another row. It shows that row in the card on the right. While the list is still loading it does nothing.
+### OnGridDoubleClick
+Double-clicking a row does the same as its Edit button. `RowIndex >= 0` means a real row, not the column titles.
+### SelectedRow
+Gives the data of the chosen row, or Nothing when no row is chosen.
+### AddColumn
+A small helper that adds one column to the table: its name, its title, the database column it shows, and how wide it is compared to the others.
+### OnSearchChanged
+Runs when the search text changed. The search box waits 0.3 second after the last key before it calls this.
+### OnCancel
+Closes the window without saving.
+### BuildHeader
+Makes the top row of the screen: the title, the search box and the button to add. `AddHandler` connects the button to the Sub that runs when it is clicked.
+### OwnerWindow
+Finds the main window, so that messages and small windows open in the middle of it.
+### Notify
+Shows a message with only an OK button.
+### Confirm
+Asks a Yes or No question. No is the chosen answer, so pressing Enter by accident changes nothing.
+### OnHandleCreated
+Runs when Windows makes the window. It gives the window its maroon title bar.
+
+### ReportTitle
+The big title at the top of this report. It is also the name in the Audit Trail when the report is saved or printed.
+### ReportBlurb
+The short line under the title, shown until the report is loaded.
+### Dec
+Turns a value from the database into a number. An empty database value (`DBNull`) becomes 0, so adding never fails.
+### Txt
+Turns a value from the database into text. An empty database value (`DBNull`) becomes "".
+### OnPaint
+Draws this part. Windows calls it every time the part must be drawn again. `Theme` gives the colors, and `e.Graphics` is the pencil.
+### OnMouseEnter
+The mouse came over it: it is drawn a little lighter, so you see that you can click it.
+### OnMouseLeave
+The mouse left: it gets its normal look back.
+### OnMouseMove
+The mouse moved over it: looks which part is under the mouse and lights that up.
+### OnGotFocus
+You came here with the Tab key: it is drawn again, now with a line that shows where you are.
+### OnLostFocus
+You went on to another part: the line goes away.
+### OnResize
+The window got another size: everything inside is put in its place again.
+### IsInputKey
+Tells Windows that this part wants to use the arrow keys or Enter itself.

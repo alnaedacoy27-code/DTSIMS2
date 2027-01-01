@@ -1,0 +1,160 @@
+## Forms/Process/CustomersForm.vb
+The Customer Accounts screen: the members, their points, and the card on the right with the loyalty card. All database work is in CustomerData.vb.
+
+### CustomersForm.GuideSteps
+The helper tips. "Start here" is for an empty list; "Open a customer" needs at least one customer.
+### CustomersForm.New
+Builds the screen once: header, number cards, table, and the right card with points, mobile number, address, member since, last purchase, points earned / used and recent points.
+### CustomersForm.WatchedTables
+This screen watches `customers` and `points_ledger`. A sale on another laptop changes the points here by itself.
+### CustomersForm.RefreshData
+Loads the list again. This is the live refresh.
+### CustomersForm.BuildStats
+Makes the three number cards: Members, Points held, New this month.
+### CustomersForm.FitStats
+Divides the width evenly over the three cards. The last one takes what is left.
+### CustomersForm.BuildGrid
+Builds the table with the columns CUSTOMER, CONTACT, POINTS and LAST PURCHASE. Points stand on the right, like all amounts.
+### CustomersForm.BuildDetailsTop
+Makes the top of the right card, with a small picture of the loyalty card.
+### CustomersForm.BuildRow
+Makes one detail row: a small title and the value under it.
+### CustomersForm.BuildActions
+Makes the three buttons: View / print card, Edit customer, Delete customer.
+### CustomersForm.OnLoad
+Runs when the screen appears. It loads the list.
+### CustomersForm.LoadCustomers
+The main loading Sub.
+1. Reads the customers that match the search.
+2. Updates the three number cards and the line about text messages.
+3. Shows a message when the list is empty.
+4. Chooses the same customer again and scrolls back to the same place.
+`PerfLog.Mark` writes down how long each step takes, to find slow parts.
+### CustomersForm.OnCellPainting
+Draws three cells by hand: the name with the card number under it, the mobile number with the address under it, and the points.
+### CustomersForm.OnCellFormatting
+Shows the last purchase as a date, or "Never".
+### CustomersForm.ShowDetails
+Fills the right card: the loyalty card picture, points, details, and the last 4 changes of points with the balance after each one.
+### CustomersForm.OnAdd
+Opens the Add customer window. After saving, the new customer is chosen and the loyalty card opens, ready to print.
+### CustomersForm.OnEdit
+Opens the Edit customer window and reloads the list after saving.
+### CustomersForm.OnCard
+Opens the loyalty card of the chosen customer.
+### CustomersForm.OnDelete
+Deletes the customer after a question. When there are still points, the question says how many will be lost.
+
+## Forms/Process/CustomerDialogs.vb
+Two windows: add or edit a customer, and the loyalty card (view, save, print).
+
+### CustomerEditForm.New
+Opens the window for a NEW customer.
+### CustomerEditForm.New#2
+Opens the window to EDIT a customer and loads the saved details. The card number never changes.
+### CustomerEditForm.Build
+Places the three boxes and the two buttons. Enter saves, Esc closes.
+### CustomerEditForm.OnShown
+Puts the cursor in Customer name.
+### CustomerEditForm.OnSave
+Checks everything, then saves.
+1. The boxes follow their typing rules.
+2. The mobile number may not belong to another customer.
+3. If someone has the same name, it only asks: two people can have the same name.
+4. Saves, writes in the Audit Trail, and for a new customer puts the welcome text message in line.
+### CustomerEditForm.SendWelcome
+Puts the welcome text message in the waiting line. If that fails, the customer is still saved.
+### CardDialog.New
+Opens the loyalty card. It reads the customer, and the shop's name and contact number from the receipt details in Devices, and shows both sides.
+### CardDialog.OnClose
+Closes the window.
+### CardDialog.SafeFileName
+Makes a name that Windows accepts as a file name. Signs like / or : become _.
+### CardDialog.OnSave
+Asks where to save, then makes a PDF or a PNG picture. It is written in the Audit Trail.
+### CardDialog.OnPrintCard
+Prints the card on a normal printer. It is only written in the Audit Trail when it was really sent to the printer.
+
+## Modules/CustomerData.vb
+The rules for points and all database work for customers.
+
+### Loyalty.SpendPerPoint
+How many pesos give 1 point. It reads the setting; without a setting it is 200.
+### Loyalty.PesoPerPoint
+How much 1 point is worth when paying. Without a setting it is 1 peso.
+### Loyalty.ReadSetting
+Reads a number from the table `settings`, or gives the normal value when it is not there.
+### Loyalty.PointsFor
+Works out the points: total divided by 200, rounded to 2 decimals. 500 pesos gives 2.5 points.
+### Loyalty.Fmt
+Writes points with commas and without useless zeros: 1,250.5.
+### CustomerRepository.GetAll
+Reads the list with the points earned and used in total. Points of voided sales do not count. The search looks in name, number, card number and address. It shows at most 2,000 customers.
+### CustomerRepository.GetOne
+Reads one customer, or Nothing when it is gone.
+### CustomerRepository.FindByCard
+Finds the customer with exactly this card number. This is used when a card is scanned.
+### CustomerRepository.Search
+A quick search for the POS: at most 8 customers by name, number or card.
+### CustomerRepository.GetCounts
+Counts the members, adds their points, and counts who was added this month.
+### CustomerRepository.GetLedger
+Reads the last changes of the points of one customer, newest first.
+### CustomerRepository.FindSameNumber
+Gives the name of another customer with this mobile number, or nothing. 0917... and +63917... are seen as the same. When editing, a number the customer already had is not checked again.
+### CustomerRepository.FindSameName
+Gives the mobile number of another customer with exactly this name. The window uses it to ask if it is a different person.
+### CustomerRepository.Create
+Adds a customer and makes the card number.
+1. All three boxes must be filled and the number must be free.
+2. A transaction starts: both steps happen or none.
+3. The customer is saved with a temporary card number, because MySQL gives the id only after saving.
+4. The real card number is made from that id, and saved.
+### CustomerRepository.Update
+Saves changes, with the same checks.
+### CustomerRepository.Delete
+Deletes the customer. The points history goes too. Past sales keep the name.
+
+## Controls/CardRenderer.vb
+Draws the loyalty card at the real size of a bank card (85.6 x 54 mm): on the screen, in a file and on paper. It also makes the PDF file by itself, without other software.
+
+### CardRenderer.UnitFont
+Makes a font measured in card units, so the text has the same size on the screen, in a file and on paper.
+### CardRenderer.Grouped
+Writes the card number in groups of 4, so it is easy to read aloud.
+### CardRenderer.Draw
+Draws the front: the maroon background, the shop name, the customer's name (smaller when it is long), the card number and the barcode. White space is left beside the bars because scanners need it.
+### CardRenderer.DrawBack
+Draws the back: the shop's name, address and contact number, and how to use the card.
+### CardRenderer.Line
+Writes one line in the middle of a box. The letters get smaller until they fit.
+### CardRenderer.DrawFoldStrip
+Draws back and front side by side with cut marks and a fold line. You cut, fold once, and both sides are right.
+### CardRenderer.Rounded
+Makes a box with round corners.
+### CardRenderer.RenderBitmap
+Makes a sharp picture of the two sides. `dpi` is how many dots per inch; 600 is print quality.
+### CardRenderer.ToJpeg
+Turns the picture into a JPEG, which is smaller. The PDF uses it.
+### CardRenderer.SavePdf
+Saves an A4 page with the card at its real size.
+### CardRenderer.SavePng
+Saves the card as a picture.
+### CardRenderer.DrawPage
+Places the card near the top middle of the paper, at its real size.
+### CardRenderer.PrintCard
+Opens the print window with a preview. It answers True only when it was really printed.
+### PdfImagePage.Put
+Writes a piece of text into the PDF file.
+### PdfImagePage.Pt
+Changes millimeters into points, the unit of a PDF (72 points is 1 inch).
+### PdfImagePage.Build
+Writes a complete PDF by hand: the page, the picture and the list at the end that says where each part starts. It asks the printer not to change the size.
+### CardPreview.New
+Makes the grey area where the card is shown.
+### CardPreview.Model
+The card to show. Setting another one draws it again.
+### CardPreview.OnResize
+Draws the card again when the area changes its size.
+### CardPreview.OnPaint
+Draws the card as big as fits, with a soft shadow. It uses the same drawing code as the printer.

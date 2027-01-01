@@ -1,0 +1,209 @@
+## Forms/Reports/InventoryForm.vb
+The Inventory screen: the number cards, the three filters and the list of all items with their stock and prices. Double-clicking opens the windows to correct the stock or change a price.
+
+### InventoryForm.GuideSteps
+The helper tips. An empty shop gets "Nothing here yet"; the others show where to double-click.
+### InventoryForm.New
+Builds the screen: header, filters, cards and list.
+### InventoryForm.WatchedTables
+The screen refreshes when products, categories, deliveries, suppliers or the VAT change on any laptop.
+### InventoryForm.RefreshData
+The live refresh: loads the filters and the list again.
+### InventoryForm.BuildHeader
+The title, the search box and the Correct stock button.
+### InventoryForm.RowHeight
+How high one row of the filter bar is. It grows with the text size.
+### InventoryForm.StyleCombo
+Draws a rounded box around a drop-down list. It becomes maroon when you use it.
+### InventoryForm.BuildBar
+Makes the three filters: category, supplier and delivery.
+### InventoryForm.OnBarResize
+Makes the filters narrower when the window is small.
+### InventoryForm.AddColumn
+Adds one column to the list.
+### InventoryForm.BuildGrid
+Makes the 16 columns with their smallest width, and the number cards. On a small window the list scrolls sideways.
+### InventoryForm.OnLoad
+Runs when the screen appears: fills the filters and the list.
+### InventoryForm.CurrentCategoryId
+The chosen category. 0 is all.
+### InventoryForm.CurrentCompany
+The chosen supplier. Empty is all.
+### InventoryForm.CurrentBatchId
+The chosen delivery. 0 is all.
+### InventoryForm.LoadFilters
+Fills the three lists again and keeps what you had chosen.
+### InventoryForm.OnCategoryChanged
+Another category: load the list.
+### InventoryForm.OnSupplierChanged
+Another supplier. The delivery filter goes back to all, because the two cannot be used together.
+### InventoryForm.OnBatchChanged
+Another delivery. The supplier filter goes back to all.
+### InventoryForm.OnSearchChanged
+You typed in the search box.
+### InventoryForm.LoadInventory
+Reads the items with the filters and shows them. It keeps your place in the list, works out the cards, and shows the column "From this selection" only when a supplier or delivery is chosen.
+### InventoryForm.OnCellPainting
+Draws the item with its round letters, the stock in red when it is low, the padlock at the price, and the colored status.
+### InventoryForm.OnCellToolTip
+The small text when the mouse is on a stock, price or box price.
+### InventoryForm.BoxCostsMore
+True when a box costs more than its pieces one by one.
+### InventoryForm.SelectedProductId
+The id of the chosen item, or 0.
+### InventoryForm.OnCorrectStock
+The Correct stock button. An item must be chosen first.
+### InventoryForm.CorrectStock
+Opens the window to correct the stock, and loads the list after it.
+### InventoryForm.OnCellDoubleClick
+Double-click on the stock, the price or the box price opens the right window. Without a box size it tells you where to set it.
+### InventoryForm.OnCellFormatting
+Writes each number as text. Here the VAT inside the price, the price without VAT, the profit and the stock value are worked out.
+
+## Forms/Reports/CorrectStockDialog.vb
+The window to correct the stock after a real count.
+
+### CorrectStockDialog.New
+Shows the item, the stock in the system, the box for the real count and the reasons.
+### CorrectStockDialog.ShowNotice
+Shows or hides the warning about extra items without a delivery. The window grows to make room.
+### CorrectStockDialog.OnShown
+Puts the cursor in the count box.
+### CorrectStockDialog.UpdateDifference
+While you type: shows "3 pcs less" or "2 pcs more", and about how much the missing items cost. With more items the reasons Damaged and Lost disappear, because they make no sense then.
+### CorrectStockDialog.OnOk
+Checks the count and the reason. When the person is not an Admin or the Superadmin, one of them must approve. Then it saves. If the stock changed while counting, it shows the new number and you check again.
+
+## Forms/Reports/SellingPriceDialog.vb
+The window to change a selling price.
+
+### SellingPriceDialog.New
+Shows the price, cost and profit now, and a box for the new price.
+### SellingPriceDialog.OnShown
+Puts the cursor in the price box.
+### SellingPriceDialog.Typed
+Reads the typed price. Commas and the peso sign are taken out.
+### SellingPriceDialog.UpdatePreview
+Shows the new profit and margin while you type, and three suggested prices.
+### SellingPriceDialog.OnSave
+Checks the price, asks when it is not above the cost, asks for approval, saves it and writes it in the Audit Trail.
+
+## Forms/Reports/BoxPriceDialog.vb
+The window to change the price of a whole box.
+
+### BoxPriceDialog.New
+Shows the box price now, the most it may cost, and the cost of the pieces in it.
+### BoxPriceDialog.MostABoxMayCost
+Pieces in the box x price of one piece.
+### BoxPriceDialog.OnShown
+Puts the cursor in the price box.
+### BoxPriceDialog.Typed
+Reads the typed price.
+### BoxPriceDialog.UpdatePreview
+Shows what one piece costs at this box price.
+### BoxPriceDialog.OnSave
+Checks the price, asks for approval, saves and writes it in the Audit Trail.
+
+## Modules/InventoryData.vb
+Four parts that many screens use: how money is written (`Currency`), how pieces and kilos work (`Units`), the low stock warnings (`LowStockAlerts`), and reading the inventory (`InventoryRepository`).
+
+### Currency.Format
+Writes money: ₱1,234.00. A minus goes before the peso sign.
+### Currency.Format#2
+The same for a value from the database. Empty becomes ₱0.00.
+### Currency.FormatCost
+A cost can have up to 4 decimals, because 2 pesos for 3 pieces is ₱0.6667 each.
+### Units.Normalize
+Makes any value into `piece` or `kilo`.
+### Units.IsKilo
+True when the item is sold per kilo.
+### Units.Abbr
+"kg" or "pc".
+### Units.Per
+"per kg" or "per piece".
+### Units.Title
+"Per kilo" or "Per piece", for lists.
+### Units.Round
+Rounds to whole pieces, or to 3 decimals for kilos.
+### Units.Number
+Writes a number with commas and without useless zeros.
+### Units.Number#2
+The same for a value from the database.
+### Units.Format
+Writes a quantity: "12 pcs", "1 pc" or "2.5 kg".
+### Units.Format#2
+The same for a value from the database.
+### Units.LineTotal
+Quantity x price, rounded to the centavo.
+### Units.Parse
+Reads a typed quantity. The answer is empty when it is good, or a sentence with what is wrong.
+### Units.SqlFormat
+Lets MySQL itself write a quantity like "2.5 kg".
+### Units.Problem
+Checks a quantity: above zero, not too large, whole pieces, at most 3 decimals for kilos.
+### LowStockAlerts.GetMessages
+Makes the sentences for the red moving line: items out of stock first, then the low ones. At most 25.
+### LowStockAlerts.SetThreshold
+Saves from which number an item counts as low, for one size or for all sizes of the product.
+### InventoryRepository.GetSupplierCompanies
+The companies that delivered at least once.
+### InventoryRepository.GetSentBatches
+The delivered batches for the filter.
+### InventoryRepository.GetInventory
+Reads the items. With a supplier or delivery it also adds up how much came from there and how much of it is left.
+### InventoryRepository.StatusOf
+Zero is "Out of stock". At or under the warning number is "Low stock". The rest is "In stock".
+### InventoryRepository.Summarize
+Adds up the number cards from the list that is shown.
+
+## Modules/StockCorrectionData.vb
+Saves a stock correction. The reason, who approved it and the cost stay in the stock history forever.
+
+### StockCorrection.RoomInDeliveries
+How many extra items can go back to old deliveries. Above that, the supplier is not known.
+### StockCorrection.Save
+Saves the correction, all or nothing.
+1. Checks the reason, and that the approver is really an active Admin or Superadmin.
+2. Locks the product, so a sale of the same item waits.
+3. When the stock is not what the person saw, it stops and tells the new number.
+4. Less items: takes them from the oldest deliveries. More items: gives them back to the newest.
+5. Saves the counted number as the stock, and a line in the stock history.
+6. Writes in the Audit Trail and saves everything together.
+### StockCorrection.TakeFromDeliveries
+Takes missing items from the oldest deliveries first, like a sale. It answers with their real cost.
+### StockCorrection.GiveToDeliveries
+Gives extra items back to the newest deliveries. It answers how many did not fit anywhere.
+### StockCorrection.Quantities
+Takes the column with quantities out of a table.
+### StockCorrection.Audit
+Writes the correction in the Audit Trail inside the same transaction. So there is never a correction without its line there.
+### StockCorrection.Refuse
+Makes the answer "not saved" with the reason.
+### StockCorrection.Command
+Prepares an SQL command with its values kept apart, which is safe against SQL injection.
+### StockCorrection.Run
+Runs a command that changes something.
+### StockCorrection.Rows
+Runs a command that reads rows.
+
+## Modules/StockCorrectionRules.vb
+The rules of a stock correction, without database, so they can be tested.
+
+### StockCorrectionRules.Reasons
+The reasons to choose from. With more items than the system, only Miscounted, Found again and Other.
+### StockCorrectionRules.ParseCount
+Reads the count. 0 is allowed here, because the shelf can be empty.
+### StockCorrectionRules.IsZero
+True when the text is a zero, such as "0" or "0.00".
+### StockCorrectionRules.CountProblem
+Checks the count. The same number as the system needs no correction.
+### StockCorrectionRules.ReasonProblem
+A reason is needed: at least 4 and at most 100 letters.
+### StockCorrectionRules.DifferenceText
+Writes "3 pcs less" or "2 pcs more".
+### StockCorrectionRules.WithoutDelivery
+How many extra items have no delivery.
+### StockCorrectionRules.NoSupplierNotice
+The warning for those items. It says to record a delivery when it is new stock.
+### StockCorrectionRules.TakeOldestFirst
+Divides the missing items over the deliveries, oldest first.

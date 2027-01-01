@@ -1,0 +1,134 @@
+<h1>Users</h1>
+<p class="lead">The people who can log in. Here you add accounts, change them, reset passwords, unlock, disable or delete.</p>
+<h2>What it is for</h2>
+<p>Everyone uses their own account. That way each sale, change and deletion shows who did it.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>File Maintenance &gt; Users, or press <kbd>Alt</kbd> + <kbd>U</kbd>.</td></tr>
+<tr><td>Who can open it?</td><td>The Superadmin always. An Admin can, unless it was turned off in Permission Maintenance. A Cashier cannot, unless the Superadmin allows it.</td></tr>
+<tr><td>What is NOT done here?</td><td>What a person may open is set in <a href="#permissions">Permission Maintenance</a>. Their login hours are in <a href="#user-monitoring">User Monitoring</a>.</td></tr></table>
+<h3>Who can change whom</h3>
+<table><tr><th>You are</th><th>You see</th><th>You can change</th></tr>
+<tr><td>Superadmin</td><td>Everyone</td><td>Admins and Cashiers, also their role. Your own details.</td></tr>
+<tr><td>Admin</td><td>Admins and Cashiers, not the Superadmin</td><td>Cashiers only. Your own details.</td></tr>
+<tr><td>Cashier</td><td>Only if the Superadmin gave access: Admins and Cashiers</td><td>Only your own details.</td></tr></table>
+<h3>How many accounts</h3>
+<p>1 Superadmin, 5 Admins and 10 Cashiers. Disabled accounts count too.</p>
+<h2>The screen</h2>
+<picture file="users.png" caption="The Users screen. Left: the list. Right: the chosen person and the buttons." />
+<h3>At the top</h3>
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>Search users box</td><td>Finds people by name, username, contact number or role. Type "cashier" to see only cashiers.</td></tr>
+<tr><td>+ Add user button</td><td>Opens an empty window for a new account. It is grey when your role may not add users.</td></tr></table>
+<h3>The number cards</h3>
+<table><tr><th>Card</th><th>What it counts</th></tr>
+<tr><td>Superadmin card</td><td>Superadmin accounts out of the most allowed (1). Only the Superadmin sees this card.</td></tr>
+<tr><td>Admins card</td><td>Admin accounts out of 5. Red when it is full.</td></tr>
+<tr><td>Cashiers card</td><td>Cashier accounts out of 10. Red when it is full.</td></tr>
+<tr><td>Active now card</td><td>People who are logged in right now, on a PC or a phone.</td></tr>
+<tr><td>Locked accounts card</td><td>Accounts that must wait after wrong passwords, or were locked. Red when there is one.</td></tr></table>
+<h3>The list</h3>
+<table><tr><th>Column</th><th>What it shows</th></tr>
+<tr><td>USER column</td><td>The name, with the username under it.</td></tr><tr><td>ROLE column</td><td>Superadmin, Admin or Cashier.</td></tr><tr><td>CONTACT column</td><td>The mobile number, or "-".</td></tr>
+<tr><td>STATUS column (users)</td><td><b>Active</b>: logged in now. <b>Inactive</b>: not logged in. <b>Locked</b>: must wait or be unlocked. <b>Disabled</b>: cannot log in.</td></tr>
+<tr><td>LAST LOGIN column</td><td>Today, Yesterday or a date. "Never" means not yet.</td></tr></table>
+<p>The list refreshes by itself when someone logs in or out.</p>
+<h3>The card on the right</h3>
+<table><tr><th>Button or line</th><th>What it does</th></tr>
+<tr><td>Edit user button</td><td>Changes the details. Double-clicking the person does the same. You can always edit your own.</td></tr>
+<tr><td>Reset password button</td><td>Gives the person a new password that you type.</td></tr>
+<tr><td>Disable account / Enable account button</td><td>Stops someone from logging in, or allows it again. Nothing is deleted.</td></tr>
+<tr><td>Unlock account button</td><td>Takes away the waiting time after wrong passwords. Only works when the status is Locked.</td></tr>
+<tr><td>Delete user button</td><td>Removes the account for good.</td></tr>
+<tr><td>LOGGED IN ON</td><td>The name of the computer or phone. Two devices are shown with a + between them.</td></tr></table>
+<p>Grey buttons mean you are not allowed to do that to this person.</p>
+<h2>Step by step</h2>
+<h3>Add a user</h3>
+<picture file="user_add.png" caption="Add user. Boxes with * must be filled in." />
+<ol><li>Click <b>+ Add user</b>.</li><li>Type the full name and a username.</li><li>Choose the role. An Admin can only add a Cashier.</li><li>Add a mobile number and email. They are optional, but without them the person cannot get an unlock code.</li><li>Type the password two times.</li><li>Click <b>Create user</b> or press <kbd>Enter</kbd>.</li></ol>
+<h3>Edit a user</h3>
+<ol><li>Double-click the person, or click <b>Edit user</b>.</li><li>Change what you need and click <b>Save changes</b>.</li></ol>
+<p>Only the Superadmin can change a role, and only between Admin and Cashier. The password is not here: use Reset password.</p>
+<h3>Add or remove a photo</h3>
+<ol><li>In the Add or Edit window, click <b>Choose photo</b> or <b>Remove</b>.</li><li>Save. Without a photo the system shows the initials.</li></ol>
+<h3>Reset a password</h3>
+<picture file="user_reset.png" caption="Reset password. Nobody can see the old one." />
+<ol><li>Click the person, then <b>Reset password</b>.</li><li>Type the new password two times and click <b>Set password</b>.</li></ol>
+<p>This also takes away a waiting time. The person can log in right away.</p>
+<h3>Disable or enable an account</h3>
+<ol><li>Click the person, then <b>Disable account</b>, and answer Yes. If they are logged in, they are logged out.</li><li>To allow them again, click <b>Enable account</b>.</li></ol>
+<h3>Unlock an account</h3>
+<ol><li>Click the person with the status <b>Locked</b>.</li><li>Click <b>Unlock account</b>. There is no question; it works at once.</li></ol>
+<h3>Delete a user</h3>
+<ol><li>Click the person, then <b>Delete user</b>, and answer Yes.</li></ol>
+<p class="warn"><b>Deleting cannot be undone.</b> When someone only stops working for a while, use Disable.</p>
+<h2>What you can type</h2>
+<table><tr><th>Box</th><th>Required</th><th>Allowed</th><th>Limits</th></tr>
+<tr><td>Full name</td><td>Yes</td><td>Letters, spaces, ' . and -</td><td>At least 2 letters, up to 60 characters. No numbers.</td></tr>
+<tr><td>Username</td><td>Yes</td><td>Letters, numbers, . _ and -</td><td>3 to 30 characters, no spaces. Must be different from all others.</td></tr>
+<tr><td>Role</td><td>Yes</td><td>Choose from the list</td><td>Admin or Cashier.</td></tr>
+<tr><td>Contact number (user)</td><td>No</td><td>Numbers only</td><td>Exactly 11 digits starting with 09. Each user needs their own.</td></tr>
+<tr><td>Email (for unlock codes)</td><td>No</td><td>Letters, numbers and . _ % + - @</td><td>A real email form like name@gmail.com, up to 100 characters. Each user needs their own.</td></tr>
+<tr><td>Address (user)</td><td>No</td><td>Letters, numbers and . , # ' / ( ) &amp; - + : ;</td><td>2 to 150 characters.</td></tr>
+<tr><td>Password (8+ characters)</td><td>Yes, when adding</td><td>Anything</td><td>8 to 64 characters, with at least one letter and one number. Not the same as the username.</td></tr>
+<tr><td>Confirm password</td><td>Yes, when adding</td><td>Anything</td><td>Exactly the same as the password.</td></tr>
+<tr><td>Photo</td><td>No</td><td>JPG, JPEG, PNG or BMP</td><td>Under 15 MB. The system cuts out the middle square.</td></tr></table>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>Full name is required. / Username is required.</td><td>A box with * is empty.</td><td>Fill it in.</td></tr>
+<tr><td>Full name must have at least 2 letters.</td><td>The name is too short.</td><td>Type the whole name.</td></tr>
+<tr><td>Username must be 3 to 30 characters: letters, numbers, dot, dash or underscore.</td><td>The username is too short.</td><td>Use 3 characters or more.</td></tr>
+<tr><td>Contact number must be 11 digits starting with 09, for example 09171234567.</td><td>A digit is missing.</td><td>Type all 11 digits.</td></tr>
+<tr><td>Email is not a valid email address, for example name@gmail.com.</td><td>The @ or the part after it is missing.</td><td>Correct the email.</td></tr>
+<tr><td>Password must be at least 8 characters. / Password must contain at least one letter and one number.</td><td>The password is too easy to guess.</td><td>Use a longer one with letters and numbers.</td></tr>
+<tr><td>The password cannot be the same as the username.</td><td>It would be guessed at once.</td><td>Choose another password.</td></tr>
+<tr><td>The two passwords do not match.</td><td>One of them has a typing mistake.</td><td>Tick <b>Show passwords</b> and compare.</td></tr>
+<tr><td>That username is already taken.</td><td>Another account has it.</td><td>Use another one.</td></tr>
+<tr><td>This contact number is already used by ... . Each user needs their own.</td><td>Unlock codes go to this number, so it can only belong to one person.</td><td>Use that person's own number, or leave it empty.</td></tr>
+<tr><td>This email is already used by ... . Each user needs their own.</td><td>The same reason as for the number.</td><td>Use another email, or leave it empty.</td></tr>
+<tr><td>The limit of ... accounts has been reached.</td><td>There are already 5 Admins or 10 Cashiers.</td><td>Delete an account that is not used anymore.</td></tr>
+<tr><td>This change is not allowed (the account may have been changed by someone else).</td><td>The account was changed or deleted on another laptop.</td><td>Close the window and look at the list again.</td></tr>
+<tr><td>This user no longer exists.</td><td>Someone deleted the account.</td><td>Nothing. The list refreshes.</td></tr>
+<tr><td>You do not have permission to edit this user. / You do not have permission to reset this password. / You do not have permission to change this account. / You do not have permission to unlock this account. / You do not have permission to delete this user.</td><td>Your role may not change that person.</td><td>Ask the Superadmin.</td></tr>
+<tr><td>Disable the account of ...?</td><td>The system asks before it stops someone from logging in.</td><td>Yes disables and logs the person out.</td></tr>
+<tr><td>Delete ... permanently?</td><td>The system asks before it deletes.</td><td>Yes deletes. Choose No and use Disable if the person may come back.</td></tr>
+<tr><td>That picture is too large. Choose one under 15 MB. / Could not use that picture. Try a JPG or PNG file.</td><td>The photo is too big or is not a picture.</td><td>Choose another file.</td></tr>
+<tr><td>Could not load users: ... / Could not reach the database: ...</td><td>The connection to the main PC was lost.</td><td>Check that the main PC is on and on the same network.</td></tr></table>
+<h2>Behind the screen</h2>
+<h3>What is saved</h3>
+<table><tr><th>Column in users</th><th>What it keeps</th></tr>
+<tr><td>id</td><td>The user's own number</td></tr><tr><td>username</td><td>The login name. The database refuses the same one twice.</td></tr>
+<tr><td>password_hash</td><td>A scrambled form of the password. It cannot be turned back into the password.</td></tr>
+<tr><td>full_name, contact_number, email, address, photo</td><td>The details</td></tr><tr><td>role</td><td><code>superadmin</code>, <code>admin</code> or <code>cashier</code></td></tr>
+<tr><td>is_active</td><td>0 when the account is disabled</td></tr><tr><td>is_locked, failed_attempts, locked_until</td><td>The lock, the wrong passwords in a row, and until when to wait</td></tr>
+<tr><td>last_login, created_at, updated_at</td><td>The dates</td></tr></table>
+<h3>How "Active" works</h3>
+<p>Every running system sends a sign of life to the table <code>user_sessions</code> every 5 seconds. A sign younger than 30 seconds means the person is online. So when a PC loses power, the person becomes Inactive within about half a minute.</p>
+<h3>What is written in the Audit Trail</h3>
+<p>Adding, editing, deleting, disabling, enabling, unlocking and password resets. The password itself is never written anywhere.</p>
+<h2>Questions and answers</h2>
+<h3>Can an Admin see someone's password?</h3>
+<p>No, nobody can, not even the Superadmin. Only a hash is saved. To help someone who forgot it, you give them a new one.</p>
+<h3>What is a hash?</h3>
+<p>A one-way scramble. The same password always gives a matching result, but you cannot go back from the result to the password. See <a href="#file/Modules/PasswordHasher.vb">PasswordHasher.vb</a>.</p>
+<h3>Why can there be only one Superadmin?</h3>
+<p>So there is one clear owner with full access. The Superadmin cannot be disabled or deleted here.</p>
+<h3>What happens to the sales of a deleted cashier?</h3>
+<p>They stay in the reports with the cashier's name. Only the login is gone.</p>
+<h3>What if two Admins add a cashier at the same moment and only one place is left?</h3>
+<p>Only one is added. Counting and adding is one single command in the database, so nobody can slip in between.</p>
+<h3>Why must each user have a different number and email?</h3>
+<p>Unlock codes are sent there. If two people shared a number, one could unlock the account of the other.</p>
+<h2>The code</h2>
+<h3>What happens when you add a user</h3>
+<ol><li><code>OnAdd</code> in UsersForm.vb opens the window.</li><li><code>OnSave</code> in UserDialogs.vb checks the boxes and the passwords.</li><li><code>CreateUser</code> in UserData.vb checks for the same number or email, makes the hash, and saves within the limit.</li><li><code>AuditLog.Write</code> writes down who did it.</li><li><code>LoadUsers</code> shows the new list.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/FileMaintenance/UsersForm.vb"></div>
+<div data-file="Forms/FileMaintenance/UserDialogs.vb"></div>
+<div data-file="Modules/UserData.vb"></div>
+<h3>Shared code that Users also uses</h3>
+<table><tr><th>File</th><th>What Users uses it for</th></tr>
+<tr><td><a href="#file/Controls/InputField.vb">Controls/InputField.vb</a></td><td>The input boxes and their typing rules</td></tr>
+<tr><td><a href="#file/Modules/PasswordHasher.vb">Modules/PasswordHasher.vb</a></td><td>Scrambling the password</td></tr>
+<tr><td><a href="#file/Modules/DuplicateRules.vb">Modules/DuplicateRules.vb</a></td><td>Seeing that two phone numbers are the same</td></tr>
+<tr><td><a href="#file/Modules/Permissions.vb">Modules/Permissions.vb</a></td><td>The names of the roles</td></tr>
+<tr><td><a href="#file/Controls/DesignKit.vb">Controls/DesignKit.vb</a></td><td>The list, the cards and the colored labels</td></tr></table>

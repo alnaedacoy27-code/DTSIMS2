@@ -1,0 +1,116 @@
+<h1>The database</h1>
+<p class="lead">Where everything is kept: every product, sale, delivery and user. This chapter shows the tables and how they are linked.</p>
+<h2>What it is for</h2>
+<p>A database is like a set of lists that know each other. A list is called a <b>table</b>. A line in it is a <b>row</b>, and each kind of information is a <b>column</b>.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>On the main laptop, in MySQL 8. The database is called <code>dtsims2_db</code>. The other laptops and the phones all use that one.</td></tr>
+<tr><td>How many tables?</td><td>24</td></tr>
+<tr><td>Who can open it?</td><td>Only the system. Nobody needs to open it by hand.</td></tr>
+<tr><td>What about backups?</td><td>See <a href="#database-settings">Database Settings</a>.</td></tr></table>
+<p class="warn">Never change the database by hand in MySQL Workbench. The system then does not know it, and the stock and reports can become wrong.</p>
+<h2>The diagram (ERD)</h2>
+<picture file="database_diagram.png" caption="All tables and their links. Click it to make it bigger. It was drawn at version 16. The tables and links are still the same, only some columns were added." />
+<h3>How to read a link</h3>
+<table><tr><th>Words</th><th>Meaning</th></tr>
+<tr><td>PK (primary key)</td><td>The number of a row. Every row has its own.</td></tr>
+<tr><td>FK (foreign key)</td><td>Points to a row in another table. MySQL makes sure that row exists.</td></tr>
+<tr><td>UQ (unique)</td><td>May only be there once, such as a barcode.</td></tr>
+<tr><td>1 to M (one to many)</td><td>One supplier has many deliveries. One delivery has one supplier.</td></tr>
+<tr><td>Many to many</td><td>One sale has many products, and one product is in many sales. A table in between solves that: <code>sale_items</code>.</td></tr></table>
+<h2>The tables</h2>
+<h3>What comes in</h3>
+<table><tr><th>Table</th><th>What one row is</th><th>Most important columns</th></tr>
+<tr><td><code>suppliers</code></td><td>One branch of a company</td><td><code>company_name</code>, <code>name</code> (contact person), <code>contact_number</code>, <code>company_address</code></td></tr>
+<tr><td><code>deliveries</code></td><td>One delivery</td><td><code>batch_no</code>, <code>supplier_id</code>, <code>status</code> (draft or sent), <code>total_cost</code></td></tr>
+<tr><td><code>delivery_items</code></td><td>One item in a delivery</td><td><code>qty</code>, <code>cost_price</code>, <code>qty_remaining</code> (how many of these are not sold yet)</td></tr></table>
+<h3>What is in stock</h3>
+<table><tr><th>Table</th><th>What one row is</th><th>Most important columns</th></tr>
+<tr><td><code>categories</code></td><td>One category</td><td><code>name</code></td></tr>
+<tr><td><code>products</code></td><td>One product in one size</td><td><code>qty_on_hand</code> (the stock now), <code>cost_price</code>, <code>selling_price</code>, <code>barcode</code>, <code>low_stock_threshold</code></td></tr>
+<tr><td><code>inventory_movements</code></td><td>One change of the stock</td><td><code>movement_type</code>, <code>qty_change</code>, <code>balance_after</code>, <code>reason</code></td></tr></table>
+<h3>What goes out</h3>
+<table><tr><th>Table</th><th>What one row is</th><th>Most important columns</th></tr>
+<tr><td><code>sales</code></td><td>One receipt</td><td><code>receipt_no</code>, <code>total</code>, <code>vat_amount</code>, <code>cashier_id</code>, <code>voided_at</code></td></tr>
+<tr><td><code>sale_items</code></td><td>One line on a receipt</td><td><code>qty</code>, <code>unit_price</code>, <code>cost_price</code>, <code>line_total</code></td></tr>
+<tr><td><code>customers</code></td><td>One customer with a card</td><td><code>card_number</code>, <code>points_balance</code></td></tr>
+<tr><td><code>points_ledger</code></td><td>One time that points were added or used</td><td><code>entry_type</code>, <code>points</code>, <code>balance_after</code></td></tr>
+<tr><td><code>discounts</code></td><td>One discount</td><td><code>name</code>, <code>percentage</code>, <code>status</code></td></tr>
+<tr><td><code>payment_methods</code></td><td>One way to pay</td><td><code>name</code>, <code>kind</code>, <code>needs_reference</code>, <code>qr_image</code></td></tr>
+<tr><td><code>vat_rates</code></td><td>One VAT rate</td><td><code>percentage</code>, <code>is_active</code></td></tr></table>
+<h3>People</h3>
+<table><tr><th>Table</th><th>What one row is</th><th>Most important columns</th></tr>
+<tr><td><code>users</code></td><td>One account</td><td><code>username</code>, <code>password_hash</code>, <code>role</code>, <code>is_active</code>, <code>failed_attempts</code></td></tr>
+<tr><td><code>role_permissions</code></td><td>What a role may open</td><td><code>role</code>, <code>module_key</code>, <code>is_allowed</code></td></tr>
+<tr><td><code>user_permissions</code></td><td>What one person may open. It goes before the role.</td><td><code>user_id</code>, <code>module_key</code>, <code>is_allowed</code></td></tr>
+<tr><td><code>user_sessions</code></td><td>One log-in on one computer or phone</td><td><code>login_at</code>, <code>last_seen</code>, <code>logout_at</code>, <code>device_name</code></td></tr>
+<tr><td><code>unlock_codes</code></td><td>One unlock code of a user</td><td><code>code_hash</code>, <code>expires_at</code>, <code>tries</code></td></tr>
+<tr><td><code>audit_trail</code></td><td>One thing that somebody did</td><td><code>username</code>, <code>action</code>, <code>description</code>, <code>created_at</code></td></tr></table>
+<h3>The system itself</h3>
+<table><tr><th>Table</th><th>What one row is</th><th>Most important columns</th></tr>
+<tr><td><code>settings</code></td><td>One setting</td><td><code>setting_key</code>, <code>setting_value</code></td></tr>
+<tr><td><code>sms_queue</code></td><td>One text that waits to be sent</td><td><code>phone_number</code>, <code>message</code>, <code>status</code></td></tr>
+<tr><td><code>backup_log</code></td><td>One backup that was made</td><td><code>file_name</code>, <code>backup_type</code>, <code>created_at</code></td></tr>
+<tr><td><code>change_log</code></td><td>A note that a table changed, for the live refresh</td><td><code>module</code>, <code>changed_at</code></td></tr>
+<tr><td><code>schema_version</code></td><td>One upgrade that was done</td><td><code>version</code>, <code>applied_at</code></td></tr></table>
+<h2>How a product travels through the tables</h2>
+<ol><li>A delivery is typed: one row in <code>deliveries</code> and one row per item in <code>delivery_items</code>. The stock is still the same.</li><li><b>Send to inventory</b>: <code>products.qty_on_hand</code> goes up, and <code>inventory_movements</code> gets a row <code>delivery_in</code>.</li><li>A sale: one row in <code>sales</code>, one per item in <code>sale_items</code>. <code>qty_on_hand</code> goes down, and there is a row <code>sale_out</code>.</li><li>The sale also takes from <code>delivery_items.qty_remaining</code>, the oldest delivery first.</li></ol>
+<p>The steps of one sale are one <b>transaction</b>: all of them are saved, or none. So a power cut can never leave half a sale.</p>
+<h3>Kinds of stock movements</h3>
+<table><tr><th>In the database</th><th>Meaning</th></tr>
+<tr><td><code>delivery_in</code></td><td>Came in with a delivery</td></tr>
+<tr><td><code>sale_out</code></td><td>Sold</td></tr>
+<tr><td><code>adjustment</code></td><td>Corrected after a real count</td></tr>
+<tr><td><code>damaged_out</code></td><td>Taken out as damaged. Only in old records.</td></tr>
+<tr><td><code>returned_in</code></td><td>Replaced by the supplier. Only in old records.</td></tr>
+<tr><td><code>loss_out</code></td><td>An old kind that is no longer used</td></tr></table>
+<h2>Versions</h2>
+<p>When the system gets something new, the database often needs a new column. Each step has a number. The newest is <b>18</b>. The system looks at the number when it starts, and does the missing steps by itself.</p>
+<table><tr><th>Version</th><th>What was new</th></tr>
+<tr><td>6</td><td>Text messages wait in a list</td></tr>
+<tr><td>7</td><td>Permissions for one person, and backup before a reset</td></tr>
+<tr><td>8</td><td>One computer per account, and payment methods</td></tr>
+<tr><td>9</td><td>A rule for each reference number</td></tr>
+<tr><td>10</td><td>One company only once at the same address, unused tables removed</td></tr>
+<tr><td>11</td><td>Items sold per kilo</td></tr>
+<tr><td>12</td><td>A reference number only once, a sale never twice, unlock codes</td></tr>
+<tr><td>13 and 14</td><td>Purchase orders and supplier returns (removed later)</td></tr>
+<tr><td>15</td><td>Selling by the box, buying by the kilo</td></tr>
+<tr><td>16</td><td>Purchase orders and supplier returns removed</td></tr>
+<tr><td>17</td><td>Voiding a sale</td></tr>
+<tr><td>18</td><td>Correcting stock after a real count</td></tr></table>
+<p class="warn">Update all laptops and the mobile server together. An old PC system refuses to open a newer database, so nothing is saved in the wrong way.</p>
+<h2>Questions and answers</h2>
+<h3>Why does a sale keep the product's name, and not only its number?</h3>
+<p>So an old receipt never changes. When you rename a product or change its price, last year's receipt still shows what was really sold.</p>
+<h3>Why are there two places with the stock?</h3>
+<p><code>products.qty_on_hand</code> is the stock now. <code>inventory_movements</code> is the story of how it became that number. With the story you can check the number.</p>
+<h3>Can two cashiers sell the last piece at the same moment?</h3>
+<p>No. The first sale locks the product for a moment (<code>FOR UPDATE</code>). The second one waits and then sees that it is gone.</p>
+<h3>What is a trigger?</h3>
+<p>A small piece of code inside MySQL that runs by itself. Here the triggers write a note in <code>change_log</code> after every change. That is how the other laptops know that they must load again.</p>
+<h3>Can I delete old sales to make it faster?</h3>
+<p>No, and it is not needed. The reports would become wrong. Indexes keep searching fast.</p>
+<h3>Can I read a password in the database?</h3>
+<p>No. There is only a hash.</p>
+<h2>The code</h2>
+<h3>What happens when the system starts</h3>
+<ol><li><code>Db.CheckStatusFor</code> reads the version.</li><li>Older? <code>SchemaUpgrade.Apply</code> does the missing steps.</li><li><code>SchemaUpgrade.EnsureCurrentRules</code> checks the small rules.</li></ol>
+<h3>The files</h3>
+<div data-file="Modules/SchemaUpgrade.vb"></div>
+<div data-file="Database/06_sms_queue.sql"></div>
+<div data-file="Database/07_permissions_and_reset.sql"></div>
+<div data-file="Database/08_sessions_and_payments.sql"></div>
+<div data-file="Database/09_reference_rules.sql"></div>
+<div data-file="Database/10_supplier_company_address.sql"></div>
+<div data-file="Database/11_remove_unused_tables.sql"></div>
+<div data-file="Database/12_per_kilo_and_supplier_returns.sql"></div>
+<div data-file="Database/13_v12_sale_tokens.sql"></div>
+<div data-file="Database/14_purchase_orders.sql"></div>
+<div data-file="Database/15_supplier_return_settlement.sql"></div>
+<div data-file="Database/16_box_and_weight_pricing.sql"></div>
+<div data-file="Database/17_remove_orders_and_returns.sql"></div>
+<div data-file="Database/18_void_sales.sql"></div>
+<div data-file="Database/19_stock_corrections.sql"></div>
+<h3>Code it shares with other chapters</h3>
+<table><tr><th>File</th><th>What for</th></tr>
+<tr><td><a href="#file/Modules/Db.vb">Modules/Db.vb</a></td><td>Connecting and running SQL</td></tr></table>

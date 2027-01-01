@@ -1,0 +1,65 @@
+<h1>Shortcut Keys</h1>
+<p class="lead">Your own keys to open a screen without the mouse.</p>
+<h2>What it is for</h2>
+<p>Press <kbd>Alt</kbd> + <kbd>P</kbd> and Products opens. You can choose your own keys. They belong to your account, so they work on every laptop where you log in.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>Settings &gt; Shortcut Keys.</td></tr>
+<tr><td>Who can open it?</td><td>Everyone. This cannot be turned off.</td></tr>
+<tr><td>What is NOT changed?</td><td>The keys of other people.</td></tr></table>
+<h2>The screen</h2>
+<picture file="shortcut_keys.png" caption="The screens you may open, with their keys." />
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>YOUR KEY column</td><td>The key that works now.</td></tr>
+<tr><td>STANDARD KEY column</td><td>The key it had at the start.</td></tr>
+<tr><td>Change key button</td><td>Waits for your new key. A double-click on the line does the same.</td></tr>
+<tr><td>Reset to standard button</td><td>Gives this screen its standard key back.</td></tr>
+<tr><td>Remove key button</td><td>This screen has no key anymore.</td></tr>
+<tr><td>Reset all to standard button</td><td>At the top. All your keys go back.</td></tr></table>
+<h3>The standard keys</h3>
+<table><tr><th>Key</th><th>What it opens</th></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>H</kbd></td><td>Home</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>U</kbd></td><td>Users</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>S</kbd></td><td>Suppliers</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>P</kbd></td><td>Products</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>I</kbd></td><td>Inventory</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>M</kbd></td><td>User Monitoring</td></tr>
+<tr><td><kbd>F2</kbd></td><td>POS</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>D</kbd></td><td>Delivery Management</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>E</kbd></td><td>Devices</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>T</kbd></td><td>Audit Trail</td></tr>
+<tr><td><kbd>F4</kbd></td><td>In the POS: sell the next item by the box</td></tr>
+<tr><td><kbd>F8</kbd></td><td>In the POS: open the cash drawer without a sale</td></tr></table>
+<p>The other screens have no key until you give them one.</p>
+<h2>Step by step</h2>
+<h3>Choose a key</h3>
+<picture file="shortcut_change.png" caption="Press the keys and see if they are free." />
+<ol><li>Double-click the screen.</li><li>Press the new keys, like <kbd>Ctrl</kbd> + <kbd>R</kbd>.</li><li>Read the line under it. It says if the key is free.</li><li>Click <b>Save</b>. It works right away.</li></ol>
+<h2>What you can press</h2>
+<table><tr><th>Keys</th><th>Allowed?</th></tr>
+<tr><td><kbd>F1</kbd> to <kbd>F12</kbd></td><td>Yes, also alone. Not F10: Windows uses it for the menu.</td></tr>
+<tr><td>A letter or a number (shortcut)</td><td>Only with Ctrl or Alt.</td></tr>
+<tr><td>Insert, Delete, Home, End, Page Up, Page Down</td><td>Only with Ctrl or Alt.</td></tr>
+<tr><td>Keys that Windows uses</td><td>No: Alt+F4, and Ctrl with C, V, X, Z, Y or A.</td></tr></table>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>... is free. Click Save to use it.</td><td>Nobody uses this key.</td><td>Click Save.</td></tr>
+<tr><td>... is already used by ...</td><td>Another screen of yours has it. Saving moves the key here; the other screen has none then.</td><td>Save, or press another key.</td></tr>
+<tr><td>... is already the key for ...</td><td>It is the key it has now.</td><td>Press another one, or Cancel.</td></tr>
+<tr><td>... is used for typing. Hold Ctrl or Alt with it, or use F1 to F12.</td><td>A letter alone would open a screen while you type.</td><td>Hold Ctrl or Alt.</td></tr>
+<tr><td>... is kept for ...</td><td>Windows or the boxes already use it.</td><td>Press another one.</td></tr>
+<tr><td>Put every shortcut key back to the standard keys?</td><td>It asks before it changes them all.</td><td>Yes does it, only for you.</td></tr>
+<tr><td>Could not save the key: ... / Could not reset the keys: ...</td><td>The connection was lost.</td><td>Try again.</td></tr></table>
+<h2>Behind the screen</h2>
+<p>Only a key that you changed is saved, in the table <code>settings</code>, with your user number. Each change is written in the Audit Trail.</p>
+<h2>Questions and answers</h2>
+<h3>Why do my keys not work in the POS?</h3>
+<p>The POS has its own keys. Opening another screen by accident in the middle of a sale would be bad. Only the two POS keys in this list work there.</p>
+<h3>I see fewer screens than my Admin. Why?</h3>
+<p>You only see screens you may open. See <a href="#permissions">Permission Maintenance</a>.</p>
+<h2>The code</h2>
+<h3>What happens when you press Alt+P</h3>
+<ol><li>The main window gets the key first.</li><li><code>ShortcutKeys.ActionFor</code> says: this is "products".</li><li>The main window checks if you may open it, and opens it.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/Settings/ShortcutKeysForm.vb"></div>
+<div data-file="Modules/ShortcutRules.vb"></div>
+<div data-file="Modules/ShortcutData.vb"></div>

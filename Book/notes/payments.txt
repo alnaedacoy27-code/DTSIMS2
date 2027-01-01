@@ -1,0 +1,147 @@
+## Forms/FileMaintenance/PaymentMethodsForm.vb
+The Payment Methods screen: the list, the card on the right with the QR code, and the buttons. Cash is always there and cannot be changed.
+
+### PaymentMethodsForm.GuideSteps
+The helper tip: "Open a payment method".
+### PaymentMethodsForm.New
+Builds the screen once: header, table, right card with four rows (account name, number, reference number, used in sales) and the buttons.
+### PaymentMethodsForm.WatchedTables
+This screen watches `payment_methods` and `sales`.
+### PaymentMethodsForm.RefreshData
+Loads the list again. This is the live refresh.
+### PaymentMethodsForm.BuildGrid
+Builds the table with the columns METHOD, ACCOUNT, REFERENCE NO. and STATUS, and the two number cards.
+### PaymentMethodsForm.BuildDetailsTop
+Makes the top of the right card: the QR code, the name and the status label.
+### PaymentMethodsForm.BuildActions
+Makes the three buttons: Edit method, Deactivate (or Activate), Delete method.
+### PaymentMethodsForm.OnLoad
+Runs when the screen appears. It loads the list.
+### PaymentMethodsForm.LoadMethods
+Reads the methods and the counts, shows a message when nothing was found, and chooses the same method again.
+### PaymentMethodsForm.OnCellPainting
+Draws every cell by hand. In the list the account number is hidden except the last 4 digits.
+### PaymentMethodsForm.ShowDetails
+Fills the right card. The QR picture is only read when another method is chosen, because pictures are slow to load. For Cash all three buttons are grey.
+### PaymentMethodsForm.OnAdd
+Opens the Add window and reloads the list after saving.
+### PaymentMethodsForm.OnEdit
+Opens the Edit window. Cash cannot be edited.
+### PaymentMethodsForm.OnToggle
+Turns a method on or off. Turning on is refused when the account is not complete, because the customer would not know where to send the money.
+### PaymentMethodsForm.OnDelete
+Deletes the method after a question. Past sales keep its name and reference numbers.
+### PaymentMethodsForm.Dispose
+Frees the QR picture from memory when the screen closes.
+
+## Forms/FileMaintenance/PaymentDialogs.vb
+Two windows: add or edit a payment method, and the window in the POS where the cashier confirms a payment that is not cash.
+
+### PaymentMethodEditForm.New
+Opens the window for a NEW method. It starts as E-wallet, and asks for a reference number.
+### PaymentMethodEditForm.New#2
+Opens the window to EDIT a method: loads the account, the setting for the reference number and the QR code.
+### PaymentMethodEditForm.Build
+Places the boxes, the QR code on the right and the buttons.
+### PaymentMethodEditForm.FitNumberToType
+Changes the number box to fit the type: an e-wallet takes a mobile number, the others take an account number.
+### PaymentMethodEditForm.StyleLink
+Gives the two small links their maroon look.
+### PaymentMethodEditForm.ShowQr
+Shows the chosen QR code, or a note that there is none yet. Remove is only there when there is a QR code.
+### PaymentMethodEditForm.OnShown
+Puts the cursor in the name.
+### PaymentMethodEditForm.OnChoose
+Lets you choose the QR picture. It is made smaller when needed. It is only saved when you click Save.
+### PaymentMethodEditForm.OnRemove
+Takes the QR code away. It is only saved when you click Save.
+### PaymentMethodEditForm.OnSave
+Checks the boxes, then the account (`AccountProblem`), and refuses the name "Cash". Then it saves and writes in the Audit Trail, also when the QR code changed.
+### PaymentMethodEditForm.Dispose
+Frees the QR picture from memory.
+### PaymentConfirmDialog.Reference
+The reference number the cashier typed.
+### PaymentConfirmDialog.New
+Builds the window the cashier sees in the POS: the QR code on the left; the amount, account and reference box on the right; and a reminder of what to check on the customer's phone.
+### PaymentConfirmDialog.AddText
+Adds one line of text at a given place.
+### PaymentConfirmDialog.OnShown
+Puts the cursor in the reference number.
+### PaymentConfirmDialog.OnOk
+The "Payment received" button. It checks the reference number when one is needed, or when one was typed.
+### PaymentConfirmDialog.Dispose
+Frees the QR picture from memory.
+
+## Modules/PaymentData.vb
+What a payment method is, the rules for account numbers and reference numbers, and all database work for payment methods.
+
+### PaymentMethod.IsCash
+True for Cash.
+### PaymentMethod.ToString
+The text shown in the drop-down list: the name.
+### RefRule.New
+The normal rule: 4 to 40 letters or numbers.
+### RefRule.New#2
+A rule with its own lengths, or for numbers only.
+### RefRule.Text
+Writes the rule in words, for example "4 to 40 letters or numbers".
+### RefRule.Problem
+Checks that the rule itself makes sense.
+### PaymentRepository.KindText
+Changes the word in the database into the word on the screen: `ewallet` becomes "E-wallet".
+### PaymentRepository.KindFromText
+The other way around: from the screen word to the database word.
+### PaymentRepository.FewestDigits
+The fewest digits: 11 for an e-wallet, 10 for a bank, 4 for others.
+### PaymentRepository.MostDigits
+The most digits: 11 for an e-wallet, 16 for a bank, 20 for others.
+### PaymentRepository.DigitsOf
+Takes the spaces and dashes out of a number.
+### PaymentRepository.AccountNumberProblem
+Checks the account number for its type. Empty text means it is fine.
+### PaymentRepository.AccountProblem
+Checks that the account is complete: a name and a right number. Cash has no account.
+### PaymentRepository.ReferenceProblem
+Checks a reference number: 4 to 40 letters, numbers or dashes.
+### PaymentRepository.ReferenceProblem#2
+The same check with the name of the method in the message, for example "A GCash reference number is ...".
+### PaymentRepository.SuggestedRule
+The known forms for GCash and PayPal. It is not used on the screen anymore, because every method now has the same simple rule.
+### PaymentRepository.ReadRule
+Gives the one rule that all methods use.
+### PaymentRepository.RuleOf
+The same rule, used when a sale is checked.
+### PaymentRepository.Masked
+Hides an account number except the last 4 digits.
+### PaymentRepository.GetAll
+Reads the list for this screen: Cash first, then active, then inactive. It also counts in how many sales each was used.
+### PaymentRepository.GetOne
+Reads one method, or Nothing when it is gone.
+### PaymentRepository.GetActive
+Reads the methods for the POS: Cash first, then the active ones.
+### PaymentRepository.GetQr
+Reads the QR picture of one method.
+### PaymentRepository.GetCounts
+Counts all methods and the active ones.
+### PaymentRepository.Save
+Adds a method (`id = 0`) or saves changes. It checks everything again. Without a new QR code the saved one stays. `kind <> 'cash'` means Cash can never be changed.
+### PaymentRepository.SetActive
+Turns a method on or off. A method without a complete account is refused.
+### PaymentRepository.Delete
+Deletes a method, never Cash.
+### PaymentRepository.NotifyChanged
+Tells the other laptops about the change. Other tables do this with a trigger; this table does not have one.
+### PaymentRepository.ToQrBytes
+Makes the QR picture ready to save: at most 600 pixels and a sharp PNG. Files over 5 MB are refused.
+### PaymentRepository.ToImage
+Turns the saved bytes back into a picture.
+
+## Modules/MoneySplit.vb
+Divides an amount over lines without losing a centavo. It is used to share a discount over the items of a sale, and a price per kilo over the pieces of a delivery.
+
+### MoneySplit.ByWeight
+Shares the total by weight.
+1. Changes the total into centavos.
+2. Gives each line its part, rounded down.
+3. A few centavos are left. They go one by one to the lines that lost the most by rounding.
+Example: ₱10.00 over three equal lines gives 3.34, 3.33 and 3.33. Together exactly 10.00.

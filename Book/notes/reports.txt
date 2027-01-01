@@ -1,0 +1,612 @@
+## Forms/Reports/ReportFormBase.vb
+The one screen behind all reports: the period buttons, the number cards, the tabs, the table, the graphs, and Save PDF / Save Excel / Print. It is `MustInherit`, so it is never opened by itself. Each report "inherits" it and only says which tabs it has and what to show. That is why all reports look and work the same.
+
+### ReportFormBase.RowActionText
+The text of the button for the chosen line, like "View receipt". Here it is empty, which means no button. A report that needs the button writes its own version (`Overrides`).
+### ReportFormBase.OnRowAction
+What that button does. Empty here; the report fills it in.
+### ReportFormBase.RowAction2Text
+The text of a second button, like "Print copy". Empty means no button.
+### ReportFormBase.OnRowAction2
+What the second button does. Empty here.
+### ReportFormBase.RowAction3Text
+The text of a third button, like "Void sale". Empty means no button.
+### ReportFormBase.OnRowAction3
+What the third button does. Empty here.
+### ReportFormBase.SearchEnabled
+Says if a tab has a search box. No, unless the report says yes.
+### ReportFormBase.ShortcutText
+The text of an extra button at the top right, like "Receipt copy". Empty means no button.
+### ReportFormBase.OnShortcut
+What the extra button does. Empty here.
+### ReportFormBase.ShowView
+Opens one of the tabs by its number. The first tab is 0. A number that does not exist is ignored.
+### ChartBox.New
+Makes the white box that holds one graph. The `SetStyle` line makes the drawing smooth, without flicker.
+### ChartBox.OnPaint
+Draws the thin rounded border of that box.
+### ReportFormBase.MoreViewsTip
+The helper tip for the tabs. The Sales Report has its own text.
+### ReportFormBase.GuideSteps
+The helper tips of every report: choose the days, the other tabs, open a line, void a wrong sale, save or print. A tip is only added when that thing is on the screen now.
+### ReportFormBase.New
+Builds the screen once: header, period bar, number cards, tab bar, and the body with the table and graphs. It does not load any numbers yet.
+### ReportFormBase.RowHeight
+How high the two button rows are. It follows the chosen text size.
+### ReportFormBase.StyleExport
+Gives Save PDF, Save Excel and Print the same small look.
+### ReportFormBase.BuildHeader
+Makes the buttons at the top right and connects each to its Sub.
+### ReportFormBase.BuildPeriodBar
+Makes Daily, Weekly, Monthly, Yearly, the date button and Today.
+### ReportFormBase.OnPeriodBarResize
+Puts the date button and Today in their place when the window changes size.
+### ReportFormBase.BuildStats
+Makes six number cards, all hidden. `ShowDoc` fills and shows as many as the report has. So a report can have at most six.
+### ReportFormBase.BuildViewBar
+Makes the tabs, the three line buttons and the search box. The buttons start hidden and grey.
+### ReportFormBase.OnViewBarResize
+Places the buttons and the search box from right to left. On a narrow window the search box gets smaller, so the tabs are not cut off.
+### ReportFormBase.BuildBody
+Makes the table at the left and the place for the graphs at the right, with the "Loading..." text over it.
+### ReportFormBase.OnBodyResize
+Gives the graphs their width when the window changes size.
+### ReportFormBase.OnChartHostResize
+Places the graphs again when their space changes.
+### ReportFormBase.LayoutCharts
+One graph gets all the space. Two graphs share it, one above the other.
+### ReportFormBase.OnLoad
+Runs when the report opens. It writes the title, makes the tabs, connects the buttons and loads the first numbers. The events are connected last, so nothing loads twice.
+### ReportFormBase.UseCompactHeader
+Hides the big title. Used when a report is shown inside another screen, like Duty records inside User Monitoring.
+### ReportFormBase.RefreshData
+The live refresh: loads the numbers again without the "Loading..." text, so the screen does not blink.
+### ReportFormBase.OnPeriodChanged
+Runs when you click Daily, Weekly, Monthly or Yearly. For Yearly the date button lets you pick a year.
+### ReportFormBase.UpdateChip
+Writes the chosen days on the date button, like "November 2026".
+### ReportFormBase.OnViewChanged
+Runs when you click another tab. It shows the right buttons and loads that tab.
+### ReportFormBase.UpdateViewControls
+Shows or hides the three line buttons and the search box for the open tab.
+### ReportFormBase.OnDateChosen
+Runs when you pick a date. The report shows the day, week, month or year that has this date in it.
+### ReportFormBase.OnTodayClick
+Goes back to the period that has today in it.
+### ReportFormBase.LoadAsync
+The loading Sub. It asks for the numbers on a second thread (`Task.Run`), so the window never freezes.
+1. Adds 1 to `_version`. Every request gets its own number.
+2. Remembers which tab and days were asked.
+3. Shows "Loading..." if it was asked to.
+4. Calls the report's `BuildDoc` in the background.
+5. When it is done, `BeginInvoke` goes back to the screen's own thread, because only that thread may change the screen.
+### ReportFormBase.OnLoaded
+Runs when the numbers are in. If the request number is not the newest one, the answer is old and is thrown away. This happens when someone clicks fast. If loading failed, it shows why.
+### ReportFormBase.ShowDoc
+Puts a finished report on the screen.
+1. Writes the period and the note under the title.
+2. Fills the number cards and hides the ones not used.
+3. Shows one or two graphs, or none.
+4. Makes the columns and fills the table.
+5. Switches the save and print buttons on.
+
+The card's "?" text is looked up with the part of the title before the dash, so "Sales Report - Categories" uses the texts of "Sales Report".
+### ReportFormBase.OnSearchChanged
+Runs while you type in the search box. It filters the lines already loaded; it does not ask the database again.
+### ReportFormBase.ApplyFilter
+Keeps only the lines where any column has the typed text. The `Replace` calls make signs like ' [ % and * count as normal letters, so they cannot break the filter.
+### ReportFormBase.UpdateEmptyAndFooter
+Writes the text under the table: how many lines, if the list was cut, and a hint. When there is nothing, it shows why: no data in this period, or nothing matches the search.
+### ReportFormBase.SelectedRow
+The line you clicked, or Nothing.
+### ReportFormBase.OnGridSelectionChanged
+Switches the line buttons on when a line is chosen, and off when none is.
+### ReportFormBase.OnActionClick
+The first line button. Does the same as a double-click.
+### ReportFormBase.OnShortcutClick
+The extra button at the top right. Calls the report's `OnShortcut`.
+### ReportFormBase.OnAction2Click
+The second line button. Does nothing when no line is chosen.
+### ReportFormBase.OnAction3Click
+The third line button. Does nothing when no line is chosen.
+### ReportFormBase.OnGridDoubleClick
+A double-click on a line opens it. `RowIndex >= 0` skips the column titles.
+### ReportFormBase.RunRowAction
+Opens the chosen line, if this tab has something to open.
+### ReportFormBase.HasDoc
+True when a report with a table is loaded. Only then can it be saved or printed.
+### ReportFormBase.AskPath
+Asks where to save the file. It suggests a name like "Sales Report - November 2026" in My Documents and warns before it replaces a file. Gives Nothing when you click Cancel.
+### ReportFormBase.AfterSave
+Writes the save in the Audit Trail, then asks if the file must be opened. If the Audit Trail cannot be written, the file is still saved.
+### ReportFormBase.OnSavePdf
+Runs when you click Save PDF: asks for the place, makes the file, or shows why it failed.
+### ReportFormBase.OnSaveExcel
+Runs when you click Save Excel. Same steps as the PDF.
+### ReportFormBase.OnPrintClick
+Runs when you click Print. It writes PRINT in the Audit Trail and opens the print preview.
+
+## Forms/Reports/InventoryReportForm.vb
+The Inventory Report screen. Almost everything comes from ReportFormBase; this file only says which tabs there are and which function makes the numbers.
+
+### InventoryReportForm.ViewNames
+The two tabs: Summary and Movements.
+### InventoryReportForm.WatchedTables
+The report loads again when stock moves or a product changes.
+### InventoryReportForm.BuildDoc
+Chooses the function for the open tab: the movement list or the summary.
+### InventoryReportForm.SearchEnabled
+Only the Movements tab has a search box.
+
+## Forms/Reports/DeliveryReportForm.vb
+The Delivery Report screen, and the small window with the items of one delivery.
+
+### DeliveryReportForm.ViewNames
+The two tabs: Summary and Deliveries.
+### DeliveryReportForm.WatchedTables
+The report loads again when a delivery, its items or a supplier changes.
+### DeliveryReportForm.BuildDoc
+Chooses the function for the open tab.
+### DeliveryReportForm.RowActionText
+The button "View items" is only on the Deliveries tab.
+### DeliveryReportForm.SearchEnabled
+Only the Deliveries tab has a search box.
+### DeliveryReportForm.OnRowAction
+Opens one delivery: reads its items from the database and shows them in `DeliveryItemsDialog`.
+### DeliveryItemsDialog.New
+Builds the window: the batch number in the title, the supplier and number of items at the top, the table with eight columns, and Close.
+### DeliveryItemsDialog.AddColumn
+Adds one column to that table. Number columns are written at the right side.
+### DeliveryItemsDialog.OnHandleCreated
+Makes the title bar maroon.
+
+## Forms/Reports/SalesReportForm.vb
+The Sales Report screen: its three tabs, and viewing, printing and voiding a receipt.
+
+### SalesReportForm.ViewNames
+The three tabs: Summary, Receipts and Categories.
+### SalesReportForm.WatchedTables
+The report loads again when a sale, a product or a category changes.
+### SalesReportForm.CashierScope
+Decides whose sales are shown. For a Cashier it gives their own user number. For an Admin or the Superadmin it gives 0, which means everyone.
+### SalesReportForm.BuildDoc
+Chooses the function for the open tab and always passes the number from `CashierScope`. So a Cashier can never load the sales of others.
+### SalesReportForm.MoreViewsTip
+The helper tip that points to the Receipts tab.
+### SalesReportForm.ShortcutText
+The extra button at the top: "Receipt copy".
+### SalesReportForm.OnShortcut
+That button opens the Receipts tab (number 1).
+### SalesReportForm.RowActionText
+"View receipt" is only on the Receipts tab.
+### SalesReportForm.RowAction2Text
+"Print copy" is only on the Receipts tab.
+### SalesReportForm.RowAction3Text
+"Void sale" is only on the Receipts tab.
+### SalesReportForm.OnRowAction3
+Voids the chosen sale.
+1. Reads the receipt again. Stops if it is gone or already voided.
+2. Asks for the reason in `VoidSaleDialog`.
+3. If the person is not an Admin or the Superadmin, `ApprovalDialog` asks one of them to type their login.
+4. `SaleVoid.VoidSale` does the work.
+5. Shows the result: how much money goes back, and points that could not be taken back.
+### SalesReportForm.SearchEnabled
+Only the Receipts tab has a search box.
+### SalesReportForm.OnRowAction2
+Prints a copy. It asks first, then reads the sale and marks it as a reprint. The printing runs in the background (`Async` and `Await`), so the screen does not freeze. The copy is written in the Audit Trail as REPRINT.
+### SalesReportForm.OnRowAction
+Opens the chosen receipt on the screen.
+
+## Forms/Reports/PromotionsReportForm.vb
+The Promotions Report screen: discounts and special prices given to customers.
+
+### PromotionsReportForm.ViewNames
+The three tabs: Summary, Sales and Cashiers.
+### PromotionsReportForm.WatchedTables
+The report loads again when a sale is saved or voided.
+### PromotionsReportForm.BuildDoc
+Chooses the function in `LossData` for the open tab.
+### PromotionsReportForm.RowActionText
+"View receipt" is only on the Sales tab.
+### PromotionsReportForm.SearchEnabled
+Only the Sales tab has a search box.
+### PromotionsReportForm.OnRowAction
+Opens the receipt of the chosen sale.
+
+## Forms/Reports/LossReportForm.vb
+The Loss Report screen: receipts where the customer paid less than the items cost the shop.
+
+### LossReportForm.ViewNames
+The two tabs: Summary and Below cost sales.
+### LossReportForm.WatchedTables
+The report loads again when a sale is saved or voided.
+### LossReportForm.BuildDoc
+Chooses the function in `LossData` for the open tab.
+### LossReportForm.RowActionText
+"View receipt" is only on the Below cost sales tab.
+### LossReportForm.SearchEnabled
+Only the Below cost sales tab has a search box.
+### LossReportForm.OnRowAction
+Opens the receipt of the chosen sale.
+
+## Forms/Reports/ReceiptCopyDialog.vb
+The window that shows an old receipt the way it was printed, with a button to print a copy. Used by the Sales, Promotions and Loss reports.
+
+### PaperPanel.New
+Prepares the "paper" on the screen. It first lets the receipt code measure how long the receipt is, without drawing, and then sets its own size.
+### PaperPanel.OnPaint
+Draws the receipt with the same code that prints it. So the screen and the paper are always the same.
+### ReceiptCopyDialog.New
+Builds the window: receipt number, a note with the printer's name, the paper, Print copy and Close. `IsReprint = True` puts REPRINT / COPY on it.
+### ReceiptCopyDialog.OnScrollResize
+Keeps the paper in the middle.
+### ReceiptCopyDialog.OnHandleCreated
+Makes the title bar maroon.
+### ReceiptCopyDialog.OnCloseClick
+Closes the window.
+### ReceiptCopyDialog.OnPrintClick
+Prints the copy in the background. The button is off while it prints, so a double-click cannot print two. Then it writes REPRINT in the Audit Trail. If the window was closed while printing, no message is shown.
+
+## Forms/Reports/VoidSaleDialog.vb
+The window that asks why a sale is voided and says what will happen. It does not void anything itself.
+
+### VoidSaleDialog.Reason
+The typed reason, without spaces around it.
+### VoidSaleDialog.New
+Builds the window: the receipt number and total, what the void does, the reason box and two buttons. The line about points only shows when the sale had points. The line about an older day only shows when the sale is not from today.
+### VoidSaleDialog.Place
+Puts a text on the window and measures how high it is, so long text never covers the next part.
+### VoidSaleDialog.OnShown
+Puts the cursor in the reason box.
+### VoidSaleDialog.OnOk
+Checks the reason with `VoidRules`. Only a good reason closes the window.
+
+## Modules/SaleVoidData.vb
+Voids a sale in the database. Everything is saved in one transaction: all of it, or nothing.
+
+### SaleVoid.VoidSale
+The whole void, step by step.
+1. Checks the reason again.
+2. Checks in the database that the approver is an active Admin or Superadmin. The window's word is not enough.
+3. Locks the sale (`FOR UPDATE`). If two people void the same receipt at once, the second waits and then sees it is done.
+4. Marks the sale as voided, with who, who approved, when and why. The GCash or card reference moves to another column, so the correct sale can use the same payment.
+5. Puts the items back with `PutBackStock`.
+6. Corrects the points with `PutRightPoints`.
+7. Writes the Audit Trail and saves (`Commit`). If anything fails, `Rollback` undoes all of it.
+### SaleVoid.PutBackStock
+Puts every item back. It adds the quantity to the product's stock, writes a stock movement, and gives the items back to the deliveries they were sold from, newest first. If some do not fit any delivery, it writes STOCK_DRIFT in the Audit Trail, so someone can look.
+### SaleVoid.PutRightPoints
+Gives back the points used and takes away the points earned. The balance never goes under 0; what could not be taken back is returned, so the screen can say it. It also sets the customer's last purchase back to the sale before.
+### SaleVoid.Audit
+Writes one line in the Audit Trail inside the same transaction, and tells the other laptops.
+### SaleVoid.Refuse
+Makes an answer that says "not done" with the reason.
+### SaleVoid.Command
+Makes one SQL command and fills in its `@names`. The values are never glued into the SQL text, so typed text cannot change the SQL.
+### SaleVoid.Run
+Runs an SQL command that changes something.
+### SaleVoid.Scalar
+Runs an SQL command that gives one value.
+### SaleVoid.Rows
+Runs an SQL command that gives a table.
+
+## Modules/VoidRules.vb
+The rules for a void, without any database. So the tests can check them quickly.
+
+### VoidRules.ReasonProblem
+Checks the reason: not empty, at least 5 and at most 100 letters. Gives the message, or "" when it is fine.
+### VoidRules.PointsAfter
+The new points balance: old balance + points used − points earned, but never under 0.
+### VoidRules.GiveBack
+Divides the quantity over the deliveries, newest first. Example: 10 pieces back, the newest delivery sold 4 and the one before sold 9. The newest gets 4, the other gets 6.
+### VoidRules.MoneyBack
+The money to hand back: the total without the part that was paid with points.
+
+## Modules/ReportData.vb
+All questions the reports ask the database. Every function gives one `ReportDoc`: the number cards, the graphs and the table. The screen, PDF, Excel file and printout all use that same object, so they can never show different numbers. The module `LossData` at the end is for the Promotions Report and the Loss Report.
+
+### ReportData.NewDoc
+Starts an empty report with the shop name, title, period, and who made it when.
+### ReportData.Pct
+A part as percent of the whole, with 1 decimal. Gives 0 when the whole is 0, because dividing by zero is not possible.
+### ReportData.SizedName
+The product name with its size, like "Flat Bar 1/4 x 1".
+### ReportData.CompareNote
+Makes the sentence under the title, like "Sales are up 12% compared with the week before."
+### ReportData.MakeBuckets
+Makes the list of bars for a graph. Empty hours or days get a bar too, so the time line has no holes.
+### ReportData.ToLookup
+Turns two columns of a table into a dictionary, so the value of a bar is found directly.
+### ReportData.Keys
+All values of one column, as a list.
+### ReportData.TopChart
+Makes a "top 10" graph with lying bars. It stops after 10. The `detail` function gives the text when the mouse is on a bar.
+### ReportData.SalesParams
+The values for the SQL: from, until, and which cashier (0 = everyone).
+### ReportData.SoldItemsSql
+The SQL that says what the customer really paid for each item. A discount is on the whole receipt, so it is shared over the items by their price. The rounding is done so that the items always add up to the receipt's total, to the centavo.
+### ReportData.SalesTotal
+Total sales in a period. Used to compare with the period before.
+### ReportData.SalesSummary
+Makes the Summary tab of the Sales Report.
+1. Counts the receipts and adds the totals and discounts.
+2. Adds the quantities and the cost of the items. Kilos stay apart from pieces.
+3. Makes the calculation text for every "?" with the real numbers.
+4. Makes the six number cards. Profit = sales − cost.
+5. Compares with the period before.
+6. Makes the sales graph and the top 10 products.
+### ReportData.SalesTransactions
+Makes the Receipts tab: number cards and the list of every receipt. Voided receipts are in the list, marked VOID, but not in the totals. The list stops at 3,000 lines; a note says so.
+### ReportData.SalesCategories
+Makes the Categories tab: sales, profit and share of each category.
+### ReportData.MoveParams
+The values for the SQL of the stock movements: from and until.
+### ReportData.MoveTypeText
+Turns the code in the database into normal words: `sale_out` becomes "Sale". Some are only for old records, like "Loss".
+### ReportData.AddMovementKpis
+The number cards of the Inventory Report. Corrections and adjustments only get a card when there were some. A voided sale is taken off "Units sold", because its movement goes the other way.
+### ReportData.InventorySummary
+Makes the Summary tab of the Inventory Report: stock in and out per hour or day, the ten products that moved out the most, and the table per product.
+### ReportData.InventoryMovements
+Makes the Movements tab: every stock in and stock out, with the receipt or batch number, who did it, and for a correction the reason, its worth and who approved it.
+### ReportData.DelParams
+The values for the SQL of the deliveries. Deliveries only have a date, so the time is cut off.
+### ReportData.AddDeliveryKpis
+The number cards of the Delivery Report. Only sent deliveries count. Drafts have their own card, and that one counts all drafts of any date.
+### ReportData.DeliverySummary
+Makes the Summary tab of the Delivery Report: the cost for each supplier, and the cost per day or month. There is no graph over time for one single day.
+### ReportData.DeliveryList
+Makes the Deliveries tab: every delivery with its items, units, what is still left, cost and expected profit.
+### ReportData.DeliveryItems
+The items of one delivery, for the window that opens when you double-click it.
+### LossData.Prm
+The values for the SQL: from and until.
+### LossData.Pct
+A part as percent of the whole, with 1 decimal.
+### LossData.NewDoc
+Starts an empty report with the shop name, title, period, and who made it when.
+### LossData.BelowCostCalc
+The calculation behind the "?" of Total loss: for each receipt, cost − sale total.
+### LossData.AddKpis
+The number cards of the Promotions Report, the same on all three tabs, and the sentence that compares with the period before.
+### LossData.TypeChart
+Makes a graph with lying bars in pesos, at most 10 bars.
+### LossData.Summary
+Makes the Summary tab of the Promotions Report: promotions per hour or day, and a list with every discount name and the special prices.
+### LossData.SalesList
+Makes the Sales tab: every receipt with a discount or special price, the reason and who approved it.
+### LossData.Cashiers
+Makes the Cashiers tab: how much each cashier gave, and who approved the special prices.
+### LossData.BelowCost
+Makes the Below cost sales tab: every receipt whose total was less than the cost of its items, biggest loss first.
+### LossData.BelowCostSummary
+Makes the Summary tab of the Loss Report: how many, how much together, the biggest one, and the ten biggest in a list.
+
+## Modules/ReportModel.vb
+The building blocks of a report: the period, a column, a number card, a graph, and `ReportDoc` which holds them all. Also the way numbers and dates are written.
+
+### .ReportPeriod
+The four period buttons. The numbers are the same as the order of the buttons.
+### DateRange.Days
+How many days the period has.
+### ReportPeriods.RangeFor
+Turns a chosen date into a period. A week runs from Monday to Sunday. `ToExclusive` is the first moment after the period, so the last second of the last day is never missed.
+### ReportPeriods.ShortLabel
+The text on the date button.
+### ReportPeriods.Shift
+Goes one period back (−1) or forward (+1).
+### ReportPeriods.PeriodName
+The name of the period: Daily, Weekly, Monthly, Yearly.
+### ReportPeriods.PreviousName
+The name of the period before: "the day before", "the week before".
+### ReportPeriods.CompareRange
+Chooses what to compare with. If this month is not over yet, it takes only the same days of last month. Half a month against a whole month would always look bad.
+### ReportPeriods.TrendSql
+The SQL that says which bar a sale belongs to: its hour, its day or its month.
+### ReportPeriods.PerName
+"per hour", "per day" or "per month" for the graph titles.
+### ReportPeriods.FullBarName
+The whole name of a bar for the text on hover: "2 PM to 3 PM".
+### ReportPeriods.NameBars
+Gives every bar of a graph its whole name.
+### ReportPeriods.TrendBuckets
+Makes all bars of a period, also the empty ones. One day shows 8 AM to 6 PM, or more when something happened earlier or later.
+### .ColKind
+What kind of value a column has. It decides how the value is written and on which side.
+### ReportColumn.New
+Makes a column: title, field in the data, kind, and how wide.
+### ReportColumn.RightAligned
+Money, numbers and percents are written at the right side, so the digits line up.
+### ReportColumn.ExportHeader
+The title on paper and in Excel. Money columns get "(PHP)", because the peso sign is not in every font.
+### ReportKpi.WithCalc
+Adds the calculation text to a number card and gives the card back, so it can be written on one line.
+### ReportKpi.New
+Makes a number card: text, value, and if it must be red.
+### ChartSeries.New
+Makes one row of bars with a name and a color.
+### ReportChart.HasData
+True when at least one bar is not 0. An empty graph is left out of the PDF.
+### ReportDoc.FileBaseName
+The suggested file name. Signs that Windows does not allow in file names become "-".
+### ReportFormat.Money
+A number with commas and 2 decimals: 1,234.00.
+### ReportFormat.Php
+Money for paper: PHP 1,234.00.
+### ReportFormat.Peso
+Money for the screen, with the peso sign. The minus is written before the sign.
+### ReportFormat.Whole
+A quantity: 1,250 or 12.5. Shows decimals only when there are some.
+### ReportFormat.PiecesAndKilos
+Pieces and kilos next to each other, never added: "120 + 7.5 kg".
+### ReportFormat.NetPiecesAndKilos
+The same, for a change that can also go down.
+### ReportFormat.Cell
+Writes one value of the table as text, for the PDF and the printout.
+### ReportFormat.GridFormat
+The same rules, but as a format text for the table on the screen.
+### ReportFormat.AxisLabel
+A short number for a graph: 1200 becomes 1.2K.
+### ReportFormat.HoursText
+Hours in words people use: "9 h 29 min", not 9.49.
+### ReportFormat.HoursShort
+The same, short enough to fit above a bar.
+### ReportFormat.HoursStep
+The distance between the lines of a graph with hours: 15 minutes, 1 hour, 6 hours and so on.
+### ReportFormat.ChartLabel
+Chooses between hours and a normal number for a graph.
+### ReportFormat.ChartStep
+Chooses the distance between the lines for this graph.
+### ReportFormat.NiceStep
+Finds a round distance between the lines, like 1, 2, 2.5 or 5 and their tens, so that four lines are enough for the highest bar.
+### ReportFormat.AxisScale
+Decides how many lines go up from 0 and how many go down. Lines go down only when there is a loss.
+
+## Modules/ReportCanvas.vb
+Draws a report on pages. The report is drawn once as a list of commands ("text here, box there"). Those commands are then sent to the printer or written in a PDF. So paper and PDF always look the same. Sizes are in points; 72 points are 1 inch.
+
+### ReportFonts.MakeGraphics
+Makes a small hidden drawing surface. It is only used to measure text.
+### ReportFonts.GetFont
+Gives the Arial font in the asked size. Fonts are kept in a dictionary, because making a new one each time is slow.
+### ReportFonts.Measure
+How wide a text is. `SyncLock` lets one thread in at a time.
+### ReportFonts.Fit
+Cuts a text that is too long and puts "..." behind it.
+### CanvasBase.Text
+Writes a text in a box: left, in the middle or right. Too long text is cut.
+### RecordingCanvas.PageCount
+How many pages there are.
+### RecordingCanvas.BeginPage
+Starts a new page.
+### RecordingCanvas.GoToPage
+Goes back to a page to add something, like the page number.
+### RecordingCanvas.Add
+Keeps one drawing command on the current page.
+### RecordingCanvas.DrawString
+Keeps a "write text" command.
+### RecordingCanvas.FillRect
+Keeps a "filled box" command.
+### RecordingCanvas.StrokeRect
+Keeps a "box with a border" command.
+### RecordingCanvas.DrawLine
+Keeps a "line" command.
+### RecordingCanvas.Replay
+Runs all kept commands of one page on the printer or the PDF.
+### GdiCanvas.New
+Gets the printer's drawing surface and sets it to points.
+### GdiCanvas.DrawString
+Writes text on the printer.
+### GdiCanvas.FillRect
+Draws a filled box on the printer.
+### GdiCanvas.StrokeRect
+Draws a border on the printer.
+### GdiCanvas.DrawLine
+Draws a line on the printer.
+### PdfCanvas.New
+Remembers the page size.
+### PdfCanvas.BeginPage
+Starts a new PDF page.
+### PdfCanvas.N
+Writes a number the way a PDF wants it, with a point.
+### PdfCanvas.Rgb
+Writes a color the way a PDF wants it: three numbers from 0 to 1.
+### PdfCanvas.Esc
+Makes a text safe for a PDF. The peso sign becomes "PHP", because the built-in PDF font does not have it. Brackets get a \ in front.
+### PdfCanvas.DrawString
+Writes the PDF command for text. A PDF counts from the bottom of the page, so the height is turned around.
+### PdfCanvas.FillRect
+Writes the PDF command for a filled box.
+### PdfCanvas.StrokeRect
+Writes the PDF command for a border.
+### PdfCanvas.DrawLine
+Writes the PDF command for a line.
+### PdfCanvas.Save
+Writes the PDF file itself. A PDF is a list of numbered objects: the start, the page list, two fonts, and for each page its settings and its drawing. At the end is a table that says where each object begins. `offsets` keeps those places. No extra program is needed.
+### ReportLayout.Build
+Puts a whole report on pages.
+1. Shop name, title and period.
+2. The number cards next to each other.
+3. The graphs next to each other.
+4. The table. When a page is full, a new one starts and the column titles are written again.
+5. At the bottom of each page: who made it, when, and "Page 1 of 3".
+### ReportLayout.DrawTableHeader
+Draws the row with the column titles.
+### ReportLayout.DrawChart
+Draws one graph on paper: lying bars for a top 10, standing bars for a time line. With many bars only some get a label, so the labels do not overlap. A loss is drawn under the 0 line.
+
+## Modules/ReportExport.vb
+Saves a report as PDF or Excel, or prints it. Microsoft Excel does not have to be installed.
+
+### ReportExport.SavePdf
+Makes a PDF on A4 paper, lying down.
+### ReportExport.IsFullSize
+True for normal paper, A5 and bigger. A receipt roll is too small for a report.
+### ReportExport.FindPaper
+Looks for A4, then Letter (short bond), then Legal (long bond).
+### ReportExport.SuggestPrinter
+Chooses a good first printer for the print window. It skips the receipt printer. "Printers" that only make a file, like PDF or OneNote, are the last choice.
+### ReportExport.PrintPreview
+Prints a report: chooses a printer, then shows the preview.
+### ReportExport.PrintPages
+Prints any pages made by `ReportLayout`. It lays the pages out for the paper this printer really has, then sends them one by one. `HasMorePages` tells Windows if another page follows.
+### ReportExport.PrintDrawing
+Prints one drawing in its real size, like the loyalty card. It moves the drawing a little, because a printer cannot print at the very edge. Gives True only when it was really printed, not only previewed.
+### ReportExport.PrepareDocument
+Asks for the printer and checks the paper. Gives Nothing when you cancel, when there is no printer, or when the printer only has a receipt roll.
+### ReportExport.ShowPreview
+Shows the preview. Its print button sends the pages to the printer.
+### ReportExport.Clean
+Makes a text safe for the Excel file: removes signs that are not allowed and changes signs like &lt; and &amp;.
+### ReportExport.ColName
+Turns a column number into Excel letters: 0 is A, 26 is AA.
+### ReportExport.TextCell
+Writes one cell with text. The text is always saved as text, never as a formula.
+### ReportExport.NumberCell
+Writes one cell with a real number, so Excel can add it.
+### ReportExport.SaveXlsx
+Makes the Excel file by hand. An .xlsx file is a zip file with XML texts in it. This Sub writes the rows, the column widths, the styles, and the small files Excel needs, then zips them.
+### ReportExport.AddEntry
+Puts one text file in that zip.
+
+## Modules/ReportCalc.vb
+Makes the short calculation under the "?" of a number card, with the real numbers of the period.
+
+### ReportCalc.P
+Money with the peso sign.
+### ReportCalc.N
+A quantity, with decimals only when there are some.
+### ReportCalc.Pct
+A percent as text, like "12.5%".
+### ReportCalc.Count
+"1 receipt" or "3 receipts": chooses the right word.
+### ReportCalc.Lines
+Puts lines under each other and skips the empty ones.
+### ReportCalc.Bullets
+A list with dots, at most 6 lines. The rest becomes "+ 3 more".
+### ReportCalc.Item
+The product name with its size.
+
+## Modules/ChartHover.vb
+The words you see when the mouse is on a bar of a graph.
+
+### .HoverKind
+The three kinds of lines in that small box: the title, a value, and a detail.
+### ChartHover.Lines
+Makes all lines for one bar: its whole name, its value, and what it is made of. An empty bar says "Nothing was recorded here."
+### ChartHover.Add
+Adds one line, unless it is empty.
+### ChartHover.ValueText
+Writes a value in full: pesos, hours, or a count with its word.
+### ChartHover.FirstFew
+Shows the first 5 names, then "and 3 more".
+
+## Modules/FigureHelp.vb
+The texts behind the "?" on every number card of the whole system. To change such a text, change it here. Nothing else has to change.
+
+### FigureExplanation.New
+One explanation: how the number is made, and where it comes from.
+### FigureHelp.Find
+Finds the text for a card by the name of the screen and the words on the card. If the card's words end with something between brackets, it also tries without it. No text means no "?" on the card.
+### FigureHelp.Build
+The list of all texts, made once when the system starts. `add(screen, card, how, source)` adds one.

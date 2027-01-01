@@ -30,7 +30,7 @@
     <UpdatePeriodically>false</UpdatePeriodically>
     <UpdateRequired>false</UpdateRequired>
     <MapFileExtensions>true</MapFileExtensions>
-    <ApplicationRevision>14</ApplicationRevision>
+    <ApplicationRevision>16</ApplicationRevision>
     <ApplicationVersion>1.0.0.%2a</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -160,6 +160,7 @@
     <Compile Include="Modules\DuplicateRules.vb" />
     <Compile Include="Modules\PaperSensor.vb" />
     <Compile Include="Modules\BluetoothPrinter.vb" />
+    <Compile Include="Modules\BookReader.vb" />
     <Compile Include="Modules\SlipBytes.vb" />
     <Compile Include="Modules\VatRules.vb" />
     <Compile Include="Modules\ChartHover.vb" />
@@ -289,6 +290,10 @@
       <LogicalName>DTSIMS2.AppIcon.ico</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
-  <ItemGroup />
+  <ItemGroup>
+    <EmbeddedResource Include="Book\book.zip" Condition="Exists('Book\book.zip')">
+      <LogicalName>DTSIMS2.Book.zip</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.VisualBasic.targets" />
 </Project>

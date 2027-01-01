@@ -1,0 +1,84 @@
+<h1>Main window and dashboard</h1>
+<p class="lead">The window around every screen: the menu, the red line, the home screen, and the dashboard that shows how the shop is doing.</p>
+<h2>What it is for</h2>
+<p>From here you open every other screen. The dashboard shows the most important numbers of today.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>It opens after you log in. Click <b>Home</b> or press <kbd>Alt</kbd> + <kbd>H</kbd> to come back.</td></tr>
+<tr><td>Who can open it?</td><td>Everyone. You only see what you may open.</td></tr>
+<tr><td>What is NOT done here?</td><td>Nothing can be changed on the dashboard. It only shows numbers.</td></tr></table>
+<h2>The screen</h2>
+<picture file="home_menu.png" caption="Home with the menu: one tile for each screen." />
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>The menu on top</td><td>File Maintenance, Reports, Transactions, Settings and Utilities. The shortcut key stands next to each screen.</td></tr>
+<tr><td>The book icon, beside your name</td><td>Opens this book in the web browser. You see the screens that your account can open. No internet is needed.</td></tr>
+<tr><td>Your name on top</td><td>Log out or Exit.</td></tr>
+<tr><td>The red moving line</td><td>Products with low stock, and a warning when the backup stopped. Only for the Superadmin and Admins.</td></tr>
+<tr><td>Menu / Dashboard switch</td><td>Tiles or numbers. This laptop remembers your choice.</td></tr>
+<tr><td>A tile on the home screen</td><td>Opens that screen.</td></tr>
+<tr><td>The line at the bottom</td><td>Which database is used, or that it is offline, and the time.</td></tr></table>
+<h3>The dashboard</h3>
+<picture file="dashboard.png" caption="The dashboard. Click the ? on a card to see how the number is made." />
+<table><tr><th>Card on the dashboard</th><th>What it shows</th></tr>
+<tr><td>Sales today card</td><td>All sales since midnight, compared with yesterday.</td></tr>
+<tr><td>Transactions card</td><td>How many receipts today, and the average.</td></tr>
+<tr><td>Items sold today card</td><td>Pieces, and kilos apart.</td></tr>
+<tr><td>Sales this month card</td><td>Since the 1st, compared with last month up to the same day.</td></tr>
+<tr><td>Gross profit, month card</td><td>Sales minus what the items cost the shop.</td></tr>
+<tr><td>Promotions, month card</td><td>Discounts and special prices that were given.</td></tr>
+<tr><td>Low / out of stock card</td><td>Products that need to be bought.</td></tr>
+<tr><td>Stock value (cost) card</td><td>What all stock did cost the shop.</td></tr>
+<tr><td>Deliveries, month card</td><td>Deliveries received this month.</td></tr>
+<tr><td>Draft deliveries card</td><td>Deliveries that are not sent yet, so not in the stock.</td></tr>
+<tr><td>Loyalty customers card</td><td>How many, and how many points they have.</td></tr></table>
+<p>Under the cards: the last 7 days, the 5 best products, who is online, and lists with the latest sales, low stock, deliveries and promotions. <b>Open</b> goes to that screen.</p>
+<h2>Step by step</h2>
+<h3>Open a screen</h3>
+<ol><li>Click it in the menu, click its tile, or press its shortcut key.</li></ol>
+<h3>See how a number is made</h3>
+<ol><li>Click the <b>?</b> in the corner of the card.</li><li>You see the explanation and the calculation with today's numbers.</li></ol>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>Log out of the system? / Do you want to exit the system?</td><td>So you do not close it by accident.</td><td>Yes or No.</td></tr>
+<tr><td>The book could not be opened: ...</td><td>Windows could not start the web browser.</td><td>Read the reason in the message. Check that the computer has a web browser.</td></tr>
+<tr><td>You do not have access to ...</td><td>Your account may not open this screen.</td><td>Ask the Superadmin.</td></tr>
+<tr><td>Your access was changed by the Superadmin.</td><td>You may not see that screen anymore.</td><td>Nothing. Your menu is new.</td></tr>
+<tr><td>Your role was changed to ...</td><td>You got another role.</td><td>Nothing.</td></tr>
+<tr><td>Your account was just logged in on ...</td><td>Somebody used your account on another computer. You are logged off here.</td><td>Was it not you? Ask for a new password at once.</td></tr>
+<tr><td>A database backup, restore or reset is still running.</td><td>Closing now would break it.</td><td>Wait until it is done.</td></tr>
+<tr><td>The Superadmin account no longer exists.</td><td>Somebody deleted it in the database.</td><td>Make a new one.</td></tr>
+<tr><td>DATABASE OFFLINE - reconnecting...</td><td>The main laptop cannot be reached.</td><td>Check it and the Wi-Fi. It comes back by itself.</td></tr>
+<tr><td>The dashboard could not be loaded: ...</td><td>The database did not answer.</td><td>Wait. It tries again every 30 seconds.</td></tr>
+<tr><td>There is nothing for your account on the dashboard. Switch to Menu to open your modules.</td><td>You may not see any of the numbers.</td><td>Use the menu.</td></tr></table>
+<h2>Behind the screen</h2>
+<p>All laptops see changes within about a second. You never need to press refresh.</p>
+<table><tr><th>How often</th><th>What happens</th></tr>
+<tr><td>Every second</td><td>Did something change in the database?</td></tr>
+<tr><td>Every 5 seconds</td><td>This laptop says it is still online.</td></tr>
+<tr><td>Every 15 seconds</td><td>Is your account still good?</td></tr>
+<tr><td>Every 30 seconds</td><td>The open dashboard loads again, just to be sure.</td></tr></table>
+<h2>Questions and answers</h2>
+<h3>Why does a cashier see "My sales today"?</h3>
+<p>A cashier sees only their own sales. Costs and profit are never shown to a cashier.</p>
+<h3>Why are there no kilos in "Items sold"?</h3>
+<p>They are there, but apart, in the small text under the number. You cannot add 3 pieces and 2 kilos together.</p>
+<h3>A sale was voided. Does it still count?</h3>
+<p>No. A voided sale counts nowhere on the dashboard.</p>
+<h3>Why does the red line not stop?</h3>
+<p>It stays as long as a product is low. Receive stock, or change the minimum in <a href="#stock-threshold">Stock Threshold</a>.</p>
+<h3>Who sees the code in the book?</h3>
+<p>Only the Superadmin. Admins and cashiers see only how their own screens work.</p>
+<h2>The code</h2>
+<h3>How another laptop sees your change</h3>
+<ol><li>You save a product. The database itself writes a line in <code>change_log</code>.</li><li>Within a second <code>LiveSync</code> on each laptop sees the new line.</li><li>Is a screen with products open? Then its <code>RefreshData</code> runs.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/System/MainMenuForm.vb"></div>
+<div data-file="Modules/BookReader.vb"></div>
+<div data-file="Controls/HomeView.vb"></div>
+<div data-file="Controls/TileButton.vb"></div>
+<div data-file="Controls/DashboardView.vb"></div>
+<div data-file="Modules/DashboardData.vb"></div>
+<div data-file="Controls/BarChart.vb"></div>
+<div data-file="Controls/MarqueePanel.vb"></div>
+<div data-file="Controls/MaroonMenuRenderer.vb"></div>
+<div data-file="Modules/LiveSync.vb"></div>
+<div data-file="Forms/System/PlaceholderForm.vb"></div>

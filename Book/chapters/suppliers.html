@@ -1,0 +1,88 @@
+<h1>Suppliers</h1>
+<p class="lead">The companies the shop buys from. A delivery always comes from one of them.</p>
+<h2>What it is for</h2>
+<p>A supplier must be here before you can make a delivery from it. <b>Each branch is its own line</b>: one company with two addresses is saved two times, each with its own address.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>File Maintenance &gt; Suppliers, or press <kbd>Alt</kbd> + <kbd>S</kbd>.</td></tr>
+<tr><td>Who can open it?</td><td>The Superadmin always. An Admin can, unless it was turned off. A Cashier cannot, unless the Superadmin allows it. Giving someone the Mobile App also gives them Suppliers.</td></tr>
+<tr><td>What is NOT done here?</td><td>What they delivered and for how much is in <a href="#delivery">Delivery Management</a> and the <a href="#delivery-report">Delivery Report</a>.</td></tr></table>
+<h2>The screen</h2>
+<picture file="suppliers.png" caption="The Suppliers screen. A company with more branches shows the number under its name." />
+<h3>At the top</h3>
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>Search suppliers box</td><td>Finds suppliers by contact person, company, number, address or email.</td></tr>
+<tr><td>+ Add supplier button</td><td>Opens an empty window for a new supplier.</td></tr></table>
+<h3>The number cards</h3>
+<table><tr><th>Card</th><th>What it counts</th></tr>
+<tr><td>Suppliers (branches) card</td><td>Every line in the list. A company with two branches counts 2.</td></tr>
+<tr><td>Companies card</td><td>Different company names. A company with two branches counts 1.</td></tr></table>
+<h3>The list</h3>
+<table><tr><th>Column</th><th>What it shows</th></tr>
+<tr><td>COMPANY column</td><td>The company, with the contact person and the number of branches under it.</td></tr>
+<tr><td>CONTACT NUMBER column</td><td>The person's mobile number.</td></tr><tr><td>EMAIL column</td><td>The email, or "-".</td></tr><tr><td>ADDRESS column</td><td>The address of this branch.</td></tr></table>
+<h3>The card on the right</h3>
+<table><tr><th>Button or line</th><th>What it does</th></tr>
+<tr><td>Edit supplier button</td><td>Changes the details. Double-clicking the company does the same.</td></tr>
+<tr><td>Add another branch button</td><td>Opens the Add window with the same company and person. You only type the new address.</td></tr>
+<tr><td>Delete supplier button</td><td>Deletes this branch, after asking. Only works when it has no deliveries.</td></tr>
+<tr><td>BRANCHES OF THIS COMPANY</td><td>How many addresses this company has here. "Just this one" means 1.</td></tr>
+<tr><td>DELIVERIES RECEIVED</td><td>How many deliveries are saved for this supplier, drafts too.</td></tr></table>
+<h2>Step by step</h2>
+<h3>Add a supplier</h3>
+<picture file="supplier_add.png" caption="Add supplier. Only the email may stay empty." />
+<ol><li>Click <b>+ Add supplier</b>.</li><li>Type the company name, the contact person, the number and the address.</li><li>Click <b>Add supplier</b> or press <kbd>Enter</kbd>.</li></ol>
+<h3>Add a branch of the same company</h3>
+<ol><li>Click the company in the list.</li><li>Click <b>Add another branch</b>.</li><li>Type the address of the branch. Change the person and number if someone else works there.</li><li>Click <b>Add supplier</b>.</li></ol>
+<h3>Edit or delete a supplier</h3>
+<ol><li>Double-click the supplier, change what you need and click <b>Save changes</b>.</li><li>To delete, click it, then <b>Delete supplier</b>, and answer Yes.</li></ol>
+<h2>What you can type</h2>
+<table><tr><th>Box</th><th>Required</th><th>Allowed</th><th>Limits</th></tr>
+<tr><td>Company name</td><td>Yes</td><td>Letters, numbers, spaces and . , # ' / ( ) &amp; -</td><td>2 to 80 characters.</td></tr>
+<tr><td>Contact person</td><td>Yes</td><td>Letters, spaces, ' . and -</td><td>At least 2 letters, up to 60 characters.</td></tr>
+<tr><td>Contact number (supplier)</td><td>Yes</td><td>Numbers only</td><td>11 digits starting with 09. One number belongs to one person.</td></tr>
+<tr><td>Email (supplier)</td><td>No</td><td>Letters, numbers and . _ % + - @</td><td>Like name@gmail.com, up to 100 characters.</td></tr>
+<tr><td>Company address (this branch)</td><td>Yes</td><td>Letters, numbers and . , # ' / ( ) &amp; - + : ;</td><td>2 to 150 characters. You can paste it from Google Maps.</td></tr></table>
+<h3>What may be the same, and what not</h3>
+<table><tr><th>Case</th><th>Allowed?</th></tr>
+<tr><td>Same company, another address</td><td>Yes. It is a branch.</td></tr><tr><td>Another company, same address</td><td>Yes. Two companies can share a building.</td></tr>
+<tr><td>Same company, same address</td><td>No. It is already there.</td></tr><tr><td>Same person and number at another company</td><td>Yes. One person can work for more companies.</td></tr>
+<tr><td>Same number, another person</td><td>No. One number belongs to one person.</td></tr></table>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>Company name is required. / Contact person is required. / Contact number is required. / Company address is required.</td><td>A box with * is empty.</td><td>Fill it in.</td></tr>
+<tr><td>This company is already saved at this address. Another branch needs its own address; a different company may share it.</td><td>The same company and address are already in the list.</td><td>Use the one that is there, or correct the address.</td></tr>
+<tr><td>... is already the number of ... . One number belongs to one person; the same person may deal with several companies.</td><td>Another contact person has this number.</td><td>Check the number. If it is the same person, type the name exactly the same.</td></tr>
+<tr><td>This supplier already has deliveries, so it cannot be deleted.</td><td>The reports still need it.</td><td>Leave it. Its history must stay.</td></tr>
+<tr><td>Delete the supplier ...?</td><td>The system asks before it deletes.</td><td>Yes deletes this branch. No keeps it.</td></tr>
+<tr><td>This supplier no longer exists.</td><td>Someone deleted it on another laptop.</td><td>Close the window.</td></tr>
+<tr><td>Could not load suppliers: ... / Could not delete the supplier: ...</td><td>The connection to the main PC was lost.</td><td>Check that the main PC is on and on the same network.</td></tr></table>
+<h2>Behind the screen</h2>
+<h3>What is saved</h3>
+<table><tr><th>Column in suppliers</th><th>What it keeps</th></tr>
+<tr><td>id</td><td>The supplier's own number. Deliveries use this number.</td></tr><tr><td>company_name, company_address</td><td>The company and this branch's address. The two together can only be there once.</td></tr>
+<tr><td>name</td><td>The contact person</td></tr><tr><td>contact_number, email</td><td>How to reach them</td></tr><tr><td>created_at, updated_at</td><td>When it was added and last changed</td></tr></table>
+<h3>Where it is used</h3>
+<p>Delivery Management, the Delivery Report and the phone app.</p>
+<h3>What is written in the Audit Trail</h3>
+<p>Adding, editing and deleting a supplier, with the company and address.</p>
+<h2>Questions and answers</h2>
+<h3>Why is a branch a separate supplier?</h3>
+<p>Each branch has its own address, and often its own person and number. Then you can see which branch delivered.</p>
+<h3>Why can't I delete a supplier with deliveries?</h3>
+<p>A delivery must keep showing who it came from. The database protects this with a foreign key.</p>
+<h3>Can I add a supplier while I make a delivery?</h3>
+<p>Not from the delivery window. Save the supplier here first, then it is in the list when you start a new batch.</p>
+<h3>Can I add suppliers on the phone?</h3>
+<p>Yes, if the Mobile App is turned on for your account. The same rules are checked by the mobile server.</p>
+<h2>The code</h2>
+<h3>What happens when you save a supplier</h3>
+<ol><li><code>OnAdd</code> in SuppliersForm.vb opens the window.</li><li><code>OnSave</code> in SupplierDialogs.vb checks the boxes.</li><li><code>CreateSupplier</code> in SupplierData.vb checks the number and saves. The database refuses the same company at the same address.</li><li><code>LoadSuppliers</code> shows the new list.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/FileMaintenance/SuppliersForm.vb"></div>
+<div data-file="Forms/FileMaintenance/SupplierDialogs.vb"></div>
+<div data-file="Modules/SupplierData.vb"></div>
+<h3>Shared code that Suppliers also uses</h3>
+<table><tr><th>File</th><th>What Suppliers uses it for</th></tr>
+<tr><td><a href="#file/Forms/FileMaintenance/UserDialogs.vb@New">Forms/FileMaintenance/UserDialogs.vb</a></td><td><code>ModalDialog</code>, the base of the Add and Edit window</td></tr>
+<tr><td><a href="#file/Controls/InputField.vb">Controls/InputField.vb</a></td><td>The input boxes and their typing rules</td></tr>
+<tr><td><a href="#file/Modules/ProductData.vb@SaveResult">Modules/ProductData.vb</a></td><td><code>SaveResult</code>, the list of answers after saving</td></tr></table>

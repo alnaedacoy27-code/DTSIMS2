@@ -41,6 +41,15 @@ Public Class SellingPriceRulesTests
     End Sub
 
     <TestMethod>
+    Public Sub StartPrice_IsTodaysPriceNotTheLastDeliverys()
+        ' sold at 50 on the last delivery, raised to 60 since: sending the next one must not put 50 back
+        Assert.AreEqual(60D, SellingPriceRules.StartPrice(60D, 50D))
+        ' no price yet: the last delivery helps
+        Assert.AreEqual(50D, SellingPriceRules.StartPrice(0D, 50D))
+        Assert.AreEqual(0D, SellingPriceRules.StartPrice(0D, 0D))
+    End Sub
+
+    <TestMethod>
     Public Sub LineProfit_UsesTheNewPriceAndRoundsAwayFromZero()
         Assert.AreEqual(15D, SellingPriceRules.LineProfit(10D, 2.5D, 10D))
         ' 1.255 kg x 2.00 = 2.51

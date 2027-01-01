@@ -1,0 +1,349 @@
+## Forms/Settings/DatabaseSettingsForm.vb
+The Database Settings screen: the saved backups, the daily backups, restore, delete and reset. The screen only asks and shows. The real work is in BackupService.vb and AutoBackup.vb.
+
+### DatabaseSettingsForm.GuideSteps
+The helper tips of this screen.
+### DatabaseSettingsForm.New
+Builds the screen: the two tiles, the card with the list and the reset card.
+### DatabaseSettingsForm.MakeCard
+Makes a white card with round corners.
+### DatabaseSettingsForm.Pad
+The space between the edge of a card and its text.
+### DatabaseSettingsForm.StyleText
+Gives a text its font and color.
+### DatabaseSettingsForm.StyleButton
+Gives a button its text and color: normal, white or red.
+### DatabaseSettingsForm.BuildListCard
+Builds the card with the list and connects every button to its code. A double-click on a backup works like Restore.
+### DatabaseSettingsForm.BuildResetCard
+Builds the card at the bottom with "Reset system...".
+### DatabaseSettingsForm.TextColumn
+Makes one column of the table.
+### DatabaseSettingsForm.PlaceBusy
+Puts the "working" text and bar at the top right.
+### DatabaseSettingsForm.TextHeight
+How high a text is at this width.
+### DatabaseSettingsForm.LayoutCards
+Places everything from top to bottom. Buttons that do not fit next to each other go to the next line. The list gets the room that is left.
+### DatabaseSettingsForm.WatchedTables
+The screen reloads when `settings` or `backup_log` changes.
+### DatabaseSettingsForm.RefreshData
+The live refresh, but not while a backup is running.
+### DatabaseSettingsForm.OnLoad
+Loads everything when the screen opens.
+### DatabaseSettingsForm.LoadAll
+Reads the folder, the state of the daily backup and the files. Then it fills the tiles, the texts and the list.
+### DatabaseSettingsForm.Choose
+A tile was clicked: shows those backups.
+### DatabaseSettingsForm.SamePath
+Are these two file names the same? Capital letters do not matter.
+### DatabaseSettingsForm.BackupsOf
+The backups of one tile: daily or saved.
+### DatabaseSettingsForm.ShownFolder
+The folder of the tile that is open.
+### DatabaseSettingsForm.DailyIsElsewhere
+True when another computer makes the daily backup. Its files are on that computer.
+### DatabaseSettingsForm.DailyProblems
+What went wrong the last time, for the red text.
+### DatabaseSettingsForm.CountText
+"No backups yet", "1 backup" or "5 backups".
+### DatabaseSettingsForm.ShowTiles
+Writes the number and the latest date on the two tiles.
+### DatabaseSettingsForm.ShowSettings
+Writes the text above the list, and shows the buttons that fit the chosen tile.
+### DatabaseSettingsForm.SettingButtons
+Which buttons can be used now. "Second copy..." is only there on the computer that makes the daily backup, because the USB drive is in that one.
+### DatabaseSettingsForm.ChangeDaily
+Saves a change of the daily backup. If today's backup is missing, it makes it right away.
+### DatabaseSettingsForm.OnDailyOnOff
+The switch. Turning it off asks first.
+### DatabaseSettingsForm.OnDailyHere
+"Use this computer": from now on this computer makes the daily backup.
+### DatabaseSettingsForm.OnCopyFolder
+"Second copy...": you choose a folder. It warns when that folder is on the same drive, because both would be lost together.
+### DatabaseSettingsForm.OnCopyStop
+Stops the second copy. Files that were copied stay.
+### DatabaseSettingsForm.ShowRows
+Fills the list and chooses the same backup again.
+### DatabaseSettingsForm.SelectedBackup
+The backup you clicked.
+### DatabaseSettingsForm.SelectedPath
+The file name of that backup.
+### DatabaseSettingsForm.UpdateSelection
+Writes the details under the list, and turns Restore and Delete on or off.
+### DatabaseSettingsForm.SetBusy
+Shows the bar and blocks the screen while it works.
+### DatabaseSettingsForm.RunJob
+Does long work on another thread, so the window does not freeze. Only one job can run at a time. It gives back the error, or nothing when it went well.
+### DatabaseSettingsForm.Ask
+Opens the window with the password and the word you must type.
+### DatabaseSettingsForm.ShowError
+Shows an error in a message box.
+### DatabaseSettingsForm.OnChangeFolder
+"Change folder": you choose another folder for backups.
+### DatabaseSettingsForm.SaveFolder
+Saves that folder. Old backups are not moved.
+### DatabaseSettingsForm.OpenFolder
+Opens the folder in Windows.
+### DatabaseSettingsForm.OnCreate
+"Create backup": asks for the password and the word BACKUP, makes the file, writes the Audit Trail and shows where it is.
+### DatabaseSettingsForm.OnRestore
+"Restore" for the chosen backup.
+### DatabaseSettingsForm.OnRestoreFromFile
+"Restore from file...": for a backup from another folder, like a USB drive.
+### DatabaseSettingsForm.RestoreFile
+Restores one file.
+1. Checks if the file is whole and made by this shop.
+2. Asks for the password and the word RESTORE.
+3. Backs up the system as it is now. If that fails, nothing is restored.
+4. Restores the file.
+5. Writes the Audit Trail and logs you out.
+### DatabaseSettingsForm.OnDelete
+Asks for the password and the word DELETE, then moves the file to the Recycle Bin.
+### DatabaseSettingsForm.OnReset
+Opens the window where you choose what to clear, asks for the password and the word RESET, makes a backup, then clears.
+
+## Forms/Settings/DatabaseDialogs.vb
+Two windows. `SecurityCheckDialog` asks for the password and a word. `ResetOptionsDialog` lets you choose what a reset clears.
+
+### SecurityCheckDialog.New
+Builds the window. It gets taller when the explanation is long.
+### SecurityCheckDialog.OnStep2
+True when the window is at the second step.
+### SecurityCheckDialog.ShowStep1
+Step 1: the password.
+### SecurityCheckDialog.ShowStep2
+Step 2: the word. The last button only works after the word is right.
+### SecurityCheckDialog.OnShown
+Puts the cursor in the password box.
+### SecurityCheckDialog.OnBack
+Back to step 1. The password must be typed again.
+### SecurityCheckDialog.OnConfirmChanged
+Turns the last button on when the word is exactly right, in capital letters.
+### SecurityCheckDialog.OnNext
+In step 1 it checks the password; after 3 wrong ones the window closes and nothing is done. In step 2 it closes with OK.
+### ResetOptionsDialog.IsFull
+True for a full reset.
+### ResetOptionsDialog.Chosen
+The list of everything that has a tick.
+### ResetOptionsDialog.New
+Builds the window: full reset or choose, with a tick box for each part from `SystemReset.Sections`.
+### ResetOptionsDialog.OnBoxChanged
+A tick box was clicked: remembers it and looks at all boxes again.
+### ResetOptionsDialog.Recompute
+Sets all boxes. In a full reset only Suppliers, Customers and Admins and cashiers can be changed. If you choose parts yourself, it also ticks and locks the parts that must go with them.
+### ResetOptionsDialog.OnContinue
+Closes the window when at least one part is chosen.
+
+## Modules/BackupService.vb
+Makes, checks and restores backups, and does the system reset. A backup is one text file with SQL commands that holds every record. The last line is a signature: a code made from the whole file and a secret key of this shop. If one letter in the file changes, the code is wrong and the file is refused.
+
+### BackupInfo.KindDisplay
+The type as you see it in the list: Manual, Automatic, Before restore, Before reset.
+### BackupInfo.SizeDisplay
+The size as KB or MB.
+### BackupException.New
+An error with a message that is made for people to read.
+### BackupService.IsBusy
+True while a backup, restore or reset runs. The main window then does not close.
+### BackupService.TryBegin
+Starts a job, but only when no other is running.
+### BackupService.EndJob
+The job is done.
+### BackupService.GetFolder
+The folder for backups from the settings, or the standard one in Documents.
+### BackupService.DefaultFolder
+The standard folder: "DARWIN TRADING Backups" in Documents.
+### BackupService.DailyFolder
+The folder "Daily Backups" inside it.
+### BackupService.FoldersToList
+All folders the list looks in. Also the old folder from before the system was called DARWIN TRADING.
+### BackupService.SameFolder
+Are these two the same folder?
+### BackupService.IsSignatureLine
+Is this the first line of one of our backups?
+### BackupService.SetFolder
+Saves another folder. All laptops use the same setting.
+### BackupService.ListBackups
+Finds the backups in the folders, newest first. Other files are left out.
+### BackupService.ReadInfo
+Reads only the first lines of a file: date, type, who made it, how many records.
+### BackupService.CreateBackup
+Makes a backup.
+1. Makes the folder if it is not there.
+2. Starts a `CONSISTENT SNAPSHOT`: a picture of the database at one moment. The other laptops can go on selling.
+3. Counts the records and writes the details at the top.
+4. Writes each table: how to make it, then all its rows.
+5. Writes the signature as the last line.
+6. Only now the file gets its real name. A half file is never in the list.
+7. Writes a line in the table `backup_log`.
+### BackupService.BaseTables
+The names of all tables in the database.
+### BackupService.CreateStatement
+The command that makes an empty table like this one.
+### BackupService.DumpRows
+Writes all rows of a table as `INSERT` commands, many rows in one command so a restore is fast.
+### BackupService.Literal
+Writes one value the way SQL needs it: text in quotes, a number without.
+### BackupService.Escape
+Makes special letters safe, like the ' in O'Brien. Without it the command would break.
+### BackupService.WriteTriggers
+Writes the triggers at the end, for someone who uses the file in MySQL Workbench.
+### BackupService.ValidateForRestore
+Says why a file cannot be restored, or nothing when it is fine: not a backup, from a newer system, too old, changed or cut off.
+### BackupService.SignatureState
+Checks the signature with the key of this shop.
+### BackupService.SignatureState#2
+Calculates the code of the file again and compares it. "signed" is good, "legacy" is from before signatures, "bad" is changed or from another shop.
+### BackupService.TailHex
+Reads the code in the last line of the file.
+### BackupService.HashBody
+Calculates the code of everything before the last line, in small parts so a big file does not fill the memory.
+### BackupService.SameHex
+Compares two codes, always in the same time. So nobody can guess a code by measuring how long it takes.
+### BackupService.SigningKey
+The secret key of this shop. It is made by chance the first time and kept in the table `settings`.
+### BackupService.ReadSigningKey
+Reads that key.
+### BackupService.Restore
+Makes a private copy of the file first, so nobody can change it between the check and the restore. The copy is deleted after.
+### BackupService.RestoreFromCopy
+Puts the records back.
+1. Checks the file.
+2. Makes tables that are missing.
+3. Starts a transaction, clears the tables and puts in the rows of the backup.
+4. `Commit` saves it all at once. If anything fails, nothing was changed.
+5. Updates an older backup to the version of this system.
+6. Tells all laptops to load everything again.
+The tables in `KeepOnRestore` are never touched, like the settings and the list of backups.
+### BackupService.ReadStatements
+Reads the file line by line. It only accepts the commands this system writes itself. Anything else stops the restore.
+### BackupService.RestoreConnectionString
+A connection that runs one command at a time, so a second command cannot hide behind the first.
+### BackupService.DeleteBackup
+Moves a file to the Recycle Bin. Only backups in the backup folder can be deleted.
+### BackupService.Q
+Puts ` around a table name.
+### BackupService.ChangeLogTop
+The newest number in `change_log`, before a restore or reset.
+### BackupService.SignalEverythingChanged
+Writes one line "*" in `change_log`. Every laptop sees it and loads its screen again.
+### BackupService.Exec
+Runs one command. It may take up to 10 minutes.
+### BackupService.ScalarOn
+Runs a command that gives one value.
+### BackupService.OneLine
+Makes one line of a text with line breaks.
+### BackupService.Left
+The first letters of a text.
+### BackupService.ToHex
+Bytes as readable text (0-9, a-f).
+### BackupService.TryDelete
+Deletes a temporary file. An error does not matter.
+### HashedLineWriter.New
+Starts a file that calculates its signature while it is written.
+### HashedLineWriter.Line
+Writes one line and adds it to the calculation.
+### HashedLineWriter.Finish
+Writes the signature as the last line.
+### HashedLineWriter.Dispose
+Cleans up.
+### ResetSection.New
+One part of the system that can be cleared, and which parts must go with it.
+### SystemReset.FullReset
+What a full reset clears: everything except suppliers, customers and users, unless you ticked them.
+### SystemReset.KeptText
+The line "Kept: ..." in the last question.
+### SystemReset.Build
+The list of the ten parts with their descriptions. Products need sales, deliveries and stock to go too, because those point to products.
+### SystemReset.Find
+Finds one part by its key.
+### SystemReset.Expand
+Adds the parts that must go with the chosen ones.
+### SystemReset.Run
+Clears the chosen parts in one transaction: all or nothing. Lines that point to others go first. Cash and the Superadmin always stay. After that the numbering starts at 1 again.
+### SystemReset.Run#2
+Runs one command inside that transaction.
+### SystemReset.Say
+Shows what it is doing, like "Clearing deliveries...".
+
+## Modules/AutoBackup.vb
+The daily backup. It runs in the background on one computer, makes one backup a day and copies it to a second place. It never shows a message box. What went wrong is saved in the settings.
+
+### AutoBackupState.IsThisComputer
+Is this the computer that makes the daily backup?
+### AutoBackup.Start
+Starts a timer: the first check after 1 minute, then every 10 minutes.
+### AutoBackup.CheckSoon
+A USB drive was plugged in: checks in 5 seconds.
+### AutoBackup.StopChecking
+Stops the timer.
+### AutoBackup.Check
+The timer. The first time, the computer where the Superadmin is logged in becomes the backup computer by itself.
+### AutoBackup.ReadState
+Reads all settings of the daily backup and when the last backups were made.
+### AutoBackup.GetWarnings
+The warnings for the red moving line at the top.
+### AutoBackup.SetOn
+Turns the daily backup on or off.
+### AutoBackup.UseThisComputer
+Chooses this computer. The second copy is cleared, because that folder was on the other computer.
+### AutoBackup.SetCopyFolder
+Saves the place for the second copy, and the number of that drive.
+### AutoBackup.Save
+Saves a setting only when it is really different, because every change makes the other laptops look again.
+### AutoBackup.RunIfDue
+Makes today's backup if it is not there, then the second copy. `GET_LOCK` makes sure that only one program does this at a time.
+### AutoBackup.MoveOlder
+Moves old daily backups into the folder "Daily Backups".
+### AutoBackup.MakeBackup
+Makes the backup, writes the Audit Trail and removes the oldest ones.
+### AutoBackup.CopyNewest
+Copies the newest daily backup to the second place.
+1. Finds the drive, also when Windows gave it another letter.
+2. Stops when it is a strange USB drive, so the shop's records do not end up there.
+3. Copies the file and checks the signature of the copy. A damaged copy is not kept.
+### AutoBackup.DriveId
+The number Windows gave the drive when it was formatted. The letter can change, this number does not.
+### AutoBackup.FindDrive
+Looks at all drives for that number.
+### AutoBackup.HasOurBackups
+Does this drive already have daily backups of this shop? Then it is also allowed. So two USB drives can take turns.
+### AutoBackup.GetVolumeInformation
+A function of Windows that gives that number.
+### AutoBackup.CleanUp
+Keeps the newest 30 daily backups and deletes the older ones. Backups you made yourself are never deleted.
+### AutoBackup.TryDelete
+Deletes a file. If it is in use, it tries again next time.
+### AutoBackup.TakeLock
+Takes the lock in the database. False when another program has it.
+### AutoBackup.ReleaseLock
+Gives the lock back.
+
+## Modules/AutoBackupRules.vb
+The rules of the daily backup without the database, so they can be tested: when it is time, which old ones go, and when to warn.
+
+### AutoBackupRules.IsDue
+True when there is no daily backup with today's date.
+### AutoBackupRules.IsDailyFile
+Is this a daily backup? It looks at the content and at the file name.
+### AutoBackupRules.TooOld
+Which daily backups are more than the newest 30.
+### AutoBackupRules.CopyFolderProblem
+Says why a folder cannot be used for the second copy.
+### AutoBackupRules.CopyTarget
+The folder "Daily Backups" inside the place you chose.
+### AutoBackupRules.IsOwnDrive
+May the copy go to the drive that is plugged in now?
+### AutoBackupRules.SameDrive
+Are both folders on the same drive?
+### AutoBackupRules.SamePath
+Are both the same folder?
+### AutoBackupRules.ShortPath
+Makes a long folder name short for the screen.
+### AutoBackupRules.Warnings
+When the red line must warn: no backup at all, or 3 days without one, or 3 days without a second copy.
+### AutoBackupRules.DaysBetween
+How many days between two dates.
+### AutoBackupRules.WhenText
+"today 8:02 AM", "yesterday 8:02 AM" or the full date.

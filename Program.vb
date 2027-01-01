@@ -41,6 +41,7 @@ Public Module Program
 
         AppSession.Clear()
         Permissions.ClearUser()
+        BookReader.Clear()                                 ' the next person must not find this person's book
         Return again
     End Function
 

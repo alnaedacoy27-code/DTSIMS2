@@ -1,0 +1,55 @@
+## Forms/SystemUtilities/AuditTrailForm.vb
+The Audit Trail screen. It is built on `ReportFormBase`, like all reports, so the dates, search, print and export are in that file.
+
+### AuditTrailForm.New
+Makes a timer of 10 seconds.
+### AuditTrailForm.ViewNames
+The three views: Activity log, Summary and By person.
+### AuditTrailForm.WatchedTables
+The screen reloads when `audit_trail` changes.
+### AuditTrailForm.BuildDoc
+Gets the numbers for the chosen view from `AuditData`.
+### AuditTrailForm.SearchEnabled
+Searching works in all views.
+### AuditTrailForm.OnLoad
+Starts the timer.
+### AuditTrailForm.OnWatchTick
+Every 10 seconds: is there a new record? It asks in the background.
+### AuditTrailForm.OnLatestId
+There is a new one: load the screen again.
+### AuditTrailForm.Dispose
+Stops the timer when the screen closes.
+
+## Modules/AuditData.vb
+Reads the audit trail from the database for the screen, the PDF, Excel and paper.
+
+### AuditData.Pct
+How many percent a part is.
+### AuditData.ActionLabel
+The code of an action in words: LOGIN becomes "Logged in". A code without a text is made readable.
+### AuditData.ActionGroup
+The type: Access, Sales, Prices, Changes, Screens, Reports or System.
+### AuditData.GroupMeaning
+What a type means, for when the mouse is on the chart.
+### AuditData.RoleText
+The role with a capital letter.
+### AuditData.Prm
+The two dates for the question to the database.
+### AuditData.NewDoc
+Starts a report with the shop name, title, period and who made it.
+### AuditData.LatestId
+The number of the newest record.
+### AuditData.AddKpis
+Counts the six numbers at the top.
+### AuditData.ActivityLog
+Every record, newest first, at most 3,000.
+### AuditData.Summary
+How often each action happened, with two charts.
+### AuditData.ByPerson
+How much each person did, with a chart of the 10 most active.
+
+## Modules/AuditLog.vb
+Writes one line in the audit trail. Every part of the system calls this.
+
+### AuditLog.Write
+Saves who, what, where, the details and the name of the computer. If it fails, nothing happens: writing a log must never stop a sale.

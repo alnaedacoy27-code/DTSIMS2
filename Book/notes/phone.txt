@@ -1,0 +1,782 @@
+## darwin_trading_mobile/lib/main.dart
+The start of the app. It also sets the colors and the corners of all buttons, boxes and cards.
+
+### .main
+Runs when you open the app: it reads what the phone remembers, and then shows the app.
+### DarwinTradingApp.build
+Sets the look of the whole app (maroon, like the PC) and opens the log-in screen first.
+
+## darwin_trading_mobile/lib/models/delivery_models.dart
+What a delivery looks like inside the app. The server sends text (JSON). These classes turn it into deliveries, items and prices.
+
+### ._d
+Reads a number with decimals. Nothing becomes 0.
+### ._i
+Reads a whole number. Nothing becomes 0.
+### ._s
+Reads a text. Nothing becomes an empty text.
+### ._dt
+Reads a date.
+### .fmtDate
+Writes a date like 2027-01-31.
+### Supplier.fromJson
+Makes a supplier from the server's answer.
+### Supplier.label
+The company with its address, for the list. So two branches look different.
+### DeliveryBatch.isDraft
+True while it was not sent to inventory.
+### DeliveryBatch.isChecking
+True for very old deliveries that were still being checked. New ones never have this.
+### DeliveryBatch.fromJson
+Makes a delivery from the server's answer.
+### DeliveryItem.good
+What arrived minus what goes back to the supplier.
+### DeliveryItem.isKilo
+True for an item sold per kilo.
+### DeliveryItem.byPack
+True when the cost was typed per pack, box or sack.
+### DeliveryItem.byWeight
+True when the item was bought by weight.
+### DeliveryItem.enteredQty
+The number you typed. By the pack that is the number of packs, not the pieces.
+### DeliveryItem.title
+The name and the size together.
+### DeliveryItem.fromJson
+Makes an item from the server's answer.
+### BatchDetail.isDraft
+True while it was not sent to inventory.
+### BatchDetail.isChecking
+True for very old deliveries that were still being checked.
+### BatchDetail.fromJson
+Makes one full delivery, with all its items, from the server's answer.
+### .checkNote
+Writes what goes back to the supplier, like "1 pc damaged, goes back". Only old deliveries have this.
+### LastPrice.lockValue
+What the lock compares: the price of one kilo, or the cost of one piece.
+### LastPrice.fromJson
+Makes the last price from the server's answer.
+
+## darwin_trading_mobile/lib/models/inventory_models.dart
+What products, categories and stock movements look like inside the app.
+
+### Product.isKilo
+True for an item sold per kilo.
+### Product.fromJson
+Makes a product from the server's answer.
+### StockSummary.fromJson
+The three counts above the list: all, low and out.
+### ProductPage.fromJson
+One page of the product list.
+### ProductCategory.fromJson
+Makes a category from the server's answer.
+### StockMovement.fromJson
+Makes one stock movement from the server's answer.
+
+## darwin_trading_mobile/lib/models/supplier_models.dart
+What suppliers look like inside the app.
+
+### Supplier.hasNumber
+True when there is a mobile number. Then the Call and Text buttons work.
+### Supplier.hasEmail
+True when there is an email. Then the Email button works.
+### Supplier.fromJson
+Makes a supplier from the server's answer.
+### SupplierDelivery.fromJson
+Makes one line of "last deliveries".
+### SupplierDetail.fromJson
+Makes a supplier together with its last 5 deliveries.
+### .formatDay
+Writes a date like Nov 22, 2026.
+### .formatMobile
+Writes a number like 0917 123 4567, which is easier to read.
+
+## darwin_trading_mobile/lib/screens/login_screen.dart
+The log-in screen: the maroon part with the logo, and the form under it.
+
+### _LoginScreenState._openUnlock
+Opens the window for the unlock code. You must type your username first.
+### _LoginScreenState._apiLogin
+"Log in" was pressed.
+1. Empty box: a message.
+2. Asks the server.
+3. Right: opens the main screen.
+4. Right, but you may not use the app: the window "Access Denied".
+5. Wrong: a message, and the link for the unlock code appears. When the server cannot be reached the message has a Server button.
+### _LoginScreenState._openServerSettings
+Opens the window "Server connection".
+### _LoginScreenState._showAccessDenied
+Shows "Access Denied".
+### _LoginScreenState.build
+Draws the screen.
+
+## darwin_trading_mobile/lib/screens/unlock_sheet.dart
+The window to get and type an unlock code.
+
+### .showUnlockSheet
+Opens the window. Gives back true when the account was unlocked.
+### _UnlockSheetState._run
+Sends something to the server, shows the answer, and closes the window when the code was right.
+### _UnlockSheetState._request
+Asks for a code by text ("sms") or email.
+### _UnlockSheetState._confirm
+Checks that you typed 6 numbers and sends them.
+### _UnlockSheetState.build
+Draws the window.
+
+## darwin_trading_mobile/lib/screens/server_settings_sheet.dart
+The window "Server connection": which main laptop the phone talks to.
+
+### .showServerSettings
+Opens the window.
+### _ServerSettingsSheet.createState
+Makes the part that remembers the list and the test results.
+### _ServerSettingsSheetState.initState
+Shows the saved servers and starts testing all of them.
+### _ServerSettingsSheetState._testAll
+Tests all saved servers at the same time.
+### _ServerSettingsSheetState._testWithTrust
+Tests one server. The first time it shows the fingerprint. You compare it with the one on the PC and press Trust. Only then the phone uses that server.
+### _ServerSettingsSheetState._test
+The Test button of one saved server.
+### _ServerSettingsSheetState._use
+"Use this one": the phone talks to this server from now on.
+### _ServerSettingsSheetState._delete
+Removes a server. The one in use cannot be removed.
+### _ServerSettingsSheetState._testNew
+The Test button under "Add a server".
+### _ServerSettingsSheetState._addNew
+"Save & use": checks the address, adds it to the list and uses it.
+### _ServerSettingsSheetState.build
+Draws the window.
+### _ServerSettingsSheetState._serverCard
+Draws one saved server with its buttons.
+### _ServerSettingsSheetState._statusOf
+Turns the test result into a status: works, needs your OK, not reachable...
+### _ServerSettingsSheetState._confirmDelete
+Asks "Remove this server?" first.
+### _ServerSettingsSheetState._resultLine
+Draws the result of a test in green, orange or red.
+### ._Status
+The five states a server can have in this window.
+### _StatusDot.build
+Draws the small colored dot.
+### _StatusPill.build
+Draws the label, such as WORKS or NOT REACHABLE.
+### _Pill.build
+Draws one small label.
+### _Spinner.build
+Draws the small turning circle while it is testing.
+
+## darwin_trading_mobile/lib/screens/home_shell.dart
+The main screen after the log-in, with the buttons at the bottom.
+
+### _HomeShellState._tabs
+Decides which buttons you get. Home and Settings are always there. Deliveries, Products and Suppliers only with the permission.
+### _HomeShellState.initState
+Starts the message "I am still here" every 60 seconds, and starts looking for changes.
+### _HomeShellState._startLive
+Starts looking for changes. When an administrator ended your session you go back to the log-in.
+### _HomeShellState.didChangeAppLifecycleState
+You went to another app: it stops asking the server, which saves battery. You came back: it starts again.
+### _HomeShellState._ping
+Says "I am still here" to the server.
+### _HomeShellState._reportCurrent
+Tells the server which screen you are on, for User Monitoring.
+### _HomeShellState._safe
+Runs something where an error does not matter to you. Only an ended session counts.
+### _HomeShellState.build
+Draws the screen and the buttons. `IndexedStack` keeps the other screens in memory, so they do not load again each time.
+
+## darwin_trading_mobile/lib/screens/dashboard_screen.dart
+The Home screen: a welcome card, the numbers and a quick button.
+
+### _DashboardScreenState._refreshQuietly
+Loads the numbers again when something changed.
+### _DashboardScreenState._load
+Asks the server for the numbers. When you may not see them it shows the screen without numbers, not an error.
+### _DashboardScreenState._has
+Did the server send this number? If not, its tile is not shown.
+### _DashboardScreenState._n
+Gives one of the numbers.
+### _DashboardScreenState._value
+Gives the number as text, or a dash while it is loading.
+### _DashboardScreenState._time
+Writes a time like 2:05 PM.
+### _DashboardScreenState._greeting
+Good morning until 12, good afternoon until 6, then good evening.
+### _DashboardScreenState.build
+Draws the screen.
+### _OutOfStockBanner.build
+Draws the red warning when something is out of stock.
+### _SectionTitle.build
+Draws a small title, such as "Overview".
+### _MetricCard.build
+Draws one tile with a number.
+### _ActionTile.build
+Draws one quick button.
+
+## darwin_trading_mobile/lib/screens/deliveries_screen.dart
+The Deliveries tab: the list of all deliveries.
+
+### .createDeliveryDraft
+Opens "New delivery draft" and then the delivery itself. Used here and on Home.
+### _DeliveriesScreenState._onChanged
+Something changed: loads the list again quietly.
+### _DeliveriesScreenState._load
+Loads the list. `_requestId` makes sure that a slow old answer does not go over a newer one.
+### _DeliveriesScreenState._setFilter
+You tapped All, Drafts or Sent.
+### _DeliveriesScreenState._open
+Opens one delivery.
+### _DeliveriesScreenState.build
+Draws the screen.
+### _DeliveriesScreenState._chip
+Draws one filter button.
+### _DeliveriesScreenState._buildList
+Draws the list, or the error, or "No deliveries yet".
+### _DeliveriesScreenState._batchCard
+Draws one delivery in the list.
+
+## darwin_trading_mobile/lib/screens/draft_sheet.dart
+The window to start a delivery, or to change its supplier or date.
+
+### .showNewDraftSheet
+Opens the window for a new delivery.
+### .showEditDraftSheet
+Opens the same window for a draft that is already there.
+### _DraftSheetState._loadSuppliers
+Loads the suppliers for the list.
+### _DraftSheetState._pickDate
+Opens the calendar. You cannot pick a day in the future.
+### _DraftSheetState._save
+Saves it. When nothing changed it just closes.
+### _DraftSheetState.build
+Draws the window.
+
+## darwin_trading_mobile/lib/screens/scan_page.dart
+Opens the camera and gives back the first barcode it reads.
+
+### ScanPage._onRead
+The camera read something. Only the first read counts, because the camera sends the same barcode many times a second.
+### ScanPage.build
+Draws the camera.
+
+## darwin_trading_mobile/lib/screens/delivery_detail_screen.dart
+One delivery with its items, the window to choose a product, and the window to type the quantity and prices. This is the most used part of the app.
+
+### _DeliveryDetailScreenState._onRemoteChange
+Something changed on the PC: loads again quietly, but not while you are saving.
+### _DeliveryDetailScreenState._toast
+Shows a short message at the bottom.
+### _DeliveryDetailScreenState._load
+Loads the delivery.
+### _DeliveryDetailScreenState._run
+Does something with the server and blocks the buttons until it is done, so you cannot send twice.
+### _DeliveryDetailScreenState._confirm
+Asks "are you sure?".
+### _DeliveryDetailScreenState._addItem
+"Add item": you choose a product and then type the numbers. Is the product already in this delivery? Then it opens that line, so you do not lose the old quantity.
+### _DeliveryDetailScreenState._editItem
+Opens an item to change it.
+### _DeliveryDetailScreenState._removeItem
+Takes an item off the delivery, after asking.
+### _DeliveryDetailScreenState._send
+"Send": asks first, and then puts everything into the stock.
+### _DeliveryDetailScreenState._editDetails
+"Change supplier or date" in the menu.
+### _DeliveryDetailScreenState._deleteDraft
+"Delete draft" in the menu.
+### _DeliveryDetailScreenState.build
+Draws the screen. The Add item and Send buttons are only there while it is a draft.
+### _DeliveryDetailScreenState._body
+Draws the card at the top and the list of items.
+### _DeliveryDetailScreenState._itemCard
+Draws one item with its quantity, cost, selling price and profit.
+### _ProductPickerPageState._query
+Searches the products. After a scan with exactly one result it takes that product right away.
+### _ProductPickerPageState._scan
+Opens the camera and searches the barcode.
+### _ProductPickerPageState.build
+Draws the list to choose from. It waits a quarter of a second after your last letter before it searches.
+### _ItemSheetState._byPack
+True for "Per pack / box" or "Per sack".
+### _ItemSheetState._byWeight
+True for "By weight (per kilo)".
+### _ItemSheetState._last
+What the supplier charged last time, for the way you are typing now.
+### _ItemSheetState._locked
+True while the cost is locked to the last price.
+### _ItemSheetState._keptApproved
+True when this line already has another price that an Admin approved before.
+### _ItemSheetState._weightOffered
+"By weight" is only there for items sold per piece.
+### _ItemSheetState.initState
+Fills in the boxes: the old line, or today's selling price for a new one.
+### _ItemSheetState._showLine
+Puts the numbers of the saved line in the boxes.
+### _ItemSheetState._showLast
+Puts the supplier's last price in the boxes.
+### _ItemSheetState._setMode
+You tapped another way of typing the cost. While the cost is locked you cannot change between piece and pack. Between by weight and the others it starts again from that last price.
+### _ItemSheetState._fillPackFromBox
+Is the item sold by the box? Then "pieces in 1 pack" starts with that size.
+### _ItemSheetState._num
+Writes a number without needless zeros.
+### _ItemSheetState._cost4
+Writes a cost with 2 to 4 decimals.
+### _ItemSheetState._kilo
+True for an item sold per kilo.
+### _ItemSheetState._per
+"piece" or "kg", for the names of the boxes.
+### _ItemSheetState._packWord
+"sack" for kilos, "pack" for pieces.
+### _ItemSheetState._describe
+Writes a cost in words, like "₱500.00 per pack of 50 pcs (₱10.00 per piece)".
+### _ItemSheetState._lastText
+Writes the supplier's last price in words.
+### _ItemSheetState._fetchLast
+Asks the server for the last price. When that fails you can still go on, because the server checks it again.
+### _ItemSheetState._loadLastPrice
+Gets the last prices and fills them in. The selling price is always today's price, never the old one from that delivery.
+### _ItemSheetState._unlock
+"Price changed?": asks if you are sure and then opens the cost box.
+### _ItemSheetState._q
+The quantity you typed.
+### _ItemSheetState._k
+The pieces or kilos in one pack. 1 when you do not use packs.
+### _ItemSheetState._w
+The total kilos you typed.
+### _ItemSheetState._c
+The cost you typed.
+### _ItemSheetState._p
+The selling price you typed.
+### _ItemSheetState._unit
+What one piece costs.
+### _ItemSheetState._validate
+Looks at all boxes and gives the first thing that is wrong. Nothing means all good.
+### _ItemSheetState._askApproval
+Asks for the login of an Admin.
+### _ItemSheetState._save
+Saves the item.
+1. Something wrong in the boxes: a message.
+2. The selling price is not higher than the cost: it asks first.
+3. Sends it to the server.
+4. The server says the price is locked: it asks "Use the new cost?".
+5. The server wants an approval: it asks for an Admin's login and sends it again.
+### _ItemSheetState.build
+Draws the window. The grey part at the bottom shows the pieces, cost and profit while you type.
+### _ItemSheetState._previewRow
+Draws one line of that grey part.
+### ._askPriceApproval
+The window "Admin approval" with a username and password.
+
+## darwin_trading_mobile/lib/screens/products_screen.dart
+The Products tab. At the top it says "Inventory".
+
+### .formatMoney
+Writes an amount like 1,250.00.
+### _ProductsScreenState.initState
+Loads the list and the categories. When you scroll near the end it loads the next 50.
+### _ProductsScreenState._onRemoteChange
+Something changed: loads again quietly and keeps what you already scrolled through, up to 100 items.
+### _ProductsScreenState._fetch
+Asks the server for one page.
+### _ProductsScreenState._loadCategories
+Loads the categories for the filter.
+### _ProductsScreenState._reload
+Loads the list from the start.
+### _ProductsScreenState._loadMore
+Loads the next page.
+### _ProductsScreenState._onSearchChanged
+Waits a quarter of a second after your last letter, and then searches.
+### _ProductsScreenState._setStock
+You tapped All, Low stock or Out of stock.
+### _ProductsScreenState._setCategory
+You tapped a category.
+### _ProductsScreenState._scan
+Opens the camera and searches the barcode.
+### _ProductsScreenState._addProduct
+Opens "New product".
+### _ProductsScreenState._addCategory
+Opens "New category".
+### _ProductsScreenState._openProduct
+Opens the details of a product.
+### _ProductsScreenState.build
+Draws the screen.
+### _ProductsScreenState._chip
+Draws one filter button.
+### _ProductsScreenState._buildList
+Draws the list, or the error, or "No products match your search."
+### _ProductsScreenState._productCard
+Draws one product: name, category, barcode, price, stock and status.
+
+## darwin_trading_mobile/lib/screens/product_detail_screen.dart
+The details of one product, its last stock movements, and the window to change the box price.
+
+### _ProductDetailScreenState._load
+Loads the product and its movements.
+### _ProductDetailScreenState._edit
+Opens "Edit product".
+### _ProductDetailScreenState._changeBoxPrice
+Opens "Change box price".
+### _ProductDetailScreenState._statusColor
+Green for in stock, orange for low, red for out.
+### _ProductDetailScreenState._statusLabel
+"In stock", "Low stock" or "Out of stock".
+### _ProductDetailScreenState.build
+Draws the screen.
+### _ProductDetailScreenState._movementTile
+Draws one stock movement. Green is more stock, red is less stock. A kind it does not know is shown as "Adjustment".
+### _ProductDetailScreenState._formatDate
+Writes a date with the time.
+### _BoxPriceSheetState._p
+The product you are changing.
+### _BoxPriceSheetState._size
+The pieces in one box.
+### _BoxPriceSheetState.initState
+Fills in the price now. Are you not an Admin? Then the boxes for an Admin's login are shown.
+### _BoxPriceSheetState._typed
+The price you typed, or nothing when it is not a number.
+### _BoxPriceSheetState._save
+Checks the price and sends it. When you would earn nothing on it, it asks first.
+### _BoxPriceSheetState.build
+Draws the window.
+
+## darwin_trading_mobile/lib/screens/product_form_screen.dart
+"New product" and "Edit product".
+
+### _ProductFormScreenState.initState
+Fills in the boxes when you are changing a product.
+### _ProductFormScreenState._loadCategories
+Loads the categories.
+### _ProductFormScreenState._addCategory
+Adds a category and chooses it right away.
+### _ProductFormScreenState._scan
+Opens the camera and puts the barcode in its box.
+### _ProductFormScreenState._save
+Checks the boxes and saves. When the box size changed it first warns that the box price will be cleared.
+### _ProductFormScreenState.build
+Draws the form. Under each box is its own check (`validator`).
+
+## darwin_trading_mobile/lib/screens/category_dialog.dart
+The small window "New category".
+
+### .showCreateCategoryDialog
+Opens the window and gives back the new category.
+### _CategoryDialogState._save
+Checks the name and saves it.
+### _CategoryDialogState.build
+Draws the window.
+
+## darwin_trading_mobile/lib/screens/suppliers_screen.dart
+The Suppliers tab: search, call and text.
+
+### _SuppliersScreenState._reload
+Loads the list.
+### _SuppliersScreenState._onSearchChanged
+Waits a quarter of a second after your last letter, and then searches.
+### _SuppliersScreenState._add
+Opens "New supplier".
+### _SuppliersScreenState._open
+Opens one supplier.
+### _SuppliersScreenState.build
+Draws the screen.
+### _SuppliersScreenState._buildList
+Draws the list, or the error, or "No suppliers yet."
+### _SuppliersScreenState._card
+Draws one supplier with a Call and a Text button.
+
+## darwin_trading_mobile/lib/screens/supplier_detail_screen.dart
+One supplier: the contact person, the address and the last deliveries.
+
+### _SupplierDetailScreenState._load
+Loads the supplier.
+### _SupplierDetailScreenState._edit
+Opens "Edit supplier".
+### _SupplierDetailScreenState.build
+Draws the screen.
+### _SupplierDetailScreenState._body
+Draws the cards.
+### _SupplierDetailScreenState._action
+Draws one of the buttons Call, Text, Email or Copy no. Grey when there is no number or email.
+
+## darwin_trading_mobile/lib/screens/supplier_form_screen.dart
+"New supplier" and "Edit supplier". The same rules as on the PC.
+
+### _SupplierFormScreenState._editing
+True when you are changing a supplier. Under it are the rules for which signs are allowed in each box.
+### _SupplierFormScreenState.initState
+Fills in the boxes when you are changing a supplier.
+### _SupplierFormScreenState._tidy
+Takes away spaces at the sides and double spaces.
+### _SupplierFormScreenState._tidyAddress
+Tidies an address you copied from Google Maps or a message.
+### _SupplierFormScreenState._checkCompany
+Checks the company name.
+### _SupplierFormScreenState._checkPerson
+Checks the contact person.
+### _SupplierFormScreenState._checkNumber
+Checks the mobile number: 11 numbers that start with 09.
+### _SupplierFormScreenState._checkAddress
+Checks the address and says which signs are not allowed.
+### _SupplierFormScreenState._checkEmail
+Checks the email. It may be empty.
+### _SupplierFormScreenState._save
+Saves it. When the address or number is already used, the message comes under that box.
+### _SupplierFormScreenState.build
+Draws the form.
+
+## darwin_trading_mobile/lib/screens/settings_screen.dart
+The Settings tab: who you are, which server, and Sign out.
+
+### _SettingsScreenState._logout
+Tells the server you left, forgets you on this phone, and opens the log-in.
+### _SettingsScreenState.build
+Draws the screen.
+
+## darwin_trading_mobile/lib/services/api_service.dart
+Everything the app asks the server goes through this file.
+
+### ApiService._acceptPinned
+Accepts the server only when its certificate is exactly the one you trusted. So nobody on the Wi-Fi can pretend to be the shop's server.
+### ApiService._hostPort
+The address and the port together.
+### ApiService._readFingerprint
+Connects once, only to read the fingerprint of the server.
+### ApiService.trustServer
+You pressed Trust: it saves the fingerprint.
+### ApiService.forgetServer
+You removed a server: it forgets the fingerprint.
+### ApiService._untrusted
+Something failed. Was it because this phone does not trust the server yet, or because it is another PC than before?
+### ApiService.init
+Reads what the phone remembers.
+### ApiService.baseUrl
+The address of the server in use.
+### ApiService.setBaseUrl
+Saves which server to use.
+### ApiService.normalizeUrl
+Completes an address: `192.168.1.2` becomes `https://192.168.1.2:5159`.
+### ApiService.savedServers
+The saved servers.
+### ApiService.saveServers
+Saves the list of servers.
+### ApiService.testConnection
+Tests a server and gives the result in plain words.
+### ApiService._deviceLabel
+"Android" or "iPhone", for User Monitoring.
+### ApiService.login
+Sends the username and password. It waits at most 12 seconds. When it works, the phone remembers the token, your name and your permissions. The password is not saved.
+### ApiService.requestUnlock
+Asks for an unlock code.
+### ApiService.confirmUnlock
+Sends the unlock code you typed.
+### ApiService._unlockPost
+Does the sending for those two. It waits up to 30 seconds, because an email can be slow.
+### ApiService.getJson
+Gets information from the server. The token goes along to show who you are. 401 means you must sign in again.
+### ApiService.heartbeat
+"I am still here."
+### ApiService.reportModule
+"I am on this screen."
+### ApiService.logout
+Ends the session on the server. If that fails you are still signed out on the phone.
+### ApiService.changeBoxPrice
+Sends a new box price, together with the old one the phone showed. So the server sees it when someone else changed it.
+### ApiService.postJson
+Sends something new.
+### ApiService.putJson
+Sends a change.
+### ApiService.deleteJson
+Asks to delete something.
+### ApiService._send
+Does the real sending for those three. It waits at most 20 seconds and turns errors into messages.
+### .AuthFailure
+Why a log-in failed: no access, wrong login, no connection, or a server error.
+### SavedServer.fromJson
+Reads one saved server.
+### SavedServer.toJson
+Writes one saved server.
+
+## darwin_trading_mobile/lib/services/app_logo.dart
+The DT logo as letters and numbers (base64), so it is always inside the app.
+
+## darwin_trading_mobile/lib/services/box_rules.dart
+The rules for boxes on the phone. The same as on the server and the PC. The phone only says early what is wrong. The server always checks again.
+
+### .boxSizeProblem
+Says what is wrong with a box size.
+### ._centavos
+Turns pesos into whole centavos, so comparing is exact.
+### .mostABoxMayCost
+The highest box price: the same pieces one by one.
+### .boxPriceProblem
+Says what is wrong with a box price.
+### .boxDearerThanPieces
+True when the box now costs more than its pieces.
+### .boxLabel
+"Box of 50".
+### .boxPriceText
+The box price, or "Box price not set".
+### .boxPerPieceText
+"That is ₱17.00 a piece."
+### .approvesOwnPriceChange
+True for an Admin and the Superadmin.
+### .parseBoxSize
+Reads the box size you typed. Empty means not sold by the box.
+### .boxPriceWillClear
+True when saving would clear the box price.
+
+## darwin_trading_mobile/lib/services/brand.dart
+The colors and small drawings, the same as on the PC.
+
+### Brand.longDate
+Writes a date like Monday, November 23, 2026.
+### Brand.roleText
+"Superadmin", "Admin" or "Cashier", with a capital letter.
+### BrandCircles.paint
+Draws the soft circles on the maroon part.
+### BrandCircles.shouldRepaint
+The circles never change, so they are drawn only once.
+### .refreshingList
+Keeps the old list on the screen with a thin line above it while it loads.
+### IconTile.build
+Draws the small colored square with an icon.
+
+## darwin_trading_mobile/lib/services/contact_actions.dart
+Opens the phone's own apps. This app itself never calls or sends anything.
+
+### ContactActions.call
+Opens the phone app with the number filled in.
+### ContactActions.text
+Opens the messages app with a short greeting.
+### ContactActions.email
+Opens the email app.
+### ContactActions.map
+Opens the address in Google Maps.
+### ContactActions.copy
+Copies a text.
+### ContactActions._open
+Opens the other app, or says that there is none.
+
+## darwin_trading_mobile/lib/services/home_sections.dart
+Decides which quick buttons are on Home.
+
+### HomeSections.from
+"Create delivery draft" is only there with the Delivery permission.
+
+## darwin_trading_mobile/lib/services/live_sync.dart
+Looks every 5 seconds if something changed.
+
+### .notifiersFor
+Turns the names of the changed tables into the screens that must load again.
+### LiveSync.start
+Starts asking every 5 seconds.
+### LiveSync.stop
+Stops asking, but remembers where it was. So nothing is missed.
+### LiveSync.reset
+Stops and forgets everything, when you sign out.
+### LiveSync._poll
+Asks the server one time. Without a connection it just tries again 5 seconds later.
+
+## darwin_trading_mobile/lib/services/local_store.dart
+What the phone remembers: your name, role, permissions, token and the trusted servers. Never your password.
+
+### LocalStore.permissions
+What you may open.
+### LocalStore.init
+Opens the phone's memory for this app.
+### LocalStore._pins
+The fingerprints of the trusted servers.
+### LocalStore.pinFor
+The trusted fingerprint of one server.
+### LocalStore.savePin
+Remembers a fingerprint.
+### LocalStore.removePin
+Forgets a fingerprint.
+### LocalStore.isLoggedIn
+Is someone signed in?
+### LocalStore.displayName
+Your full name.
+### LocalStore.token
+The entrance ticket for the server.
+### LocalStore.userId
+Your number in the database.
+### LocalStore.username
+Your username.
+### LocalStore.role
+Your role.
+### LocalStore.saveSession
+Remembers all this after the log-in.
+### LocalStore.clearSession
+Forgets all this when you sign out. The servers stay.
+### LocalStore.drafts
+Left over from the first version, when drafts were kept on the phone. Now drafts are in the database.
+### LocalStore.saveDraft
+Left over from the first version.
+### LocalStore.removeDraft
+Left over from the first version.
+
+## darwin_trading_mobile/lib/services/session_guard.dart
+What happens when your session is over.
+
+### .handleSessionExpired
+Forgets you on this phone and opens the log-in.
+
+## darwin_trading_mobile/lib/services/text_limits.dart
+The longest text for each box. The same numbers as on the PC and the server.
+
+### .tooLong
+Gives a message when a text is too long.
+
+## darwin_trading_mobile/lib/services/tls_pin.dart
+Everything about the fingerprint of the server.
+
+### .fingerprintHex
+Works out the fingerprint of a certificate.
+### .normalizePin
+Takes away spaces and colons, so they do not matter.
+### .fingerprintMatches
+True only when it is exactly the trusted one.
+### .ServerIdentity
+No answer, trusted, new, or changed.
+### .checkIdentity
+Compares the fingerprint it sees with the one it trusts.
+### .groupFingerprint
+Writes it in groups of 4, which is easier to compare by eye.
+
+## darwin_trading_mobile/lib/services/units.dart
+The rules for pieces and kilos, and for buying by weight. The same as on the PC and the server.
+
+### .normalizeUnit
+Everything that is not "kilo" counts as "piece".
+### .isKiloUnit
+True for an item sold per kilo.
+### .qtyNumber
+Writes a quantity like 1,250 or 2.5.
+### .formatQty
+Writes a quantity with its unit.
+### .perUnit
+"kg" or "piece".
+### .qtyProblem
+Says what is wrong with a quantity.
+### .parseQty
+Reads a number you typed.
+### .weightLineCost
+Kilos times the price of one kilo. It counts in whole grams and centavos, so the rounding is exact.
+### .weightUnitCost
+What one piece costs.
+### .weightProblem
+Says what is wrong with the pieces, kilos or price.
+### .priceLockKind
+"kilo" for bought by weight, otherwise "each".
+### .priceLockValue
+What the price lock compares.
+### .startLockKind
+How a new line starts: by weight only when this supplier always sent it by weight.
+### .startSellingPrice
+Today's selling price. The price of the last delivery is only used when the item has no price yet.
+### ._peso
+Writes an amount with the peso sign.
+### .weightCostText
+Writes the whole sum: price per kilo, kilos, total and cost per piece.

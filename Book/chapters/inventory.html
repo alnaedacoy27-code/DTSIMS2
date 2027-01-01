@@ -1,0 +1,122 @@
+<h1>Inventory</h1>
+<p class="lead">Every product and size with its stock, cost and price. Here you check what is left, correct a wrong count and change a price.</p>
+<h2>What it is for</h2>
+<p>Inventory is the list of what the shop has right now. The stock goes up when a delivery is sent, goes down when something is sold, and can be corrected here when the real count on the shelf is different.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>Reports &gt; Inventory, or press <kbd>Alt</kbd> + <kbd>I</kbd>.</td></tr>
+<tr><td>Who can open it?</td><td>The Superadmin always. An Admin can, unless it was turned off. A Cashier cannot, unless the Superadmin allows it.</td></tr>
+<tr><td>What is NOT done here?</td><td>New stock is not typed here. Record it in <a href="#delivery">Delivery Management</a>. New items are made in <a href="#products">Products</a>. The list of every stock in and stock out is in the <a href="#inventory-report">Inventory Report</a>.</td></tr></table>
+<h2>The screen</h2>
+<picture file="inventory.png" caption="The Inventory screen. The STATUS column on the right marks low and out-of-stock items." />
+<h3>At the top</h3>
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>Search box (inventory)</td><td>Finds items by name, size or barcode.</td></tr>
+<tr><td>Correct stock button</td><td>Opens the window where you type the real count of the chosen product.</td></tr>
+<tr><td>All categories list (inventory)</td><td>Shows only one category.</td></tr>
+<tr><td>All suppliers list</td><td>Shows only items that came from one supplier.</td></tr>
+<tr><td>All deliveries list</td><td>Shows only the items of one delivery. Choosing a delivery clears the supplier, and the other way around.</td></tr></table>
+<h3>The number cards</h3>
+<table><tr><th>Card</th><th>What it counts</th></tr>
+<tr><td>Items listed card</td><td>How many lines the list shows now.</td></tr>
+<tr><td>Stock value (at cost) card</td><td>Stock × latest cost, added up. It is what the stock cost the shop, not what it sells for.</td></tr>
+<tr><td>Low stock card (inventory)</td><td>Items that still have stock, but at or under their minimum. An item without a minimum is never low.</td></tr>
+<tr><td>Out of stock card (inventory)</td><td>Items with nothing left.</td></tr>
+<tr><td>VAT in the prices card</td><td>The VAT rate that is inside the selling prices. You set it in <a href="#vat">VAT</a>.</td></tr></table>
+<h3>The list</h3>
+<table><tr><th>Column</th><th>What it shows</th></tr>
+<tr><td>ITEM, SIZE, BARCODE columns</td><td>Which product it is. The same name with another size is its own line.</td></tr>
+<tr><td>IN STOCK column</td><td>What the system thinks is on the shelf. Double-click it to correct the count.</td></tr>
+<tr><td>WARN AT column</td><td>The minimum. "not set" means this item gives no warning. Set it in <a href="#stock-threshold">Stock Threshold</a>.</td></tr>
+<tr><td>FROM THIS SELECTION column</td><td>Only when you chose a supplier or delivery: how much is left of what came from it, like "40 left of 100".</td></tr>
+<tr><td>COST column</td><td>The cost of one piece or kilo, from the latest delivery.</td></tr>
+<tr><td>PRICE (VAT incl.) column</td><td>The selling price, with a small padlock. Double-click it to change the price.</td></tr>
+<tr><td>BOX PRICE column</td><td>The price of a whole box. "-" means it is not sold by the box. "Box price not set" means the box size is there but not the price. "(too high)" means the box costs more than buying the same pieces one by one. Double-click it to set the box price.</td></tr>
+<tr><td>PCS IN BOX column</td><td>How many pieces are in one box.</td></tr>
+<tr><td>VAT and PRICE w/o VAT columns</td><td>The VAT inside the price, and the price without it. VAT = price × rate ÷ (100 + rate).</td></tr>
+<tr><td>PROFIT / UNIT column</td><td>Selling price − cost, for one piece or kilo.</td></tr>
+<tr><td>STOCK VALUE column</td><td>Stock × cost for this line.</td></tr>
+<tr><td>LAST DELIVERY column</td><td>When this item last came in.</td></tr>
+<tr><td>STATUS column (inventory)</td><td>If the item is fine, low or out of stock.</td></tr></table>
+<h2>Step by step</h2>
+<h3>Correct the stock after counting</h3>
+<picture file="correct_stock.png" caption="Correct stock. The window shows the difference before you save." />
+<ol><li>Count the item on the shelf.</li><li>Find it in the list and double-click its <b>IN STOCK</b> number, or click the row and then <b>Correct stock</b>.</li><li>Type the real count, or the real weight for items sold per kilo.</li><li>Choose why it is different.</li><li>Save. If you are not an Admin or the Superadmin, one of them must type their login to approve.</li></ol>
+<p>If the count is <b>less</b>, choose Damaged, Lost, Miscounted, Used in the shop, or Other. If it is <b>more</b>, choose Miscounted, Found again, or Other.</p>
+<p class="warn">Do not use Correct stock for new items that just arrived. Record a delivery, so the system knows the supplier and the cost.</p>
+<h3>Change a selling price</h3>
+<picture file="selling_price.png" caption="Change selling price." />
+<ol><li>Double-click the price in the <b>PRICE</b> column.</li><li>Type the new price, or look at the green line: it shows the price that leaves 10%, 20% or 30% margin.</li><li>Click <b>Save price</b>. An Admin or the Superadmin must approve.</li></ol>
+<h3>Set or change a box price</h3>
+<picture file="box_price.png" caption="Box price." />
+<ol><li>First set the box size: File Maintenance &gt; Products, edit the item, fill in <b>Pieces in 1 box</b>.</li><li>In Inventory, double-click the <b>BOX PRICE</b> cell.</li><li>Type the price of the whole box and click <b>Save box price</b>. An Admin or the Superadmin must approve.</li></ol>
+<h3>See what is left of one delivery</h3>
+<ol><li>Open the <b>All deliveries</b> list and choose the batch.</li><li>Look at the column <b>FROM THIS SELECTION</b>.</li></ol>
+<h2>What you can type</h2>
+<table><tr><th>Box</th><th>Required</th><th>Allowed</th><th>Limits</th></tr>
+<tr><td>Search (inventory)</td><td>No</td><td>Any letters and numbers</td><td>Up to 60 characters.</td></tr>
+<tr><td>Real count (pcs)</td><td>Yes</td><td>Whole numbers</td><td>0 to 999,999.</td></tr>
+<tr><td>Real weight (kg)</td><td>Yes</td><td>Numbers, up to 3 decimals</td><td>0 to 999,999.</td></tr>
+<tr><td>Reason "Other" (stock correction)</td><td>Only when you choose Other</td><td>Any text</td><td>4 to 100 letters.</td></tr>
+<tr><td>Selling price</td><td>Yes</td><td>Numbers, up to 2 decimals</td><td>Above zero. Asks again when it is not above the cost.</td></tr>
+<tr><td>Box price</td><td>Yes</td><td>Numbers, up to 2 decimals</td><td>Above zero, and not more than the same pieces one by one.</td></tr></table>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>No products yet. Add products, then receive a delivery.</td><td>The list is empty.</td><td>Add a product, then record a delivery.</td></tr>
+<tr><td>Nothing matches these filters.</td><td>The search or the lists hide everything.</td><td>Clear the search, or choose All again.</td></tr>
+<tr><td>Could not load the inventory: ...</td><td>The connection to the main PC was lost.</td><td>Check that the main PC is on and on the same network.</td></tr>
+<tr><td>Click the product in the list first.</td><td>Correct stock was clicked without a chosen row.</td><td>Click a product, then the button.</td></tr>
+<tr><td>Type how many you counted. / Type how many kilos you weighed.</td><td>The count box is empty.</td><td>Type the number. 0 is allowed.</td></tr>
+<tr><td>The count is the same as the system. Nothing to correct.</td><td>You typed the number the system already has.</td><td>Nothing. The stock is right.</td></tr>
+<tr><td>Say why the count is different.</td><td>No reason was chosen.</td><td>Choose one.</td></tr>
+<tr><td>Type a clearer reason (at least ... letters).</td><td>The own reason is too short.</td><td>Write a few words more.</td></tr>
+<tr><td>... no delivery, so the supplier is not known. If this is new stock, record a delivery instead.</td><td>You count more items than all deliveries brought in.</td><td>New stock: cancel and record a delivery. Really just found: continue.</td></tr>
+<tr><td>The stock just changed: the system now says ... . Check your count again.</td><td>Something was sold or delivered while the window was open.</td><td>Count again and type the new number.</td></tr>
+<tr><td>Only an Admin or the Superadmin can approve a stock correction.</td><td>The login typed belongs to a Cashier.</td><td>Ask an Admin or the Superadmin.</td></tr>
+<tr><td>This item could not be found any more. / This item no longer exists.</td><td>The product was deleted on another laptop.</td><td>Close the window.</td></tr>
+<tr><td>The stock was not corrected and nothing was changed. Try again.</td><td>The connection broke while saving. Nothing was half saved.</td><td>Try again.</td></tr>
+<tr><td>Type a selling price above zero. / Type a box price above zero.</td><td>The price is empty or 0.</td><td>Type a price.</td></tr>
+<tr><td>That price is too high. / Use at most 2 decimals (centavos).</td><td>The number does not fit.</td><td>Correct the price.</td></tr>
+<tr><td>This is already the selling price. / That is already the box price.</td><td>Nothing changed.</td><td>Type another price or close the window.</td></tr>
+<tr><td>The new price (...) is not higher than the cost (...). Save anyway?</td><td>The shop would earn nothing or lose money.</td><td>No goes back. Yes saves it.</td></tr>
+<tr><td>The box price cannot be more than buying the same pieces one by one.</td><td>A box must not cost more than its pieces.</td><td>Type a lower box price.</td></tr>
+<tr><td>The box price (...) is not higher than the cost of the pieces in it (...). Save anyway?</td><td>The box would be sold at a loss.</td><td>No goes back. Yes saves it.</td></tr>
+<tr><td>Items sold per kilo are not sold by the box.</td><td>You double-clicked the box price of a kilo item.</td><td>Nothing to do.</td></tr>
+<tr><td>Set the box size first: ...</td><td>The product has no box size yet.</td><td>Set "Pieces in 1 box" in Products.</td></tr>
+<tr><td>Saved. The new price is also on the deliveries not sent yet: ... .</td><td>Draft deliveries had the old price. They were updated too.</td><td>Nothing to do.</td></tr>
+<tr><td>Someone changed this price on another computer. Close this window to see the latest. / Someone changed this item on another computer. Close this window to see the latest.</td><td>Two people changed it at the same time. The first one counts.</td><td>Close the window and look again.</td></tr>
+<tr><td>Could not save the price. Try again. / Could not save the box price. Try again.</td><td>The connection broke while saving.</td><td>Try again.</td></tr></table>
+<h2>Behind the screen</h2>
+<h3>What a stock correction saves</h3>
+<p>One line in <code>inventory_movements</code> with the type <b>adjustment</b> and the reference <b>correction</b>: the difference, the new stock, the reason, who did it, who approved it and the cost of those items. The product's stock changes in the same save. All of it is saved, or none of it.</p>
+<p>The deliveries change too. Missing items are taken from the <b>oldest</b> delivery that still has some. Extra items go to the <b>newest</b>. So the cost of later sales stays right.</p>
+<h3>What a new price changes</h3>
+<p>Only sales from now on. Every receipt keeps the price it had. Draft deliveries get the new price, so sending them does not bring the old one back.</p>
+<h3>What is written in the Audit Trail</h3>
+<p>Every stock correction with its reason and approver, and every price change with the old and new price.</p>
+<h2>Questions and answers</h2>
+<h3>Why does a stock correction need an approval?</h3>
+<p>Missing items are missing money. Without an approval, someone could take an item and hide it with a correction. Now a second person knows, and the reason is kept.</p>
+<h3>Why is the cost different from what I paid for the older stock?</h3>
+<p>The list shows the latest cost. A sale uses the cost of the oldest delivery that still has stock (first in, first out).</p>
+<h3>Does the VAT column mean the shop pays more?</h3>
+<p>No. The VAT is already inside the selling price. The column only shows how big that part is.</p>
+<h3>What if I correct it wrong?</h3>
+<p>Correct it again with the right count. Both corrections stay in the Inventory Report.</p>
+<h3>Is a correction counted as a loss in the Loss Report?</h3>
+<p>No. The <a href="#loss-report">Loss Report</a> is only about sales below cost. The worth of corrections is in the <a href="#inventory-report">Inventory Report</a>, in the card Corrections at cost.</p>
+<h2>The code</h2>
+<h3>What happens when you correct the stock</h3>
+<ol><li><code>InventoryForm</code> opens <code>CorrectStockDialog</code> for the chosen product.</li><li>The window checks the count and the reason with <code>StockCorrectionRules</code>.</li><li><code>PriceChangeApproval.Ask</code> gets the approval of an Admin or the Superadmin.</li><li><code>StockCorrectionData.vb</code> locks the product, checks that the stock did not change, updates the deliveries and the stock, and writes the movement and the Audit Trail in one transaction.</li><li>The list loads again, here and on the other laptops.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/Reports/InventoryForm.vb"></div>
+<div data-file="Forms/Reports/CorrectStockDialog.vb"></div>
+<div data-file="Forms/Reports/SellingPriceDialog.vb"></div>
+<div data-file="Forms/Reports/BoxPriceDialog.vb"></div>
+<div data-file="Modules/InventoryData.vb"></div>
+<div data-file="Modules/StockCorrectionData.vb"></div>
+<div data-file="Modules/StockCorrectionRules.vb"></div>
+<h3>Shared code that Inventory also uses</h3>
+<table><tr><th>File</th><th>What Inventory uses it for</th></tr>
+<tr><td><a href="#file/Forms/Process/PosDialogs.vb@Ask">Forms/Process/PosDialogs.vb</a></td><td><code>PriceChangeApproval</code> and the approval window</td></tr>
+<tr><td><a href="#file/Modules/ProductData.vb">Modules/ProductData.vb</a></td><td>Saving a box price</td></tr>
+<tr><td><a href="#file/Modules/BoxAndWeightRules.vb">Modules/BoxAndWeightRules.vb</a></td><td>The box price rules</td></tr></table>

@@ -160,9 +160,61 @@ Public Class MainMenuForm
         acct.DropDownItems.AddRange(New ToolStripItem() {who, New ToolStripSeparator(), logout, quit})
         _menu.Items.Add(acct)
 
+        ' the book icon, just left of the name (items on the right side are placed from the right edge inwards)
+        Dim book As New ToolStripMenuItem("Book")
+        book.DisplayStyle = ToolStripItemDisplayStyle.Image
+        book.ToolTipText = "Darwin Trading Book: how every screen works"
+        book.Image = BookIcon()
+        book.ImageScaling = ToolStripItemImageScaling.None
+        book.Alignment = ToolStripItemAlignment.Right
+        AddHandler book.Click, AddressOf OnBookClick
+        _menu.Items.Add(book)
+
         StyleMenu()
         MarkCurrentMenu()
     End Sub
+
+    ''' <summary>Opens the book in the web browser: only the person's own screens, and the code only for the Superadmin.</summary>
+    Private Sub OnBookClick(sender As Object, e As EventArgs)
+        Dim before As Cursor = Cursor
+        Cursor = Cursors.WaitCursor
+        Try
+            BookReader.OpenForCurrentUser()
+        Catch ex As Exception
+            MessageBox.Show(Me, "The book could not be opened: " & ex.Message, "Darwin Trading Book",
+                            MessageBoxButtons.OK, MessageBoxIcon.Warning)
+        Finally
+            Cursor = before
+        End Try
+    End Sub
+
+    ''' <summary>An open book in white lines, for the top bar.</summary>
+    Private Shared Function BookIcon() As Bitmap
+        Dim d As Integer = Theme.S(26)
+        Dim u As Single = d / 26.0F
+        Dim bmp As New Bitmap(d, d)
+        Using g As Graphics = Graphics.FromImage(bmp)
+            g.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
+            g.Clear(Color.Transparent)
+            Using p As New Pen(Color.White, 1.8F * u)
+                p.LineJoin = Drawing2D.LineJoin.Round
+                p.StartCap = Drawing2D.LineCap.Round
+                p.EndCap = Drawing2D.LineCap.Round
+                ' the left page, the same page mirrored, and the fold in the middle
+                For Each side As Single In New Single() {-1.0F, 1.0F}
+                    Using page As New Drawing2D.GraphicsPath()
+                        Dim x As Func(Of Single, Single) = Function(v) (13.0F + side * v) * u
+                        page.AddBezier(x(0.0F), 7.5F * u, x(3.0F), 5.0F * u, x(7.0F), 4.8F * u, x(10.0F), 5.5F * u)
+                        page.AddLine(x(10.0F), 5.5F * u, x(10.0F), 19.0F * u)
+                        page.AddBezier(x(10.0F), 19.0F * u, x(7.0F), 18.3F * u, x(3.0F), 18.5F * u, x(0.0F), 21.0F * u)
+                        g.DrawPath(p, page)
+                    End Using
+                Next
+                g.DrawLine(p, 13.0F * u, 7.5F * u, 13.0F * u, 21.0F * u)
+            End Using
+        End Using
+        Return bmp
+    End Function
 
     ''' <summary>A white circle with the person's initials in maroon, for the Account menu.</summary>
     Private Shared Function InitialsBadge(name As String) As Bitmap

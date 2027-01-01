@@ -1,0 +1,550 @@
+## Forms/SystemUtilities/DevicesForm.vb
+The Devices screen. At the top are five tiles, one for each device. Under them is the card of the chosen device. Checking a device can take seconds, so that always happens in the background. At the bottom of the file is `SmsTestDialog`, the window for a test text.
+
+### DeviceStatus.Colors
+The colors of a status: green is fine, red is wrong, orange is careful, grey is not known.
+### DeviceCard.New
+Makes the card of a device with its name, what it is for and its status.
+### DeviceCard.ContentTop
+Where the rest of the card begins.
+### DeviceCard.LayoutPurpose
+Makes the text "What it does" fit the width.
+### DeviceCard.SetStatus
+Changes the status. The tile at the top is told too, with the event `StatusChanged`.
+### DeviceCard.PlacePill
+Puts the status next to the title.
+### DeviceCard.OnResize
+The card got another size: places the status again.
+### DeviceTile.New
+Makes a tile. You can also choose it with the Tab key.
+### DeviceTile.Selected
+Is this the chosen tile?
+### DeviceTile.SetStatus
+Shows another status on the tile.
+### DeviceTile.OnMouseEnter
+The mouse is on the tile: draw it lighter.
+### DeviceTile.OnMouseLeave
+The mouse left: draw it normal.
+### DeviceTile.OnKeyDown
+Enter or the space bar works like a click.
+### DeviceTile.OnGotFocus
+Draws the line that shows where the keyboard is.
+### DeviceTile.OnLostFocus
+Takes that line away.
+### DeviceTile.OnPaint
+Draws the tile: picture, name, status and a short text.
+### DeviceStep.New
+Makes a numbered step, like "1 Check the modem".
+### DeviceStep.OnPaint
+Draws the number in a maroon box with the text next to it.
+### DevicesForm.GuideSteps
+The helper tip of this screen.
+### DevicesForm.New
+Builds all cards and connects each one to its tile.
+### DevicesForm.OnBodySize
+The window got another size: places everything again.
+### DevicesForm.TextHeight
+How high a text is at this width.
+### DevicesForm.PlaceRow
+Puts buttons next to each other.
+### DevicesForm.LayoutCards
+Places everything in the cards, one under the other, so nothing overlaps.
+### DevicesForm.OpenDevice
+Shows the card of the clicked tile. For the scanner it puts the cursor in the test box right away.
+### DevicesForm.Grows
+When this text gets longer, the card is placed again.
+### DevicesForm.MakeText
+Makes a text.
+### DevicesForm.BuildSms
+Builds the card of the SMS modem.
+### DevicesForm.OnPresetGlobe
+Fills in how to ask Globe or TM for the load: BAL to 222.
+### DevicesForm.OnPresetSmart
+Fills in how to ask Smart, TNT or Sun: 1515 to 214.
+### DevicesForm.LoadConfig
+Reads the saved load settings.
+### DevicesForm.ConfigFromFields
+Takes what is in the boxes now.
+### DevicesForm.OnSaveConfig
+Checks and saves the load settings.
+### DevicesForm.RunAsync
+Does slow work in the background and shows the result after. The screen does not freeze.
+### DevicesForm.SetSmsBusy
+Turns the modem buttons off while it is working.
+### DevicesForm.OnCheckModem
+"Check modem" was clicked.
+### DevicesForm.OnModemChanged
+The modem was plugged in or pulled out. This comes from the background, so it is passed on to the screen.
+### DevicesForm.ShowModemChange
+Checks a new modem by itself, or says it is gone.
+### DevicesForm.Dispose
+Stops listening and stops the timer when the screen closes.
+### DevicesForm.OnModemChecked
+Turns the answer of the modem into a status, like Working, SIM problem or No network. If it works, sending the waiting texts starts.
+### DevicesForm.Bars
+Draws the signal as [###..].
+### DevicesForm.RenderSmsInfo
+Writes the lines about the modem: can it send, SIM, network, signal, load, texts left and waiting.
+### DevicesForm.OnCheckBalance
+Asks the SIM provider for the load. It can take up to 90 seconds.
+### DevicesForm.OnBalanceChecked
+Shows the load, or why it could not be read.
+### DevicesForm.WhoSends
+Says which laptop sends the waiting texts.
+### DevicesForm.OnViewWaiting
+Opens the window with waiting texts.
+### DevicesForm.OnSendTest
+Opens the window for a test text.
+### DevicesForm.BuildPrinter
+Builds the card of the printer, and a timer that looks at the printer every 5 seconds.
+### DevicesForm.OnShopDetails
+Opens the window for the shop's name, address and number.
+### DevicesForm.ShowShopDetails
+Shows what is printed on top of a receipt now.
+### DevicesForm.OnPrinterWatch
+The timer. It looks only while the printer card is open.
+### DevicesForm.PickedPrinter
+The printer chosen in the list.
+### DevicesForm.PrinterLabel
+The name in the list, with "(Windows default)" if it is that one.
+### DevicesForm.OnRefreshPrinters
+"Refresh list" was clicked.
+### DevicesForm.OnPrintersListed
+Fills the list and chooses the printer this laptop uses.
+### DevicesForm.OnPrinterPicked
+Another printer was chosen: shows its state.
+### DevicesForm.OnFindBluetooth
+Looks for a Bluetooth printer nearby, about 10 seconds.
+### DevicesForm.OnBluetoothFound
+Saves the printer that was found and uses it right away. When there are more, it asks which one.
+### DevicesForm.ShowPrinter
+Shows the state, what to do, paper, waiting prints, port and which printer is in use.
+### DevicesForm.OnPrintTest
+Prints a test slip in the background and says if it was sent.
+### DevicesForm.OnUsePrinter
+Saves this printer for receipts and labels on this laptop.
+### DevicesForm.BuildScanner
+Builds the card of the scanner.
+### DevicesForm.OnClearScan
+Empties the test.
+### DevicesForm.OnScanKeyPress
+Counts letters and time. Enter means the code is complete.
+### DevicesForm.Describe
+Says what the code is: a product, a loyalty card, or not in the system.
+### DevicesForm.FinishScan
+Decides if it was the scanner or someone typing, and shows the last 4 tries.
+### DevicesForm.OnLoad
+Reads all settings and looks at the devices when the screen opens.
+### DevicesForm.BuildMail
+Builds the card of the email. The button works only for the Superadmin.
+### DevicesForm.LoadHistory
+Reads the last email and the last drawer openings.
+### DevicesForm.ShowMailStatus
+Shows if the email is set up and if the last one was sent.
+### DevicesForm.OnMailSettings
+Opens the email settings.
+### DevicesForm.BuildDrawer
+Builds the card of the cash drawer.
+### DevicesForm.ShowDrawerHistory
+Shows who opened a drawer without a sale.
+### DevicesForm.LoadDrawer
+Shows what is saved for this laptop.
+### DevicesForm.ChosenConnection
+How the drawer is connected, as the code knows it.
+### DevicesForm.ChosenPort
+The chosen COM port.
+### DevicesForm.ChosenPin
+The chosen pin, 2 or 5.
+### DevicesForm.OnDrawerChoice
+Another choice was made.
+### DevicesForm.ShowDrawer
+Shows only the boxes that are needed, and explains the choice.
+### DevicesForm.OnOpenDrawer
+Opens the drawer as a test, before saving.
+### DevicesForm.OnUseDrawer
+Saves the drawer for this laptop.
+### DevicesForm.OnShown
+Runs when the screen is visible for the first time.
+### SmsTestDialog.New
+Builds the window with the number and the message.
+### SmsTestDialog.OnClose
+Closes the window.
+### SmsTestDialog.OnSend
+Sends the text. Without a modem here, it goes in the queue and the laptop with the modem sends it.
+
+## Forms/Settings/ReceiptDetailsDialog.vb
+The window for what stands on top of every receipt: shop name, address and contact number.
+
+### ReceiptDetailsDialog.New
+Builds the three boxes and two buttons.
+### ReceiptDetailsDialog.OnLoad
+Fills in what is saved now.
+### ReceiptDetailsDialog.OnSave
+Checks and saves.
+### ReceiptDetailsDialog.Changes
+Makes the text for the Audit Trail: only what is different.
+### ReceiptDetailsDialog.Note
+Adds "name from … to …" when it changed.
+
+## Forms/SystemUtilities/EmailSettingsDialog.vb
+The window for the shop's email account that sends the unlock codes. The saved password is never shown.
+
+### EmailSettingsDialog.New
+Builds the window and fills in the saved settings. When nothing is saved, it fills in the values for Gmail.
+### EmailSettingsDialog.ReadForm
+Checks the boxes and gives the settings. An empty password box means: keep the old one.
+### EmailSettingsDialog.OnSave
+Saves the settings. The password is not in the Audit Trail.
+### EmailSettingsDialog.OnTest
+Sends a test email to the shop's own address, in the background.
+
+## Forms/SystemUtilities/WaitingTextsDialog.vb
+The window with text messages that were not sent yet. You can only look.
+
+### WaitingTextsDialog.New
+Builds the table.
+### WaitingTextsDialog.OnLoad
+Loads the texts.
+### WaitingTextsDialog.AddColumn
+Makes one column.
+### WaitingTextsDialog.LoadTexts
+Reads the texts again.
+### WaitingTextsDialog.ShowTexts
+Fills the table and says what is going on.
+
+## Modules/DeviceTools.vb
+The code that really talks to printers, the cash drawer and the scanner. `LocalDevices` remembers the choices of this laptop, `PrinterTools` looks at printers, `CashDrawer` opens the drawer, `RawPrinter` sends signals to a printer and `ScannerTools` recognizes a scanner.
+
+### PrinterProblemException.New
+An error about the printer with a text that says what to do.
+### PrinterInfo.IsStuck
+Are prints waiting too long?
+### LocalDevices.FilePath
+The file `devices.cfg` of this Windows user.
+### LocalDevices.ReadAll
+Reads the file. Each line is `name=value`.
+### LocalDevices.GetValue
+Reads one setting.
+### LocalDevices.SetValue
+Saves one setting. `SyncLock` lets reading and writing wait for each other.
+### LocalDevices.ReceiptPrinter
+The printer chosen on this laptop.
+### LocalDevices.ReceiptPrinterInUse
+The printer that will really be used: the chosen one, else the Windows default. A printer that only makes a PDF does not count.
+### LocalDevices.ApplyReceiptPrinter
+Gives a print this printer. Without one it stops with a message.
+### PrinterTools.StatusFor
+Turns the numbers of Windows into words, like "Out of paper".
+### PrinterTools.ListPrinters
+All printers with their state. It first asks Windows, then the printer itself, because Windows often does not know about paper.
+### PrinterTools.AddBluetooth
+Adds the saved Bluetooth printer to the list.
+### PrinterTools.StateOf
+The state of one printer. It never stops with an error, because a check must not stop a receipt.
+### PrinterTools.ReceiptPrinterState
+The state of the printer that receipts go to. The POS uses this.
+### PrinterTools.InBackground
+Prints in the background and gives back the error, if there is one.
+### PrinterTools.StopIfCannotPrint
+Stops before printing when there is no paper, the cover is open or the printer is off. Else the receipt would come out later, when nobody expects it.
+### PrinterTools.CountJobs
+Counts the prints that wait, and how long.
+### PrinterTools.PrintTestSlip
+Prints the test slip, through Windows or through Bluetooth.
+### PrinterTools.DrawTestSlip
+Draws the slip: a box to see if the width is right, letters, numbers and a barcode.
+### CashDrawer.Connection
+How the drawer is connected on this laptop.
+### CashDrawer.ComPort
+The COM port of a drawer with its own cable.
+### CashDrawer.Pin
+The pin the signal goes to.
+### CashDrawer.IsSetUp
+Is there a drawer on this laptop?
+### CashDrawer.RecordOpened
+Remembers when and why the drawer opened last.
+### CashDrawer.LastOpened
+Reads that again.
+### CashDrawer.Open
+Opens the drawer as it is set up here.
+### CashDrawer.Open#2
+Opens a drawer: through the printer, through Bluetooth or through its own cable.
+### RawPrinter.OpenPrinter
+A function of Windows: start talking to a printer.
+### RawPrinter.ClosePrinter
+A function of Windows: stop talking to it.
+### RawPrinter.StartDocPrinter
+A function of Windows: start a print.
+### RawPrinter.EndDocPrinter
+A function of Windows: end a print.
+### RawPrinter.StartPagePrinter
+A function of Windows: start a page.
+### RawPrinter.EndPagePrinter
+A function of Windows: end a page.
+### RawPrinter.WritePrinter
+A function of Windows: send the bytes.
+### RawPrinter.Send
+Uses the functions above to send a signal to the printer as it is. That is how the drawer opens.
+### ScannerTools.LookLikeScanners
+Names in Windows that look like a scanner.
+### ScannerTools.SerialPortsText
+The COM ports of this laptop.
+### ScannerTools.LooksLikeScan
+A scanner types at least 4 letters with at most 45 milliseconds between them. Nobody types that fast.
+
+## Modules/DeviceRules.vb
+Small rules and texts for the devices, without the devices themselves, so they can be tested.
+
+### DeviceRules.PortsToTry
+Which ports to ask "are you the modem?". Each one at most 3 times, and never the port of the cash drawer.
+### DeviceRules.WhenText
+A date and time in short.
+### DeviceRules.JobsAreStuck
+Prints are stuck when the printer is not ready, or when one waits longer than a minute.
+### DeviceRules.JobsText
+"none", "1 print is waiting" or "3 prints are stuck".
+### DeviceRules.LooksLikeReceiptPrinter
+Does the name look like a receipt printer? Only those understand the question about paper.
+### DeviceRules.MayAskAboutPaper
+Do not ask while something is printing.
+### DeviceRules.PaperFromReplies
+Reads the answer of the printer. Each bit in the number means something, like "paper is out".
+### DeviceRules.PrintProblem
+Why it cannot print and what to do, for the POS.
+### DeviceRules.PrinterReadyText
+The good news for the POS: "Printer ready, paper is in."
+### DeviceRules.IsFilePrinter
+Is it a printer that only makes files, like PDF?
+### DeviceRules.PrinterAdvice
+What to do, for the Devices screen.
+### DeviceRules.EmailProblem
+Why an email was not sent, in simple words.
+### DeviceRules.DrawerLine
+One line about a drawer that was opened without a sale.
+
+## Modules/SmsService.vb
+Sends text messages. Every laptop can put a text in the table `sms_queue`. Only the laptop with the modem takes them out and sends them. It talks to the modem with short commands that start with AT, like `AT+CMGS` for "send a text".
+
+### SmsService.Cut
+Makes a name shorter so the text stays one message.
+### SmsService.WelcomeText
+The text for a new loyalty customer.
+### SmsService.EarnedText
+The text after earning points.
+### SmsService.UsedText
+The text after using points.
+### SmsService.LoadPortSetting
+Reads on which port the modem is. If it is not there it can look for it, at most once every 10 minutes because it is slow.
+### SmsService.ModemPort
+The port of the modem.
+### SmsService.HasModem
+Is the modem on this laptop?
+### SmsService.StatusText
+A short line about the modem and the waiting texts.
+### SmsService.StartQueueWorker
+Starts sending on this laptop, every 5 seconds, when the modem is here. Starting it twice does no harm.
+### SmsService.WatchModem
+Looks every 10 seconds if the modem was plugged in or pulled out.
+### SmsService.RememberPort
+Saves the port that was found.
+### SmsService.StopQueueWorker
+Stops sending.
+### SmsService.QueueSms
+Puts a text in the queue. All other code uses this to send a text.
+### SmsService.ResetStuckMessages
+Texts that were "Sending" when the system closed go back to waiting.
+### SmsService.ProcessQueue
+Sends the waiting texts.
+1. Stops when it is already busy or the modem is gone.
+2. Deletes failed texts older than a day.
+3. Does not send unlock codes older than 10 minutes, because they do not work anymore.
+4. Takes each text by changing it to "Sending", so it is never sent twice.
+5. Sent: delete it. Failed: try again, at most 3 times.
+### SmsService.SendViaModem
+Sends one text with AT commands and waits until the network says it accepted it.
+### SmsService.EndsWithOk
+Did the modem finish its answer?
+### SmsService.WaitForEnd
+Waits for a long answer to end.
+### SmsService.OpenModem
+Opens the connection to the modem.
+### SmsService.DetectModemPort
+Asks each port if the modem is there.
+### SmsService.AnswersAsModem
+Asks one port. Only an answer with SIM800 counts as our modem.
+### SmsService.QueryStatus
+Asks the modem about itself: model, SIM, signal and network.
+### SmsService.SendNow
+Sends a text at once, for the test.
+### SmsService.SettingText
+Reads a setting.
+### SmsService.SaveSetting
+Saves a setting.
+### SmsService.GetBalanceConfig
+Reads how to ask for the load.
+### SmsService.SaveBalanceConfig
+Saves how to ask for the load.
+### SmsService.IsSending
+Is this laptop the one that sends?
+### SmsService.WaitingTexts
+The waiting texts. Unlock codes are hidden here already.
+### SmsService.QueueStatusText
+Waiting, Sending or Not sent.
+### SmsService.PendingCount
+How many texts wait.
+### SmsService.ReadInbox
+Reads the texts on the SIM. Needed for the answer about the load.
+### SmsService.DeleteFromSim
+Deletes one text from the SIM.
+### SmsService.CheckBalance
+Asks for the load, by text or by a code like *143#.
+### SmsService.BalanceByText
+Sends the word, then waits up to 90 seconds for a new answer.
+### SmsService.BalanceByUssd
+Dials the code and reads the answer.
+### SmsService.LogSms
+Writes a line in `sms_log.txt`, without the text of the message.
+### SmsService.PortList
+The names of the ports.
+### SmsService.AtCommand
+Sends one command and waits for the answer.
+### SmsService.WaitFor
+Waits until a certain word comes, or until the time is over.
+
+## Modules/ModemParsers.vb
+Reads the answers of the modem. An answer looks like `+CSQ: 19,99`; the code finds the numbers in it. `Regex` is a way to search for a pattern in a text.
+
+### ModemParsers.RssiFromCsq
+The signal, 0 to 31.
+### ModemParsers.DbmFromRssi
+The same signal in dBm.
+### ModemParsers.BarsFromRssi
+The same signal as 0 to 5 bars.
+### ModemParsers.SignalWords
+The signal in words.
+### ModemParsers.SendVerdict
+One answer to the question: can it send a text now?
+### ModemParsers.SimStatus
+Is the SIM ready, locked or not there?
+### ModemParsers.IsRegistered
+Is the SIM connected to a network?
+### ModemParsers.OperatorName
+The name of the network, like GLOBE.
+### ModemParsers.ModelName
+The model of the modem.
+### ModemParsers.ParseCmgl
+Turns the list of texts on the SIM into separate messages.
+### ModemParsers.ExtractBalance
+Finds the amount in a text like "Your balance is P25.50".
+### ModemParsers.BalanceLine
+The one line of the answer with the amount, without the advertising.
+### ModemParsers.DecodeCusd
+Reads the answer to a code like *143#.
+### ModemParsers.TextsLeft
+Load divided by the price of one text.
+
+## Modules/EmailService.vb
+Sends emails with the unlock code, through the shop's own email account.
+
+### EmailSettings.IsSetUp
+Is there a mail server and an address?
+### EmailService.LoadSettings
+Reads the settings from the database.
+### EmailService.SaveSettings
+Saves the settings. Without a new password the old one stays.
+### EmailService.SendMail
+Sends an email with the saved settings.
+### EmailService.SendMail#2
+Sends an email. Gives back an empty text when it went well, else the reason. `EnableSsl` means: nobody on the way can read it.
+### EmailService.LooksLikeRefusedSignIn
+Was the address or the app password wrong?
+### EmailService.Reason
+Puts all parts of the error together. The password is never in it.
+
+## Modules/BluetoothPrinter.vb
+Prints straight to a Bluetooth printer. It uses the printer's own address, which never changes. Windows gives a Bluetooth printer a new port at each pairing, and that is why it used to stop working.
+
+### BluetoothPrinter.Saved
+The printer found on this laptop.
+### BluetoothPrinter.Parse
+Reads the saved address and name.
+### BluetoothPrinter.ListName
+Its name in the list: "Bluetooth: …".
+### BluetoothPrinter.IsBluetooth
+Is this our Bluetooth printer?
+### BluetoothPrinter.BluetoothFindFirstDevice
+A function of Windows: find the first device.
+### BluetoothPrinter.BluetoothFindNextDevice
+A function of Windows: find the next one.
+### BluetoothPrinter.BluetoothFindDeviceClose
+A function of Windows: stop searching.
+### BluetoothPrinter.Search
+Finds printers nearby. Phones and headphones are left out.
+### BluetoothPrinter.IsPrinterClass
+Does the device say it is a printer?
+### BluetoothPoint.New
+An address to connect to.
+### BluetoothPoint.AddressFamily
+Tells Windows this is a Bluetooth address.
+### BluetoothPoint.Serialize
+Writes the address the way Windows wants it.
+### BluetoothPoint.Create
+Needed by Windows, does nothing special.
+### BluetoothPrinter.Connect
+Connects to the printer. It tries again a few times, and says "Bluetooth is off" or "does not answer" when it fails.
+### BluetoothPrinter.AskPaper
+Asks the printer about its paper.
+### BluetoothPrinter.State
+Is it ready? Prints nothing.
+### BluetoothPrinter.Send
+Sends bytes to the saved printer.
+### BluetoothPrinter.SendTo
+Checks the paper, sends everything in small parts, and waits until the printer has it all. Without waiting, the end of the receipt would be missing.
+
+## Modules/PaperSensor.vb
+Asks a USB receipt printer itself if it has paper. Windows says "Ready" even when the roll is empty.
+
+### PaperSensor.CreateFile
+A function of Windows that opens the connection to the printer.
+### PaperSensor.Ask
+Asks the printer. Empty means: it cannot say.
+### PaperSensor.Question
+Sends the question and waits shortly for one byte.
+### PaperSensor.Finished
+Waits at most this long, so a silent printer cannot freeze the system.
+### PaperSensor.UsbPath
+Finds which USB device belongs to a port like USB001.
+
+## Modules/SlipBytes.vb
+Turns a drawing of a receipt into black dots for a small printer. A 58 mm roll is 384 dots wide.
+
+### SlipBytes.FromDrawing
+Draws a receipt and gives the bytes for the printer.
+### SlipBytes.Picture
+Makes the picture in the right size and cuts off the empty part under it.
+### SlipBytes.UsedHeight
+Finds the last row with a dark dot.
+### SlipBytes.ReadPixels
+Reads all colors of the picture at once, which is fast.
+### SlipBytes.FromPicture
+Makes the bytes in strips of 64 rows, because cheap printers have little memory. Each bit is one dot.
+### SlipBytes.IsDark
+Is this dot black or white?
+
+## Modules/CashDrawerRules.vb
+The rules of the cash drawer, without the drawer.
+
+### CashDrawerRules.KickBytes
+The five bytes that open almost every drawer.
+### CashDrawerRules.NormalizeConnection
+Reads the saved connection. Something strange means: no drawer.
+### CashDrawerRules.NormalizePin
+Reads the saved pin. Anything but 5 means 2.
+### CashDrawerRules.OpensAfterSale
+Opens only after a cash sale, and only when there is a drawer.
+
+## Modules/DeviceHistoryData.vb
+Reads from the Audit Trail what the email and the cash drawer did last.
+
+### DeviceHistoryData.Load
+The last email, and the last 5 times a drawer opened without a sale.

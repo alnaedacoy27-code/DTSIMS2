@@ -1,0 +1,98 @@
+<h1>Inventory Report</h1>
+<p class="lead">Every stock in and stock out for a day, a week, a month or a year. This chapter also explains the buttons that all reports share.</p>
+<h2>What it is for</h2>
+<p><a href="#inventory">Inventory</a> shows how much there is now. This report shows <b>how it got there</b>: what came in, what was sold and what was corrected, by who and when.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>Reports &gt; Inventory Report.</td></tr>
+<tr><td>Who can open it?</td><td>The Superadmin always. An Admin can, unless it was turned off. A Cashier cannot, unless the Superadmin allows it.</td></tr>
+<tr><td>What is NOT done here?</td><td>Nothing can be changed here. A wrong count is corrected in <a href="#inventory">Inventory</a>.</td></tr></table>
+<h2>The screen</h2>
+<picture file="inventory_report.png" caption="The Inventory Report, Summary tab." />
+<h3>The parts that every report has</h3>
+<p>The Inventory, Delivery, Sales, Promotions and Loss reports, and the Duty records, all work the same.</p>
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>Daily, Weekly, Monthly, Yearly buttons</td><td>How many days the report shows. A week is Monday to Sunday.</td></tr>
+<tr><td>Date button</td><td>Chooses another day. The report shows the day, week, month or year with that date in it. For Yearly you pick a year.</td></tr>
+<tr><td>Today button</td><td>Goes back to now.</td></tr>
+<tr><td>Number cards (reports)</td><td>The most important numbers. Click the small <b>?</b> to see how the number was made, with the real numbers.</td></tr>
+<tr><td>Tabs (reports)</td><td>Other lists of the same report.</td></tr>
+<tr><td>Graphs (reports)</td><td>Put the mouse on a bar to see what it is made of.</td></tr>
+<tr><td>Search this list box</td><td>Shows only the lines with the typed words. It looks in all columns.</td></tr>
+<tr><td>Save PDF button</td><td>Saves the report as a PDF, on A4 lying down.</td></tr>
+<tr><td>Save Excel button</td><td>Saves it as an Excel file. Numbers stay numbers, so Excel can add them.</td></tr>
+<tr><td>Print button (reports)</td><td>Asks for a printer, then shows how it will look. It needs A4, Letter or Legal paper, not the receipt roll.</td></tr></table>
+<p>The line under the title says which days you see, and often how it compares with the time before. The report loads itself again when something changes on another laptop.</p>
+<h3>The number cards of this report</h3>
+<table><tr><th>Card</th><th>What it counts</th></tr>
+<tr><td>Stock received card</td><td>What came in from deliveries that were sent.</td></tr>
+<tr><td>Units sold card (inventory report)</td><td>What left through sales, without voided sales.</td></tr>
+<tr><td>Stock corrected (net) card</td><td>Stock corrections: added minus removed. Only shown when there were some.</td></tr>
+<tr><td>Corrections at cost card</td><td>What those corrections are worth at cost. A minus means items were missing. It is not part of the sales or the profit.</td></tr>
+<tr><td>Adjustments (net) card</td><td>Other changes that are not a delivery, sale or correction, like items sent back at a delivery. Only shown when there were some.</td></tr>
+<tr><td>Products moved card</td><td>How many different products had a change. Each size counts.</td></tr></table>
+<h3>Summary tab</h3>
+<table><tr><th>Column</th><th>What it shows</th></tr>
+<tr><td>STOCK IN column</td><td>Everything that came in for this product in these days.</td></tr>
+<tr><td>STOCK OUT column</td><td>Everything that went out.</td></tr>
+<tr><td>NET CHANGE column</td><td>In minus out.</td></tr>
+<tr><td>ON HAND NOW column</td><td>The stock at this moment, not at the end of the chosen days.</td></tr></table>
+<h3>Movements tab</h3>
+<picture file="inventory_movements.png" caption="The Movements tab. Every line is one change of the stock." />
+<table><tr><th>Column</th><th>What it shows</th></tr>
+<tr><td>TYPE column (movements)</td><td>Delivery received, Sale, Sale voided, Stock corrected or Adjustment.</td></tr>
+<tr><td>CHANGE column</td><td>How much came in, or with a minus how much went out.</td></tr>
+<tr><td>BALANCE AFTER column</td><td>The stock right after this change.</td></tr>
+<tr><td>REFERENCE column (movements)</td><td>The receipt number or the batch number.</td></tr>
+<tr><td>BY column</td><td>Who did it.</td></tr>
+<tr><td>REASON column (movements)</td><td>For a correction: why, and what it is worth at cost.</td></tr>
+<tr><td>APPROVED BY column (movements)</td><td>For a correction: who approved it.</td></tr></table>
+<h2>Step by step</h2>
+<h3>Find out where missing items went</h3>
+<ol><li>Open the <b>Movements</b> tab and choose Monthly.</li><li>Type the product name in the search box.</li><li>Read from the bottom up. <b>BALANCE AFTER</b> shows the stock after each change.</li></ol>
+<h3>Save or print a report</h3>
+<ol><li>Choose the days and the tab. What you see is what you get.</li><li>Click <b>Save PDF</b>, <b>Save Excel</b> or <b>Print</b>.</li><li>For a file: choose where to save it. The system asks if you want to open it.</li></ol>
+<h2>What you can type</h2>
+<table><tr><th>Box</th><th>Required</th><th>Allowed</th><th>Limits</th></tr>
+<tr><td>Search this list</td><td>No</td><td>Any letters and numbers</td><td>It only looks in the lines of the chosen days.</td></tr></table>
+<h2>Messages</h2>
+<p>These are the same on every report.</p>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>No stock moved in this period.</td><td>Nothing came in or went out in these days.</td><td>Choose other days.</td></tr>
+<tr><td>Nothing matches your search.</td><td>No line has the typed words.</td><td>Clear the search, or choose more days.</td></tr>
+<tr><td>The report could not be loaded.</td><td>The connection to the main PC was lost. The line under it says more.</td><td>Check that the main PC is on and on the same network.</td></tr>
+<tr><td>Showing the latest ... movements of this period. Choose a shorter period to see the rest.</td><td>A list shows at most 3,000 lines, so it stays fast.</td><td>Choose a shorter time. The number cards still count everything.</td></tr>
+<tr><td>Open it now?</td><td>The file was saved.</td><td>Yes opens it. No closes the message.</td></tr>
+<tr><td>Could not open the file: ...</td><td>This PC has no program for it, like Excel.</td><td>Open the file on another PC, or save it as a PDF.</td></tr>
+<tr><td>Could not save the PDF. / Could not save the Excel file.</td><td>Often the same file is still open in another program.</td><td>Close it, or use another name.</td></tr>
+<tr><td>No printer was found on this computer. You can still save the ... as a PDF.</td><td>Windows has no printer.</td><td>Add a printer in Windows, or save a PDF.</td></tr>
+<tr><td>Choose a printer that uses A4 or Letter paper, or save the ... as a PDF.</td><td>You chose the receipt printer. Its paper is too small.</td><td>Choose a normal printer.</td></tr>
+<tr><td>Could not print the report.</td><td>The printer gave an error.</td><td>Check the printer and try again.</td></tr></table>
+<h2>Behind the screen</h2>
+<p>Every stock change writes one line in the table <code>inventory_movements</code>: the product, how much, the stock after it, and which sale or delivery it belongs to. This report only reads those lines. The same numbers are used for the screen, the PDF, the Excel file and the paper.</p>
+<h3>What is written in the Audit Trail</h3>
+<p>Saving a file (EXPORT) and opening the print preview (PRINT), with the name of the report.</p>
+<h2>Questions and answers</h2>
+<h3>Why is ON HAND NOW not the same as stock in minus stock out?</h3>
+<p>The stock did not start at zero. It was there before these days, and may have changed after them.</p>
+<h3>Why do some cards come and go?</h3>
+<p>Corrections and adjustments are only shown when there were some. A card with 0 would only take space.</p>
+<h3>What is an adjustment?</h3>
+<p>A change that is not a delivery, a sale or a correction. Mostly items that were sent back when a delivery arrived.</p>
+<h3>Why are kilos not added to pieces?</h3>
+<p>10 pieces and 5 kilos are not 15 of anything. So you see them next to each other, like "10 + 5 kg".</p>
+<h3>Why is half a month compared with half of last month?</h3>
+<p>If this month is not over, the report compares with the same days of last month. Otherwise it would always look bad.</p>
+<h2>The code</h2>
+<h3>How every report works</h3>
+<ol><li>The screen, like <code>InventoryReportForm</code>, inherits <code>ReportFormBase</code>. It only gives the tabs and a function <code>BuildDoc</code>.</li><li>When you choose days or a tab, <code>LoadAsync</code> calls <code>BuildDoc</code> on a second thread.</li><li><code>BuildDoc</code> calls a function in <code>ReportData</code>. It asks the database and gives back one <code>ReportDoc</code>.</li><li><code>ShowDoc</code> puts the <code>ReportDoc</code> on the screen.</li><li>Save and Print use the same <code>ReportDoc</code>. <code>ReportLayout</code> puts it on pages, <code>ReportExport</code> writes the file or prints it.</li></ol>
+<h3>The files of this report</h3>
+<div data-file="Forms/Reports/InventoryReportForm.vb"></div>
+<h3>The files of all reports</h3>
+<div data-file="Forms/Reports/ReportFormBase.vb"></div>
+<div data-file="Modules/ReportData.vb"></div>
+<div data-file="Modules/ReportModel.vb"></div>
+<div data-file="Modules/ReportCalc.vb"></div>
+<div data-file="Modules/ReportCanvas.vb"></div>
+<div data-file="Modules/ReportExport.vb"></div>
+<div data-file="Modules/ChartHover.vb"></div>
+<div data-file="Modules/FigureHelp.vb"></div>

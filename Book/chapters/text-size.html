@@ -1,0 +1,36 @@
+<h1>Text Size</h1>
+<p class="lead">Make the text, the boxes and the buttons bigger or smaller on this computer.</p>
+<h2>What it is for</h2>
+<p>Not every screen and not every pair of eyes is the same.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>Settings &gt; Text Size.</td></tr>
+<tr><td>Who can open it?</td><td>Everyone, unless it was turned off.</td></tr>
+<tr><td>What is NOT changed?</td><td>Other laptops, the phone app and the receipt.</td></tr></table>
+<h2>The screen</h2>
+<picture file="text_size.png" caption="Choose a size and look at the preview." />
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>Default card</td><td>The standard size.</td></tr>
+<tr><td>Medium card</td><td>A little bigger.</td></tr>
+<tr><td>Large card</td><td>The biggest. Less fits on the screen.</td></tr>
+<tr><td>PREVIEW (text size)</td><td>Shows how the text will look.</td></tr>
+<tr><td>Apply and restart button</td><td>Saves the size and restarts the system.</td></tr></table>
+<h2>Step by step</h2>
+<h3>Change the size</h3>
+<ol><li>Finish what you are doing, because the system will restart.</li><li>Click a size and look at the preview.</li><li>Click <b>Apply and restart</b> and answer Yes.</li><li>Log in again.</li></ol>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>The system will restart and you will need to log in again.</td><td>Part of the question before it changes.</td><td>Yes goes on.</td></tr>
+<tr><td>Could not save the setting: ...</td><td>The file on this computer could not be written.</td><td>Restart the computer and try again.</td></tr></table>
+<h2>Behind the screen</h2>
+<p>The size is saved on this computer in the file <code>devices.cfg</code>, for this Windows user. It is not in the database, so it does not follow you to another laptop. The change is written in the Audit Trail.</p>
+<h2>Questions and answers</h2>
+<h3>Why must the system restart?</h3>
+<p>Every button and box is measured once, when the system starts.</p>
+<h3>Something does not fit on my screen. What now?</h3>
+<p>Choose a smaller size. On a small laptop Default is best.</p>
+<h2>The code</h2>
+<h3>How it works</h3>
+<ol><li><code>TextSize.Save</code> writes the name of the size in the file.</li><li>At the start, <code>TextSize.CurrentScale</code> gives a number, like 1.26 for Medium.</li><li>Every screen uses <code>Theme.S(10)</code> instead of just 10. That function multiplies with the number, so everything grows together.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/Settings/TextSizeForm.vb"></div>
+<div data-file="Modules/TextSize.vb"></div>

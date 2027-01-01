@@ -1719,12 +1719,9 @@ Public Class DeliveryForm
             last = LoadReference(startKind)
         End If
 
-        If last IsNot Nothing Then
-            _price.Value = Convert.ToDecimal(last("selling_price")).ToString("0.##", CultureInfo.InvariantCulture)
-        Else
-            ' first time from this supplier: the cost has to be typed in
-            _price.Value = If(curPrice > 0D, curPrice.ToString("0.##", CultureInfo.InvariantCulture), "")
-        End If
+        ' the item's price today, never the older one of this supplier's last delivery
+        Dim startPrice As Decimal = SellingPriceRules.StartPrice(curPrice, If(last Is Nothing, 0D, Convert.ToDecimal(last("selling_price"))))
+        _price.Value = If(startPrice > 0D, startPrice.ToString("0.##", CultureInfo.InvariantCulture), "")
 
         ' already in this batch? load that line for editing
         If line IsNot Nothing Then
@@ -1919,7 +1916,7 @@ Public Class DeliveryForm
                     LoadBatches()
                 Case BatchResult.PriceLocked
                     Notify(Me, "Delivery", _company & "'s " & If(byWeight, "price per kilo", "cost price") & " for this item is locked." & Environment.NewLine &
-                           "If the supplier really changed its price, click 'Supplier's price changed' first.", MessageBoxIcon.Warning)
+                           "If the supplier really changed its price, click 'Supplier changed its price?' first.", MessageBoxIcon.Warning)
                 Case BatchResult.Invalid
                     If byWeight Then
                         If _isChecking Then

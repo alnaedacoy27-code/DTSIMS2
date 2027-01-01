@@ -1,0 +1,192 @@
+## Forms/System/LoginForm.vb
+The first window you see: type your username and password.
+
+### LoginForm.New
+Builds the window. The link "Unlock with a code" is hidden until you have to wait.
+### LoginForm.OnShown
+Puts the cursor in the username box.
+### LoginForm.OnShowChanged
+"Show password": shows or hides the letters.
+### LoginForm.OnExit
+Closes the system.
+### LoginForm.OnServerSettings
+Opens the window that says where the database is, and then tests it.
+### LoginForm.ConfirmOneComputer
+Is this account already open on another computer? Then it asks first. Yes logs the other one off. The answer is written in the Audit Trail.
+### LoginForm.OnUnlockLink
+Opens the window for the unlock code.
+### LoginForm.OnLogin
+"Log in" was clicked.
+1. Asks `AuthService.TryLogin` if the password is right.
+2. Right: checks for another computer, then opens the main window.
+3. Wrong: shows the message and empties the password. If you must wait, the unlock link appears.
+
+## Forms/System/AuthShellForm.vb
+The look that the log-in, setup and database windows share: maroon on the left, white on the right.
+
+### AuthShellForm.New
+Makes the window with a fixed size.
+### AuthShellForm.AddHeading
+Puts the title and the text under it.
+### AuthShellForm.ContentTop
+Where the boxes start.
+### AuthShellForm.MainButtonHeight
+The height of the big button.
+### AuthShellForm.PlaceBottomLinks
+Puts the links at the bottom and makes the window higher when the text is large.
+### AuthShellForm.AddLink
+Makes a maroon link.
+### AuthShellForm.ShowMessage
+Shows a message, in red when it is an error.
+### AuthShellForm.OnBrandPaint
+Draws the maroon part with the DT logo and the name.
+
+## Forms/System/ConnectionSettingsForm.vb
+Asks where the database is. It opens by itself when the system cannot reach the database.
+
+### ConnectionSettingsForm.New
+Builds the boxes and fills in what is used now.
+### ConnectionSettingsForm.OnExit
+Closes without saving.
+### ConnectionSettingsForm.ReadSettings
+Checks the boxes. Gives nothing back when something is wrong.
+### ConnectionSettingsForm.OnTest
+Tries to connect, without saving.
+### ConnectionSettingsForm.OnSave
+Saves the settings on this laptop.
+
+## Forms/System/SetupSuperadminForm.vb
+Opens only when there is no Superadmin yet, so on the very first start.
+
+### SetupSuperadminForm.New
+Builds the window.
+### SetupSuperadminForm.OnShown
+Puts the cursor in the first box.
+### SetupSuperadminForm.OnShowChanged
+Shows or hides both passwords.
+### SetupSuperadminForm.OnExit
+Closes the system.
+### SetupSuperadminForm.OnCreate
+Checks everything and makes the account.
+
+## Forms/System/UnlockCodeDialog.vb
+The window where you ask for a code by text or email and type it.
+
+### UnlockCodeDialog.New
+Builds the window with "Text me", "Email me", the code box and "Unlock".
+### UnlockCodeDialog.SetBusy
+Turns the buttons off while it is working.
+### UnlockCodeDialog.RunInBackground
+Does the work in the background, because sending an email takes some seconds.
+### UnlockCodeDialog.Request
+Asks for a code.
+### UnlockCodeDialog.OnUnlock
+Checks the code you typed.
+
+## Modules/AuthService.vb
+Checks who you are. Passwords are never compared as text, only through `PasswordHasher`.
+
+### AuthService.RecordWrongPassword
+Counts a wrong password in the database. Every third one starts a waiting time. It is in the database, so closing the system does not help.
+### AuthService.SuperadminExists
+Is there a Superadmin?
+### AuthService.CreateSuperadmin
+Makes the Superadmin, only if there is none. Checking and making is one step, so two laptops cannot both do it.
+### AuthService.VerifySuperadminPassword
+Asks the password again before something big, like a restore. A wrong one is written in the Audit Trail.
+### AuthService.TryLogin
+Checks the log-in, in this order:
+1. Is something typed?
+2. Does the username exist? If not, the message is the same as for a wrong password, so nobody can find out which names exist.
+3. Must this person still wait?
+4. Is the account locked or disabled?
+5. Is the password right? If not, it is counted.
+6. All good: the count goes back to zero and `AppSession` remembers who you are.
+
+## Modules/UnlockRules.vb
+The rules for waiting and for unlock codes. No database here, so the tests can check them.
+
+### UnlockRules.HideCode
+Replaces the code in a text by ******.
+### UnlockRules.CodeText
+The text that is sent to you.
+### UnlockRules.NormalizeChannel
+Text or email?
+### UnlockRules.NewCode
+Makes 6 random numbers with the safe random maker of Windows, so nobody can guess the next one.
+### UnlockRules.IsWellFormed
+Is it exactly 6 numbers?
+### UnlockRules.CanResend
+A new code the same way only after 2 minutes. The other way can be tried at once.
+### UnlockRules.CodeUsable
+Is the code still good: not too old and less than 5 wrong tries?
+### UnlockRules.IsWaitMessage
+Is this the message that says you must wait?
+### UnlockRules.SentMessage
+The message after sending.
+### UnlockRules.MissingContactMessage
+The message when the account has no email or number.
+### UnlockRules.WaitSecondsAfter
+How long to wait: after 3 wrong passwords 1 minute, after 6 it is 5, after 9 it is 10, after 12 it is 30, and then 1 hour each time.
+### UnlockRules.WaitSecondsSql
+The same rule, written for the database.
+### UnlockRules.WaitText
+Seconds in words, like "5 minutes".
+### UnlockRules.WaitMessage
+The message that says how long you must wait.
+
+## Modules/UnlockService.vb
+Sends an unlock code and checks it.
+
+### UnlockService.RequestCode
+Sends a code.
+1. Finds the account. It must be waiting, and not locked by an administrator.
+2. Checks that there is an email or number, and that the last code is not too new.
+3. Makes a code and saves only its hash, never the code itself.
+4. Sends it. If that fails, the code is deleted again.
+### UnlockService.ConfirmCode
+Checks the code. The try is counted first, so trying very fast does not help. When it is right, the waiting ends.
+### UnlockService.ForgetCode
+Deletes the code.
+### UnlockService.TextOf
+Reads a text from the database, empty if there is none.
+
+## Modules/PasswordHasher.vb
+Turns a password into a hash: a long text that cannot be turned back. We save only the hash. Even someone who sees the database does not know the password.
+
+### PasswordHasher.Hash
+Makes the hash. A random piece, the salt, is added first, so two people with the same password get a different hash.
+### PasswordHasher.Verify
+Makes the hash again from what you typed and compares the two.
+### PasswordHasher.Derive
+Does the calculation 120,000 times. You do not notice it, but guessing millions of passwords becomes very slow.
+
+## Modules/ConnectionSettings.vb
+Remembers on this laptop where the database is, in `connection.cfg`. The password in that file is encrypted by Windows.
+
+### ConnectionSettings.FilePath
+Where the file is.
+### ConnectionSettings.Copy
+Makes a copy of the settings.
+### ConnectionSettings.Load
+Reads the file. Without a file it uses the normal settings.
+### ConnectionSettings.Save
+Saves the file.
+
+## Modules/AppSession.vb
+Remembers who is logged in: number, username, full name and role. Every screen can ask it.
+
+### AppSession.Clear
+Forgets it, at log out.
+
+## Program.vb
+This is where the system starts.
+
+### Program.Main
+Checks the database, then the Superadmin, then shows the log-in. After a log out it does this again.
+### Program.RunSession
+Log in, read the permissions, show the main window, and clean up after.
+### Program.EnsureDatabaseReady
+Tries the database. If it does not work, it asks where the database is, until it works or you exit.
+### Program.EnsureSuperadmin
+Opens the first-time setup when there is no Superadmin.

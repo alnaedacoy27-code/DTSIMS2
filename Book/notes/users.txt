@@ -1,0 +1,210 @@
+## Forms/FileMaintenance/UsersForm.vb
+The Users screen: the number cards, the list and the card on the right with its buttons. It checks who may do what before every action, and asks UserData.vb to do the database work.
+
+### UsersForm.GuideSteps
+The helper tip of this screen: "Open a user". It needs at least one user in the list.
+### UsersForm.New
+Builds the screen once. It makes the header, the table, the top of the right card, the six detail rows (contact number, email, address, last login, logged in on, account created) and the five buttons. `ListScreen.Assemble` puts the pieces in place.
+### UsersForm.WatchedTables
+This screen watches the table `users`. When another laptop changes a user, `RefreshData` runs here.
+### UsersForm.RefreshData
+Loads the list again. This is the live refresh.
+### UsersForm.BuildGrid
+Builds the table with the columns USER, ROLE, CONTACT, STATUS and LAST LOGIN. The role and status columns are always wide enough for their longest word.
+### UsersForm.BuildDetailsTop
+Makes the top of the right card: the picture, the name, the username and the two colored labels for role and status.
+### UsersForm.BuildActions
+Makes the five buttons and connects them: Edit user, Reset password, Disable account, Unlock account, Delete user. `MakeDanger` gives Delete its warning color.
+### UsersForm.OnLoad
+Runs when the screen appears. It loads the list and starts a timer that looks every 4 seconds who is online. Logging in does not change the `users` table, so the normal live refresh would not notice it.
+### UsersForm.OnPresenceTick
+Runs every 4 seconds. It asks the database who is online, as one short text. Only when that text changed does it load the list again, so the screen does not flicker.
+### UsersForm.Dispose
+Stops the timer when the screen closes. Without this it would keep asking the database.
+### UsersForm.LoadUsers
+The main loading Sub.
+1. Remembers the chosen user and how far the list was scrolled.
+2. Reads the users you are allowed to see, with the search text.
+3. Updates the number cards.
+4. Turns + Add user on or off, depending on your role.
+5. Shows "No users match your search." when nothing was found.
+6. Chooses the same user again and scrolls back to the same place.
+### UsersForm.UpdateStats
+Fills the five number cards, for example "2 / 5" Admins. An Admin does not see the Superadmin card. A card turns red when the limit is reached or when an account is locked.
+### UsersForm.OnCellPainting
+Draws the USER, ROLE and STATUS cells by hand: the circle with initials, the name with @username under it, and the colored labels.
+### UsersForm.OnCellFormatting
+Changes how two columns look: an empty contact number becomes "-", and the last login becomes "Today, 3:20 PM", "Yesterday, ..." or a date. Nobody logged in yet gives "Never".
+### UsersForm.FriendlyDate
+Writes a date the way people say it: Today, Yesterday, or for example "Dec 24, 2026".
+### UsersForm.ShowDetails
+Fills the right card with the chosen user.
+1. Shows the name, username, photo and the labels for role and status.
+2. Shows the contact details, last login and the computer or phone the user is on.
+3. Asks `UserRules.CanManage` if you may change this person. The buttons you may not use are grey. You can always edit yourself.
+4. Changes "Disable account" to "Enable account" for a disabled user. Unlock only works for a locked user.
+### UsersForm.GetTarget
+Gets the chosen user, and reads the role again from the database. The list can be a few seconds old, and the role decides what you are allowed to do. If the user is gone, it says "This user no longer exists."
+### UsersForm.OnAdd
+Opens the Add user window, if your role may add users. If someone was added, the list is loaded again.
+### UsersForm.OnEdit
+Opens the Edit user window.
+1. Checks that you may change this person, or that it is yourself.
+2. Only the Superadmin may change someone's role.
+3. If you changed your own name, the name at the top of the system changes too.
+### UsersForm.OnResetPassword
+Opens the Reset password window after checking that you may do it. When it worked, it says the person can log in with the new password right away.
+### UsersForm.OnToggleActive
+The Disable / Enable button. Disabling asks first; enabling does not. The person is logged out if they are logged in. It is written in the Audit Trail.
+### UsersForm.OnUnlock
+Takes away the lock or the waiting time, so the person can try again at once. It is written in the Audit Trail.
+### UsersForm.OnDelete
+Deletes the user after a question. Past sales keep the cashier's name. It is written in the Audit Trail.
+### UsersForm.UsersForm_Load
+Empty. Visual Studio made it; the real work is in `OnLoad`.
+
+## Forms/FileMaintenance/UserDialogs.vb
+Four things are in this file: a drop-down box with a caption (ChoiceField), the base of every small window in the system (ModalDialog), the Add / Edit user window, and the Reset password window.
+
+### ChoiceField.New
+Makes a drop-down list with a caption above it, in the same style as the input boxes. You can only choose, not type.
+### ChoiceField.OnComboChanged
+Runs when another item is chosen. It tells the window about it through the event `ValueChanged`.
+### ChoiceField.SetChoices
+Fills the list and chooses the first item.
+### ChoiceField.Value
+The chosen text. Setting it chooses that item, if it is in the list.
+### ChoiceField.SelectedIndex
+The position of the chosen item. 0 is the first, -1 is none.
+### ChoiceField.OnResize
+Makes the box as wide as the field when a window changes its size.
+### ChoiceField.OnComboEnter
+The cursor came in: draw the border maroon.
+### ChoiceField.OnComboLeave
+The cursor left: draw the normal border.
+### ChoiceField.OnBoxPaint
+Draws the rounded border, maroon and thicker when the cursor is in it.
+### ModalDialog.Subtitle
+The grey line under the title. Some windows only know the text after they loaded something.
+### ModalDialog.New
+An empty version that Visual Studio needs for its design window. The system itself uses the next one.
+### ModalDialog.New#2
+Every small window in the system starts here. It sets the title, the grey line, the size (which grows with Text Size) and the place for messages. The window has a fixed size and opens in the middle.
+### ModalDialog.ProcessCmdKey
+Makes <kbd>Enter</kbd> always press the main button. Windows normally presses the button you clicked last, so in a number pad it would type the last number again. Cancel chosen with <kbd>Tab</kbd> still cancels.
+### ModalDialog.FocusedControl
+Finds which button or box has the cursor, also when it is inside a panel.
+### ModalDialog.OnShown
+Puts the focus on the main button in number pad windows, so you can see what Enter will do.
+### ModalDialog.ShowMessage
+Shows a message inside the window: red for a problem, green when it worked.
+### ModalDialog.OnLoad
+Gives the window its final look before it is shown: applies the design, makes room for a long grey line, and makes sure it fits on the screen.
+### ModalDialog.ApplyDesign
+The title is already in the maroon bar, so the big title inside is taken out and everything moves up. The POS windows keep their older look.
+### ModalDialog.WidenButtons
+With Large text, a label can be too long for its button. This makes the button wider and moves the buttons next to it, so they never cover each other.
+### ModalDialog.GreyCancel
+Makes every Cancel, Close and Back button grey, so the main button stands out.
+### ModalDialog.FitScreen
+A window taller than the screen gets a scroll bar, so its buttons can always be reached.
+### ModalDialog.FitSubtitle
+When the grey line needs two or three lines, everything under it moves down.
+### UserEditForm.New
+Opens the window for a NEW user. The Superadmin can choose Admin or Cashier (Cashier is chosen first). An Admin can only add a Cashier.
+### UserEditForm.New#2
+Opens the window to EDIT a user, and loads what was saved.
+### UserEditForm.BuildUi
+Places the picture, the boxes and the buttons. The two password boxes and "Show passwords" are only there for a new user. `AcceptButton` means Enter saves, `CancelButton` means Esc closes.
+### UserEditForm.AddLink
+Makes the small links under the picture: Choose photo and Remove.
+### UserEditForm.LoadUser
+Fills the boxes with the saved user.
+1. If the user is gone, it shows a message and turns off Save.
+2. The role box is locked for the Superadmin's own account, and for everyone who may not change roles.
+3. Loads the photo. If that fails, the initials are shown.
+### UserEditForm.OnShown
+Puts the cursor in Full name.
+### UserEditForm.OnNameTimer
+Three times a second it copies the typed name to the picture, so the initials change while you type.
+### UserEditForm.OnShowChanged
+The "Show passwords" box: shows or hides both passwords.
+### UserEditForm.OnChoosePhoto
+Lets you choose a picture. `PhotoHelper` makes it small and square. It is only saved when you click Save.
+### UserEditForm.OnRemovePhoto
+Takes the photo away. The initials come back. It is only saved when you click Save.
+### UserEditForm.OnSave
+Checks everything, then saves. It stops at the first problem:
+1. All boxes follow their typing rules.
+2. A role is chosen.
+3. For a new user: the password is strong enough, is not the same as the username, and both passwords match.
+4. Save is turned off so a double click cannot save twice.
+5. `CreateUser` or `UpdateUser` saves it. The `Select Case` turns the answer into a message: username taken, number taken, email taken, limit reached.
+6. When it worked, it writes in the Audit Trail and closes.
+### UserEditForm.Dispose
+Stops the name timer when the window closes.
+### ResetPasswordForm.New
+Builds the small window with the two password boxes for the chosen person.
+### ResetPasswordForm.OnShown
+Puts the cursor in New password.
+### ResetPasswordForm.OnShowChanged
+Shows or hides both passwords.
+### ResetPasswordForm.OnSave
+Checks the password rules and that both are the same, then saves the new password. The Audit Trail gets "Password reset for ...", never the password itself.
+
+## Modules/UserData.vb
+The rules for users (who may see and change whom, how many accounts), all the SQL for the `users` table, and the helper that makes photos small.
+
+### .UserSaveResult
+The possible answers when a user is saved. The window turns each one into a message.
+### UserRules.LimitFor
+How many accounts a role may have: 1 Superadmin, 5 Admins, 10 Cashiers.
+### UserRules.CanSee
+Admins never see the Superadmin. The Superadmin sees everyone.
+### UserRules.CanManage
+Who may change whom. The Superadmin manages Admins and Cashiers. An Admin manages Cashiers only. Nobody can disable, delete or reset themselves here.
+### UserRules.CanAddUsers
+Only the Superadmin and Admins may add users.
+### UserRules.ValidateUsername
+Checks the username: 3 to 30 letters, numbers, dot, dash or underscore. Empty text means it is fine.
+### UserRules.ValidatePassword
+Checks the password: 8 to 64 characters, at least one letter and one number, and not the same as the username.
+### UserRepository.OnlineSession
+A piece of SQL that answers "is this user online?". Online means: a session that is open and gave a sign of life in the last 30 seconds.
+### UserRepository.GetPresenceSignature
+Makes one short text of everyone who is online, for example "1,3m". The m means on the phone. The Users screen compares it with the last one to see if something changed.
+### UserRepository.GetUsers
+Reads the list. The `CASE` works out the status: Locked, Disabled, Active (online now) or Inactive. An Admin does not get the Superadmin. The search looks in username, name, contact number and role. The order is Superadmin, Admins, Cashiers, then by name.
+### UserRepository.GetCounts
+Counts the users per role, the locked ones and the ones online, in one question to the database.
+### UserRepository.GetRole
+Reads someone's role again, straight from the database. Empty means the user was deleted.
+### UserRepository.GetUserForEdit
+Reads one user for the Edit window. The password is not read, so it can never be shown.
+### UserRepository.GetPhoto
+Reads the photo. It is read separately because pictures are big.
+### UserRepository.FindSameContact
+Makes sure one mobile number or email never belongs to two accounts. It compares the numbers the clean way (`DuplicateRules`), so 0917-123-4567 and +63 917 123 4567 are the same. When editing, a value the person already had is not checked again.
+### UserRepository.OtherUserHas
+Looks for another user with the same number or email. It gives the name of that user, but only if you are allowed to see that account.
+### UserRepository.CreateUser
+Adds a user.
+1. Only Admin or Cashier is accepted.
+2. The mobile number and email must be free.
+3. The password is turned into a hash. The password itself is never saved.
+4. The limit check and the insert are ONE command, so two laptops cannot add an 11th cashier at the same moment.
+Error 1062 from MySQL means the username is already taken.
+### UserRepository.UpdateUser
+Saves the changes of a user. The `WHERE` also guards the rules: nobody can become or stop being the Superadmin here, and a role change must stay within the limits. The photo is only sent when it changed.
+### UserRepository.SetPassword
+Saves the hash of a new password, and clears the wrong tries and the waiting time.
+### UserRepository.SetActive
+Turns an account on or off. `role <> 'superadmin'` means the Superadmin can never be disabled.
+### UserRepository.Unlock
+Clears the lock, the waiting time and the count of wrong passwords.
+### UserRepository.DeleteUser
+Deletes the user, never the Superadmin. Their own shortcut keys are deleted too.
+### PhotoHelper.ToAvatarBytes
+Makes a picture ready to save: cuts the middle square out, makes it 256 x 256 pixels and saves it as JPEG. Files over 15 MB are refused. This keeps the database small.
+### PhotoHelper.FromBytes
+Turns the saved bytes back into a picture.

@@ -1,0 +1,43 @@
+<h1>Loss Report</h1>
+<p class="lead">The receipts where the customer paid less than the items cost the shop.</p>
+<h2>What it is for</h2>
+<p>If a bag cost the shop ₱250 and it was sold for ₱230, the shop lost ₱20. This report finds those sales.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>Reports &gt; Loss Report.</td></tr>
+<tr><td>Who can open it?</td><td>The Superadmin always. An Admin can, unless it was turned off. A Cashier cannot, unless the Superadmin allows it.</td></tr>
+<tr><td>What is NOT in it?</td><td>Lost or damaged items. Those are stock corrections and are in the <a href="#inventory-report">Inventory Report</a>.</td></tr></table>
+<h2>The screen</h2>
+<picture file="loss_report.png" caption="The Loss Report, Summary tab." />
+<p>The days, the date button, the search and the save and print buttons work the same on every report. They are explained in <a href="#inventory-report">Inventory Report</a>.</p>
+<table><tr><th>Card or tab</th><th>What it shows</th></tr>
+<tr><td>Sales below cost card</td><td>How many receipts had a total below the cost of their items. Red when there is one.</td></tr>
+<tr><td>Total loss card</td><td>Cost − sale total for each of those receipts, added up. The <b>?</b> shows each one.</td></tr>
+<tr><td>Biggest loss on one sale card</td><td>The worst receipt. On the second tab it is called Biggest single loss.</td></tr>
+<tr><td>Cost of those items card</td><td>What the items on those receipts cost the shop (second tab).</td></tr>
+<tr><td>Summary tab (loss report)</td><td>The ten biggest losses.</td></tr>
+<tr><td>Below cost sales tab</td><td>All of them, biggest first. Double-click a line to see the receipt.</td></tr></table>
+<h2>Step by step</h2>
+<h3>Find out why a sale was a loss</h3>
+<ol><li>Open the <b>Below cost sales</b> tab.</li><li>Double-click the receipt.</li><li>Look for a DISCOUNT or SPECIAL PRICE line. If there is none, the selling price itself is too low. Change it in <a href="#inventory">Inventory</a>.</li></ol>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>No sale total was below the cost of its items in this period.</td><td>Good news: no sale was a loss.</td><td>Nothing.</td></tr></table>
+<p>The messages about loading, saving and printing are in <a href="#inventory-report">Inventory Report</a>.</p>
+<h2>Behind the screen</h2>
+<p>For every receipt the report adds <b>quantity × cost</b> of its items and compares it with the receipt's total. The cost was saved when the item was sold. It comes from the oldest delivery that still had stock: first in, first out, called FIFO.</p>
+<h2>Questions and answers</h2>
+<h3>Do points make a sale a loss?</h3>
+<p>No. Points count as payment, so they stay in the total.</p>
+<h3>One item was sold below cost, but the receipt is not here. Why?</h3>
+<p>The report looks at the whole receipt. If the other items earned enough, the receipt as a whole was not a loss.</p>
+<h3>Is this the profit of the shop?</h3>
+<p>No. Profit is in the <a href="#sales-report">Sales Report</a>. This report only shows the bad receipts.</p>
+<h2>The code</h2>
+<h3>How it works</h3>
+<ol><li><code>LossReportForm</code> inherits the shared report screen.</li><li><code>BuildDoc</code> chooses <code>BelowCostSummary</code> or <code>BelowCost</code> in the module <code>LossData</code>.</li><li><code>BelowCostCalc</code> writes the calculation behind the <b>?</b>.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/Reports/LossReportForm.vb"></div>
+<h3>Shared code that this report also uses</h3>
+<table><tr><th>File</th><th>What it is used for</th></tr>
+<tr><td><a href="#file/Forms/Reports/ReportFormBase.vb">Forms/Reports/ReportFormBase.vb</a></td><td>The whole screen</td></tr>
+<tr><td><a href="#file/Modules/ReportData.vb@BelowCost">Modules/ReportData.vb</a></td><td>The module <code>LossData</code>, at the end of this file</td></tr></table>

@@ -1,0 +1,100 @@
+<h1>Customer Accounts</h1>
+<p class="lead">Customers with a loyalty card. Here you register them, print their card and see their points.</p>
+<h2>What it is for</h2>
+<p>A customer with a card earns points on every sale and can pay with them later. Customers without a card can still buy; they do not need to be here.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>File Maintenance &gt; Customer Accounts.</td></tr>
+<tr><td>Who can open it?</td><td>The Superadmin always. An Admin can, unless it was turned off. A Cashier cannot, unless the Superadmin allows it. A cashier can still scan cards in the POS.</td></tr>
+<tr><td>What is NOT done here?</td><td>You cannot type points. They only change through sales and voided sales in the <a href="#pos">POS</a> and the Sales Report.</td></tr></table>
+<h3>How points work</h3>
+<table><tr><th>Rule</th><th>Normal value</th></tr>
+<tr><td>Earning points</td><td>Every ₱200 is 1 point. Less than ₱200 gives a part of a point: ₱100 is 0.5 point, ₱500 is 2.5 points.</td></tr>
+<tr><td>Using points</td><td>1 point is worth ₱1.</td></tr>
+<tr><td>Earn or use</td><td>In one sale the customer earns points <b>or</b> pays with points.</td></tr>
+<tr><td>Points and discounts</td><td>Paying with points turns off a discount or special price on that sale.</td></tr></table>
+<h2>The screen</h2>
+<picture file="customers.png" caption="Customer Accounts. The card on the right shows the customer's loyalty card." />
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>Search name, number, card box</td><td>Finds customers by name, mobile number, card number or address. You can also scan the card into it.</td></tr>
+<tr><td>+ Add customer button</td><td>Opens an empty window for a new member.</td></tr>
+<tr><td>Members card</td><td>How many customers are registered.</td></tr>
+<tr><td>Points held card</td><td>The points of all customers together. This is what the shop still "owes" in points.</td></tr>
+<tr><td>New this month card</td><td>Customers added since the 1st of this month.</td></tr>
+<tr><td>CUSTOMER column</td><td>The name, with the card number under it.</td></tr>
+<tr><td>CONTACT column (customers)</td><td>The mobile number, with the address under it.</td></tr>
+<tr><td>POINTS column</td><td>The points the customer has now.</td></tr>
+<tr><td>LAST PURCHASE column</td><td>The date of the last sale, or "Never".</td></tr>
+<tr><td>SMS line</td><td>Shows if this PC has the text message modem, and how many messages are waiting.</td></tr></table>
+<h3>The card on the right</h3>
+<table><tr><th>Button or line</th><th>What it does</th></tr>
+<tr><td>View / print card button</td><td>Opens the loyalty card to print it or save it.</td></tr>
+<tr><td>Edit customer button</td><td>Changes the name, number or address. Double-clicking does the same.</td></tr>
+<tr><td>Delete customer button</td><td>Deletes the account and its points, after asking.</td></tr>
+<tr><td>POINTS EARNED / USED</td><td>All points earned and all points used since the start. Voided sales do not count.</td></tr>
+<tr><td>RECENT POINTS</td><td>The last 4 changes, with the balance after each.</td></tr></table>
+<h2>Step by step</h2>
+<h3>Add a customer</h3>
+<picture file="customer_add.png" caption="Add customer. All three boxes are required." />
+<ol><li>Click <b>+ Add customer</b>.</li><li>Type the name, the mobile number and the address.</li><li>Click <b>Add customer</b>. The system makes the card number by itself.</li><li>The loyalty card opens. Print it, or close the window and print later.</li></ol>
+<p>The customer also gets a welcome text message, when a PC with the modem is on.</p>
+<h3>Print or save a loyalty card</h3>
+<picture file="customer_card.png" caption="Back and front of the loyalty card, each the size of a debit card." />
+<ol><li>Click the customer, then <b>View / print card</b>.</li><li>Click <b>Print card</b> for a normal printer (not the receipt printer), or <b>Save as PDF</b> for a file. You can also choose PNG, a picture.</li><li>Cut on the corner marks, fold once on the dotted line, then laminate.</li></ol>
+<p class="warn"><b>Print at 100%.</b> If the printer window asks, choose "Actual size". Otherwise the card comes out too small.</p>
+<h3>A lost card</h3>
+<ol><li>Search the customer by name or number.</li><li>Print the card again. The number and the points stay the same.</li></ol>
+<h3>Delete a customer</h3>
+<ol><li>Click the customer, then <b>Delete customer</b>, and answer Yes. The points are lost. Past sales keep the name.</li></ol>
+<h2>What you can type</h2>
+<table><tr><th>Box</th><th>Required</th><th>Allowed</th><th>Limits</th></tr>
+<tr><td>Customer name</td><td>Yes</td><td>Letters, spaces, ' . and -</td><td>At least 2 letters, up to 60 characters.</td></tr>
+<tr><td>Mobile number (for text messages)</td><td>Yes</td><td>Numbers only</td><td>11 digits starting with 09. One number is one customer.</td></tr>
+<tr><td>Address (customer)</td><td>Yes</td><td>Letters, numbers and . , # ' / ( ) &amp; - + : ;</td><td>2 to 150 characters.</td></tr></table>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>Customer name is required. / Mobile number is required. / Address is required.</td><td>A box is empty.</td><td>Fill it in.</td></tr>
+<tr><td>Mobile number must be 11 digits starting with 09, for example 09171234567.</td><td>A digit is missing.</td><td>Type all 11 digits.</td></tr>
+<tr><td>This mobile number already belongs to ... . One number is one customer.</td><td>The customer may already have an account.</td><td>Search that name. Use the account that is there.</td></tr>
+<tr><td>There is already a customer named ... Is this a different person with the same name?</td><td>Someone has exactly this name. The number in the message is theirs.</td><td>Yes saves a second person. No goes back.</td></tr>
+<tr><td>Not saved: this customer already has an account.</td><td>You answered No to the question above.</td><td>Close the window and use the old account.</td></tr>
+<tr><td>Delete the account of ...? / This customer still has ... points that will be lost.</td><td>The system asks before it deletes.</td><td>Yes deletes for good. No keeps the account.</td></tr>
+<tr><td>Saved: ...</td><td>The card was saved. The message shows where.</td><td>Open the file to print it.</td></tr>
+<tr><td>Sent to the printer. Cut on the corner marks, fold once, then laminate.</td><td>The card is printing.</td><td>Follow the message.</td></tr>
+<tr><td>This customer no longer exists.</td><td>Someone deleted it on another laptop.</td><td>Close the window.</td></tr>
+<tr><td>Could not load the customers: ... / Could not save the file: ...</td><td>No connection to the main PC, or the file is open in another program.</td><td>Check the network, or close the file and save again.</td></tr></table>
+<h2>Behind the screen</h2>
+<h3>What is saved</h3>
+<table><tr><th>Table</th><th>What it keeps</th></tr>
+<tr><td>customers</td><td>Name, number, address, card number, the points now (<code>points_balance</code>) and the last purchase</td></tr>
+<tr><td>points_ledger</td><td>Every change of points: earned, used or adjusted, how many, the balance after it, and which sale</td></tr>
+<tr><td>sms_queue</td><td>Text messages that are waiting or sent</td></tr></table>
+<h3>What is written in the Audit Trail</h3>
+<p>Adding, editing and deleting a customer, and saving or printing a card.</p>
+<h2>Questions and answers</h2>
+<h3>Why is the barcode on the card different from a product?</h3>
+<p>Card numbers start with 21 and product barcodes of the system with 20. So a card and a product can never have the same code.</p>
+<h3>Can someone copy a card?</h3>
+<p>The barcode can be copied, but the cashier sees the name and number on the screen. The points are in the database, not on the card.</p>
+<h3>Can an Admin add points by hand?</h3>
+<p>No. Points only come from sales, so each point can be traced to a receipt.</p>
+<h3>What happens to the points when a sale is voided?</h3>
+<p>Points that were earned are taken back, and points that were used are given back.</p>
+<h3>Why do you need the mobile number?</h3>
+<p>The thank-you message with the points goes there, and the cashier can find a customer by it when the card is at home.</p>
+<h3>What about privacy?</h3>
+<p>Only the name, number and address are kept, and only people with access to this screen see the list. An account can be deleted when the customer asks.</p>
+<h2>The code</h2>
+<h3>What happens when you add a customer</h3>
+<ol><li><code>OnAdd</code> in CustomersForm.vb opens the window.</li><li><code>OnSave</code> in CustomerDialogs.vb checks the boxes, the number and the name.</li><li><code>Create</code> in CustomerData.vb saves the customer and makes the card number in one transaction.</li><li><code>SendWelcome</code> puts the text message in line.</li><li><code>CardDialog</code> opens with the new card, drawn by CardRenderer.vb.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/Process/CustomersForm.vb"></div>
+<div data-file="Forms/Process/CustomerDialogs.vb"></div>
+<div data-file="Modules/CustomerData.vb"></div>
+<div data-file="Controls/CardRenderer.vb"></div>
+<h3>Shared code that Customer Accounts also uses</h3>
+<table><tr><th>File</th><th>What it is used for</th></tr>
+<tr><td><a href="#file/Forms/Process/LoyaltyDialogs.vb">Forms/Process/LoyaltyDialogs.vb</a></td><td>Scanning the card in the POS</td></tr>
+<tr><td><a href="#file/Modules/ProductData.vb@CardNumber">Modules/ProductData.vb</a></td><td>Making the card number</td></tr>
+<tr><td><a href="#file/Controls/Code128.vb">Controls/Code128.vb</a></td><td>The bars of the barcode</td></tr>
+<tr><td><a href="#file/Modules/SmsService.vb">Modules/SmsService.vb</a></td><td>The text messages</td></tr>
+<tr><td><a href="#file/Modules/DuplicateRules.vb">Modules/DuplicateRules.vb</a></td><td>Seeing that two numbers are the same</td></tr></table>

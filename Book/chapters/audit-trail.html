@@ -1,0 +1,63 @@
+<h1>Audit Trail</h1>
+<p class="lead">The diary of the system. Who did what, when, and on which computer. Nobody can change or delete a line.</p>
+<h2>What it is for</h2>
+<p>A price changed and nobody knows why? Look here. The system writes a line by itself each time someone does something.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>Utilities &gt; Audit Trail, or <kbd>Alt</kbd> + <kbd>T</kbd>.</td></tr>
+<tr><td>Who can open it?</td><td>Only the Superadmin. It cannot be given to others.</td></tr>
+<tr><td>What is NOT done here?</td><td>You can only look, print and save. There is no edit and no delete.</td></tr></table>
+<h2>The screen</h2>
+<picture file="audit_trail.png" caption="The activity log, newest first." />
+<p>The dates, search, Print, Save PDF and Save Excel work like in all reports. See <a href="#inventory-report">Inventory Report</a>.</p>
+<h3>The numbers at the top</h3>
+<table><tr><th>Card</th><th>What it counts</th></tr>
+<tr><td>Actions recorded</td><td>All lines in this period.</td></tr>
+<tr><td>People active</td><td>How many accounts did something.</td></tr>
+<tr><td>Logins (audit)</td><td>How many times someone logged in.</td></tr>
+<tr><td>Failed logins</td><td>Wrong username or password. Red when there are any.</td></tr>
+<tr><td>Deletions</td><td>Deleted records. Red when there are any.</td></tr>
+<tr><td>Price overrides</td><td>Special prices, price changes and refused special prices.</td></tr></table>
+<h3>The three views</h3>
+<table><tr><th>View</th><th>What it shows</th></tr>
+<tr><td>Activity log view</td><td>Every line: date, person, role, action, type, module, details and PC.</td></tr>
+<tr><td>Summary view (audit)</td><td>How often each action happened, with charts.</td></tr>
+<tr><td>By person view</td><td>How much each person did: logins, sales, changes and deletions.</td></tr></table>
+<h3>The types</h3>
+<table><tr><th>Type</th><th>What is in it</th></tr>
+<tr><td>Access type</td><td>Logging in and out, passwords, users turned on or off, permissions.</td></tr>
+<tr><td>Sales type</td><td>Sales, points, reprints and loyalty cards.</td></tr>
+<tr><td>Prices type</td><td>Special prices and price changes.</td></tr>
+<tr><td>Changes type</td><td>Records added, edited or deleted, and deliveries sent.</td></tr>
+<tr><td>Screens type</td><td>Screens that were opened.</td></tr>
+<tr><td>Reports type</td><td>Reports and barcodes that were printed or saved.</td></tr>
+<tr><td>System type</td><td>Backups, restores, resets and device tests.</td></tr>
+<tr><td>Other type</td><td>Everything else.</td></tr></table>
+<h2>Step by step</h2>
+<h3>Find out who changed a price</h3>
+<ol><li>Choose the day, week, month or year.</li><li>Type the name of the product in the search box.</li><li>Read the line: it says the old price, the new price and the person.</li></ol>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>Nothing was recorded in this period.</td><td>Nobody used the system then.</td><td>Choose another period.</td></tr>
+<tr><td>Showing the latest ... records of this period. Choose a shorter period or search to narrow it down.</td><td>The list stops at 3,000 lines so it stays fast. The numbers at the top count all of them.</td><td>Choose a shorter period.</td></tr></table>
+<h2>Behind the screen</h2>
+<p>The lines are in the table <code>audit_trail</code>. New lines appear by themselves. They are never deleted by themselves, only by a <a href="#database-settings">system reset</a> that clears the activity logs, and that makes a backup first.</p>
+<h2>Questions and answers</h2>
+<h3>Can an Admin hide something?</h3>
+<p>Not in the system. An Admin cannot open this screen, and there is no button to delete a line.</p>
+<h3>Are passwords in here?</h3>
+<p>No. Only that a password was changed or was wrong.</p>
+<h3>What does "(system)" mean?</h3>
+<p>Nobody was logged in when it happened.</p>
+<h3>Is the phone app in here too?</h3>
+<p>Yes. What people do on the phone is written in the same table.</p>
+<h2>The code</h2>
+<h3>How a line gets here</h3>
+<ol><li>Any screen calls <code>AuditLog.Write("EDIT", "Products", "…")</code>.</li><li>It adds the person and the computer name and saves the line.</li><li><code>ChangeSignal</code> tells the other laptops.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/SystemUtilities/AuditTrailForm.vb"></div>
+<div data-file="Modules/AuditData.vb"></div>
+<div data-file="Modules/AuditLog.vb"></div>
+<h3>Shared code that the Audit Trail also uses</h3>
+<table><tr><th>File</th><th>What it is used for</th></tr>
+<tr><td><a href="#file/Modules/ReportModel.vb">Modules/ReportModel.vb</a></td><td>The parts of a report: numbers, charts and table</td></tr>
+<tr><td><a href="#file/Modules/ReportExport.vb">Modules/ReportExport.vb</a></td><td>PDF, Excel and printing</td></tr></table>

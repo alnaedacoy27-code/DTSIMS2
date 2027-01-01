@@ -1,0 +1,376 @@
+## Forms/Settings/VatForm.vb
+The VAT screen: the rate in big letters, the box to change it, and an example. At the bottom is `VatLimitDialog`, the window where the Superadmin raises the highest rate that is allowed.
+
+### VatForm.New
+Builds the two cards. The button "Unlock a higher limit" is only visible for the Superadmin. Enter in the box works like the button Update VAT.
+### VatForm.Middle
+Gives a line of text its place, font and color, in the middle of the card. Used for every text here.
+### VatForm.PlaceParts
+Puts the box and its button next to each other in the middle, and under it the limit with its button.
+### VatForm.PlaceCards
+Keeps both cards in the middle when the window gets bigger or smaller.
+### VatForm.ShowLimit
+Writes the highest allowed rate above the box and under it. The box then refuses anything higher.
+### VatForm.ShowExample
+Writes the example for a price of 112 pesos: how much of it is the item and how much is VAT.
+### VatForm.OnLimit
+Runs when you click "Unlock a higher limit". Opens the window `VatLimitDialog`. After it, a line says that only the limit changed, not the rate.
+### VatForm.WatchedTables
+The screen reloads when `vat_rates` or `settings` changes on another laptop.
+### VatForm.RefreshData
+The live refresh: reads the rate again.
+### VatForm.OnLoad
+Reads the rate when the screen opens.
+### VatForm.OnCardPaint
+Draws the thin line under the big number.
+### VatForm.LoadVat
+Reads the limit and the active rate. When there is no rate yet, it shows "Not set" and the button becomes "Set VAT".
+### VatForm.OnUpdate
+Enter was pressed in the box. It calls the same code as the button.
+### VatForm.OnUpdate#2
+Saves a new rate.
+1. `InputField.CheckAll` checks the number (0 to the limit).
+2. Stops when it is the same as now.
+3. Asks "Change the VAT rate from … to …?".
+4. Saves it with `VatRepository`, writes the Audit Trail and shows the new rate.
+### VatLimitDialog.New
+Builds the window with the new limit, the password and two buttons.
+### VatLimitDialog.OnShown
+Puts the cursor in the first box.
+### VatLimitDialog.OnSave
+Saves the new limit.
+1. Checks the number with `VatRules.MaxProblem` (12 to 30, and not below the rate in use).
+2. Checks the Superadmin's password. After 3 wrong ones the window closes.
+3. Saves with `SetMaxVat` and writes it in the Audit Trail.
+
+## Modules/VatRules.vb
+The rules for VAT, without the database, so they can be tested. The normal highest rate is 12%. It can be unlocked up to 30%.
+
+### VatRules.MaxFromSetting
+Turns the saved text into the limit. If nothing or nonsense is saved, the limit is 12.
+### VatRules.MaxProblem
+Says why a new limit is not allowed, or gives an empty text when it is fine.
+### VatRules.VatInside
+How much VAT is inside a price that already has it: `price × rate ÷ (100 + rate)`. For ₱112 at 12% that is ₱12. Rounded to centavos.
+
+## Forms/Settings/StockThresholdForm.vb
+The Stock Threshold screen. You choose an item and type at which number the system must warn.
+
+### StockThresholdForm.GuideSteps
+The helper tips of this screen.
+### StockThresholdForm.New
+Builds the screen: header, category list, table and the card on the right.
+### StockThresholdForm.WatchedTables
+The screen reloads when products or categories change.
+### StockThresholdForm.RefreshData
+The live refresh. What you were typing stays, because it keeps the same item.
+### StockThresholdForm.BuildBar
+Makes the category list above the table.
+### StockThresholdForm.BuildGrid
+Builds the table: ITEM, SIZE, IN STOCK, WARN AT.
+### StockThresholdForm.BuildDetails
+Builds the card on the right: name, stock, the box, the tick box for all sizes and Save. The box allows 0 to 999,999.
+### StockThresholdForm.OnLoad
+Loads the categories and the products.
+### StockThresholdForm.CurrentCategoryId
+The number of the chosen category, or 0 for all.
+### StockThresholdForm.LoadCategories
+Fills the category list and keeps the one that was chosen.
+### StockThresholdForm.OnCategoryChanged
+Another category was chosen: loads the products again.
+### StockThresholdForm.LoadProducts
+Loads the products for the search and the category. Then it goes back to the same item and the same place in the list.
+### StockThresholdForm.OnCellPainting
+Draws the item name with its category in small letters under it.
+### StockThresholdForm.OnCellFormatting
+Shows "not set" when the warning is 0, and "-" when there is no size. Kilos are shown with "kg".
+### StockThresholdForm.ShowDetails
+Shows the chosen item on the right. An item sold by the kilo may have decimals, a piece may not.
+### StockThresholdForm.OnSave
+Enter was pressed in the box. It calls the same code as the button.
+### StockThresholdForm.OnSave#2
+Checks the number, saves it and says at which number the warning appears. With 0 the warning is off.
+### DeliveryHelpers.SaveThreshold
+Saves the warning level, for one size or for all sizes, and writes it in the Audit Trail. The name of the module is old; it only does this.
+
+## Forms/Settings/TextSizeForm.vb
+The Text Size screen. `SizeOption` is one of the three cards you can click.
+
+### SizeOption.New
+Makes one card. The `SetStyle` line lets the code draw it without blinking.
+### SizeOption.OnMouseEnter
+The mouse is on the card: draw it a little darker.
+### SizeOption.OnMouseLeave
+The mouse left: draw it normal again.
+### SizeOption.OnPaint
+Draws the card: a rounded box with the name and a short text, in that size. The chosen one has a maroon line.
+### TextSizeForm.New
+Builds the three cards, the preview and the button "Apply and restart".
+### TextSizeForm.OnOptionClick
+Chooses a size. Nothing is saved yet.
+### TextSizeForm.UpdateSelection
+Shows the preview in the chosen size. The button only works when it is another size than now.
+### TextSizeForm.SetOwnFont
+Gives a text a new font and throws the old one away, so the memory does not fill up.
+### TextSizeForm.OnApply
+Asks if you are sure, saves the size on this computer, writes the Audit Trail and restarts the system.
+### TextSizeForm.Dispose
+Cleans up the fonts of the preview when the screen closes.
+
+## Modules/TextSize.vb
+Remembers the text size of this computer. It is in the file `devices.cfg` of the Windows user, not in the database, because every laptop has its own screen.
+
+### TextSize.ScaleFor
+How many times bigger everything is: Default 1.12, Medium 1.26, Large 1.4.
+### TextSize.Current
+The size in use. An unknown text counts as Default.
+### TextSize.CurrentScale
+The same, as a number. The whole look of the system uses it, see `Theme.S`.
+### TextSize.Save
+Saves the size in the file of this computer.
+
+## Forms/Settings/ShortcutKeysForm.vb
+The Shortcut Keys screen, and `ShortcutCaptureDialog`: the small window that waits for the keys you press.
+
+### ShortcutKeysForm.GuideSteps
+The helper tip of this screen.
+### ShortcutKeysForm.New
+Builds the screen. It also listens to `ShortcutKeys.Changed`, so the list is right when a key changes somewhere else.
+### ShortcutKeysForm.BuildGrid
+Builds the table: SCREEN, YOUR KEY, STANDARD KEY. A double-click works like Change key.
+### ShortcutKeysForm.BuildDetails
+Builds the card on the right with the buttons Change key, Reset to standard and Remove key.
+### ShortcutKeysForm.OnLoad
+Loads the list.
+### ShortcutKeysForm.OnKeysChanged
+A key was changed: loads the list again.
+### ShortcutKeysForm.KeyText
+The key as text, or "no key".
+### ShortcutKeysForm.LoadList
+Makes the list. It shows only screens that this person may open. The two POS keys are there only for who can open the POS.
+### ShortcutKeysForm.OnCellPainting
+Draws the name of the screen with its group under it.
+### ShortcutKeysForm.OnCellFormatting
+Gives a key that you changed another color than a standard key.
+### ShortcutKeysForm.ShowDetails
+Shows the chosen screen on the right. "Reset to standard" works only when the key is not the standard one.
+### ShortcutKeysForm.ShowResult
+Writes a message at the bottom of the card, red for an error.
+### ShortcutKeysForm.OnChange
+Opens the window that waits for the keys, then saves them.
+### ShortcutKeysForm.OnReset
+Gives the standard key back. If another screen uses it now, it asks first.
+### ShortcutKeysForm.OnRemove
+Takes the key away, so the screen has none.
+### ShortcutKeysForm.Apply
+Saves a key, loads the list and says what happened.
+### ShortcutKeysForm.OnResetAll
+Asks, then puts all your keys back to standard.
+### ShortcutKeysForm.Dispose
+Stops listening when the screen closes.
+### ShortcutCaptureDialog.New
+Builds the window. `KeyPreview = True` means: the window gets every key first.
+### ShortcutCaptureDialog.ProcessCmdKey
+Runs for every key. Esc closes, Enter saves, Tab moves. Every other key is a try for the new shortcut.
+### ShortcutCaptureDialog.TryKeys
+Shows the keys you hold, like "Ctrl+ ...". When a full key is pressed it asks `ShortcutRules.WhyNotAllowed`, and says if it is free, already yours, or used by another screen.
+### ShortcutCaptureDialog.OnSave
+Closes the window with OK. The screen behind it does the saving.
+### ShortcutCaptureDialog.WndProc
+Ignores a Windows message. Without this, letting go of Alt would jump to a menu that does not exist.
+
+## Modules/ShortcutRules.vb
+The rules for shortcut keys, without the database: the list of actions, keys as text, and which keys are not allowed.
+
+### ShortcutAction.New
+Makes one action: its key name, group, title and standard key.
+### ShortcutRules.Actions
+The full list: Home, all screens in menu order, and the two POS keys (F4 for a box, F8 for the cash drawer).
+### ShortcutRules.Defaults
+The standard key of each action.
+### ShortcutRules.Format
+Turns keys into text, like "Alt+P".
+### ShortcutRules.Parse
+The other way: text into keys. Gives "no key" when it does not understand it.
+### ShortcutRules.KeyName
+The name of one key. Empty for a key that cannot be a shortcut.
+### ShortcutRules.KeyFromName
+The other way: a name into a key.
+### ShortcutRules.IsModifierOnly
+True while you only hold Ctrl, Shift or Alt.
+### ShortcutRules.WhyNotAllowed
+Says why a key cannot be used. Letters and numbers alone are needed for typing, so they need Ctrl or Alt.
+### ShortcutRules.ReservedReason
+Keys that already do something, like Ctrl+C for Copy and Alt+F4 for closing.
+### ShortcutRules.Resolve
+Makes the final list for one person: the standard keys, with their own changes on top. If two actions end up with the same key, only the first keeps it.
+### ShortcutRules.UsedBy
+Which action has this key now.
+### ShortcutRules.StoredText
+What must be saved. A standard key is not saved at all.
+### ShortcutRules.TitleOf
+The title of an action, for messages.
+
+## Modules/ShortcutData.vb
+Saves the shortcut keys in the table `settings`, one line for each changed key. `ShortcutRepository` talks to the database, `ShortcutKeys` keeps the keys of the logged-in person in memory.
+
+### ShortcutRepository.Prefix
+The start of the setting name, like `shortcut.5.` for user 5.
+### ShortcutRepository.Load
+Reads the changed keys of one person.
+### ShortcutRepository.Save
+Saves one key. For the standard key it deletes the line.
+### ShortcutRepository.ResetAll
+Deletes all lines of this person.
+### ShortcutKeys.Load
+Reads the keys at login. If the database is not there, someone new gets the standard keys.
+### ShortcutKeys.Current
+A copy of all keys. `SyncLock` stops two threads from using the list at the same time.
+### ShortcutKeys.KeyFor
+The key of one action.
+### ShortcutKeys.ActionFor
+Which screen this key opens. The main window asks this at every key press.
+### ShortcutKeys.Assign
+Gives an action a key, takes it from the other one when needed, writes the Audit Trail and reloads.
+### ShortcutKeys.ResetOne
+One action back to its standard key.
+### ShortcutKeys.ResetAll
+All keys back to standard.
+
+## Forms/Settings/HelperTipsForm.vb
+The Helper Tips screen: one big switch for everything, and a switch for each screen.
+
+### HelperTipsForm.New
+Builds the switches. It shows only the screens that have tips and that this person may open.
+### HelperTipsForm.LayoutCard
+Places the switches in two columns, or one when the window is small.
+### HelperTipsForm.ShowState
+Puts every switch in the right position. When the big switch is off, the others cannot be clicked.
+### HelperTipsForm.Save
+Does one change, shows a message if it failed, and shows the switches again.
+### HelperTipsForm.OnMain
+The big switch: all tips on or off.
+### HelperTipsForm.OnOne
+The switch of one screen.
+### HelperTipsForm.OnShowAll
+"Show all again": every screen shows its tips again.
+
+## Modules/HelperTips.vb
+Remembers which tips this computer shows. `HelperTipsRules` has the rules, `HelperTips` reads and writes the file `devices.cfg`.
+
+### HelperTipsRules.Parse
+Turns the saved text "inventory,pos" into a list, and leaves out names that do not exist.
+### HelperTipsRules.Change
+Adds a screen to the hidden list, or takes it out.
+### HelperTipsRules.IsTyping
+True for a key that types something. The tips use it to know if Enter belongs to your typing or to the scanner.
+### HelperTipsRules.IsOn
+Tips are on, unless "off" was saved. So a new computer shows them.
+### HelperTips.IsOn
+Are the tips on, on this computer?
+### HelperTips.SetOn
+Saves the big switch.
+### HelperTips.IsHidden
+Did someone choose "Don't show this again" for this screen?
+### HelperTips.SetHidden
+Hides or shows the tips of one screen.
+### HelperTips.ShowAll
+Empties the hidden list.
+
+## Controls/GuideTour.vb
+The helper tips themselves. `GuideStep` is one tip, `GuideTour` walks through them, `GuideWindow` is a window that never takes the keyboard, and `GuideBubble` is the white bubble with the text.
+
+### IGuidedScreen.GuideSteps
+Every screen with tips must have this function. It gives the list of tips.
+### IGuidedScreen.Target
+The button, box or list the tip points to.
+### IGuidedScreen.CanShow
+False when that place is hidden or the list is empty. Then the tip is skipped.
+### IGuidedScreen.BringIntoView
+Scrolls so the place can be seen.
+### IGuidedScreen.ScreenRect
+Where the place is on the monitor, only the part you can see.
+### GuideTour.Begin
+Called when a screen opens. Does nothing when the tips are off or hidden.
+### GuideTour.ShowMore
+More of the screen became visible, like an opened delivery. Shows the tips that were not shown yet.
+### GuideTour.Close
+Stops the tips.
+### GuideTour.New
+Prepares the three windows (dark layer, maroon frame, bubble) and a timer that runs about 8 times a second.
+### GuideTour.OnScreenDisposed
+The screen was closed: the tips stop.
+### GuideTour.OnTick
+The timer. Waits a moment until the list is loaded, hides the tips while another window is open, and moves them with the main window.
+### GuideTour.StillFits
+Is this tip still useful? After you added the first supplier, "Add a supplier" is not.
+### GuideTour.NextStep
+The first tip that was not shown yet.
+### GuideTour.ShowNext
+Shows the next tip. When there is none left, it hides everything.
+### GuideTour.Place
+Puts the dark layer, the frame and the bubble in place.
+### GuideTour.LocalTo
+Changes a place on the monitor into a place inside a window.
+### GuideTour.HideWindows
+Hides the three windows.
+### GuideTour.OnNext
+Next was clicked.
+### GuideTour.OnHideForever
+"Don't show this again" was clicked. Saves it for this screen and this computer.
+### GuideTour.Finish
+Stops everything and cleans up.
+### GuideTour.PreFilterMessage
+Looks at every key before the system gets it. Enter presses Next, Esc skips. If you just typed or scanned something, Enter goes to the screen instead.
+### GuideTour.EnterIsForTheScreen
+True when a menu or list is open. Then Enter must not press Next.
+### GuideWindow.New
+Makes a window without a border that is not in the taskbar.
+### GuideWindow.ShowWithoutActivation
+Tells Windows not to give this window the keyboard.
+### GuideWindow.CreateParams
+The same wish in the settings Windows reads when it makes the window.
+### GuideWindow.CutHole
+Cuts a hole in the dark layer. You see the button through it and can click it.
+### GuideWindow.SetRegion
+Gives the window its shape and throws the old shape away.
+### GuideWindow.WndProc
+Even a click on this window does not take the keyboard, so the scanner keeps working.
+### GuideBubble.Side
+On which side of the place the bubble is.
+### GuideBubble.New
+Prepares the bubble to draw itself.
+### GuideBubble.Arrow
+The size of the small arrow.
+### GuideBubble.Pad
+The space between the edge and the text.
+### GuideBubble.SetTip
+Puts a title and text in the bubble and measures how big it must be.
+### GuideBubble.TextHeight
+How high a text is at this width.
+### GuideBubble.ButtonHeight
+How high the buttons are.
+### GuideBubble.PlaceNear
+Finds room for the bubble: under the place, else above, right or left of it. If nothing fits, it goes in the middle.
+### GuideBubble.CardRect
+The white part without the arrow.
+### GuideBubble.Shape
+The outline: a rounded box with its arrow.
+### GuideBubble.ButtonText
+Next (or Done at the last tip), Skip, Don't show this again.
+### GuideBubble.ButtonRect
+Where each button is. At the last tip there is no Skip.
+### GuideBubble.ButtonAt
+Which button is under the mouse.
+### GuideBubble.OnMouseMove
+Shows a hand when the mouse is on a button.
+### GuideBubble.OnMouseLeave
+The mouse left the bubble.
+### GuideBubble.OnMouseDown
+Remembers on which button the click began.
+### GuideBubble.OnMouseUp
+It is a click only when the mouse is let go on the same button.
+### GuideBubble.Press
+Does what the button says.
+### GuideBubble.OnPaint
+Draws the title, the text and the buttons. They are drawn and are no real buttons, because a real button would take the keyboard away from the scanner.

@@ -33,7 +33,7 @@ Public Module ModuleCatalog
     ''' appears in Settings > Permission Maintenance. Switching it also switches the modules the app uses.
     ''' </summary>
     Public ReadOnly MobileApp As New ModuleInfo(Permissions.MobileAppKey, "Mobile App", "Mobile App",
-                                                "Sign in to the phone app. Allowing it also allows Products and Delivery Management; turning it off removes both")
+                                                "Sign in to the phone app. Allowing it also allows Products, Delivery Management and Suppliers; turning it off removes them")
 
     Private Function BuildAll() As List(Of ModuleInfo)
         Dim l As New List(Of ModuleInfo)()

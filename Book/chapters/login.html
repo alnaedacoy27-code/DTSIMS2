@@ -1,0 +1,101 @@
+<h1>Logging in</h1>
+<p class="lead">How to get into the system, what to do when you forget your password, and what happens the very first time.</p>
+<h2>What it is for</h2>
+<p>Everyone has an own account. That is how the system knows what you may do and who did what.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>It opens by itself when you start the system.</td></tr>
+<tr><td>Who can open it?</td><td>Everyone with an account.</td></tr>
+<tr><td>What is NOT done here?</td><td>Making accounts and changing passwords. That is in <a href="#users">User Accounts</a>.</td></tr></table>
+<h2>The screen</h2>
+<picture file="login.png" caption="Type your username and password." />
+<table><tr><th>Button or box</th><th>What it does</th></tr>
+<tr><td>Username box (log in)</td><td>Your username. Big or small letters do not matter.</td></tr>
+<tr><td>Password box (log in)</td><td>Your password. Here big and small letters do matter.</td></tr>
+<tr><td>Show password check box</td><td>Shows what you type.</td></tr>
+<tr><td>Log in button</td><td>Opens the system. <kbd>Enter</kbd> does the same.</td></tr>
+<tr><td>Unlock with a code link</td><td>Only there when you must wait after too many wrong passwords.</td></tr>
+<tr><td>Server settings link</td><td>Tells this laptop where the database is.</td></tr>
+<tr><td>Exit link</td><td>Closes the system.</td></tr></table>
+<h2>Step by step</h2>
+<h3>Log in</h3>
+<ol><li>Type your username and password.</li><li>Click <b>Log in</b>.</li></ol>
+<h3>I must wait. How do I get in now?</h3>
+<picture file="unlock_code.png" caption="Get a code by text or email." />
+<ol><li>Click <b>Unlock with a code (text or email)</b>.</li><li>Click <b>Text me</b> or <b>Email me</b>.</li><li>Type the 6 numbers and click <b>Unlock</b>.</li><li>Log in again with your password.</li></ol>
+<p>The code works for 10 minutes. After 5 wrong tries, ask for a new one.</p>
+<h3>Connect a second laptop</h3>
+<picture file="server_settings.png" caption="Where is the database?" />
+<ol><li>Click <b>Server settings</b>.</li><li>In <b>Server</b>, type the name or IP address of the main laptop. On the main laptop itself it is <code>localhost</code>.</li><li>Click <b>Test connection</b>.</li><li>Click <b>Save and connect</b>.</li></ol>
+<h3>The very first time</h3>
+<picture file="first_setup.png" caption="Only when there is no Superadmin yet." />
+<ol><li>Type the full name, username and password of the owner.</li><li>Click <b>Create Superadmin</b>.</li><li>Log in.</li></ol>
+<h2>What you can type</h2>
+<table><tr><th>Box</th><th>Required</th><th>Allowed</th><th>Limits</th></tr>
+<tr><td>Username</td><td>Yes</td><td>Any text</td><td>30</td></tr>
+<tr><td>Password</td><td>Yes</td><td>Any text</td><td>64. A new password needs at least 8 characters with a letter and a number.</td></tr>
+<tr><td>Unlock code</td><td>Yes</td><td>Numbers</td><td>Exactly 6</td></tr>
+<tr><td>Server</td><td>Yes</td><td>A name or IP address</td><td>100</td></tr>
+<tr><td>Port (database)</td><td>Yes</td><td>Numbers</td><td>1 to 65535. Normally 3306.</td></tr>
+<tr><td>Database</td><td>Yes</td><td>Any text</td><td>64</td></tr>
+<tr><td>Database username</td><td>Yes</td><td>Any text</td><td>32</td></tr></table>
+<h3>How long do I wait?</h3>
+<table><tr><th>Wrong passwords in a row</th><th>You wait</th></tr>
+<tr><td>3</td><td>1 minute</td></tr><tr><td>6</td><td>5 minutes</td></tr><tr><td>9</td><td>10 minutes</td></tr><tr><td>12</td><td>30 minutes</td></tr><tr><td>15, 18, 21...</td><td>1 hour each time</td></tr></table>
+<p>The right password or an unlock code starts the count again.</p>
+<h2>Messages</h2>
+<h3>When you log in</h3>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>Enter your username and password.</td><td>A box is empty.</td><td>Fill in both.</td></tr>
+<tr><td>Invalid username or password.</td><td>One of the two is wrong. It does not say which one, for safety.</td><td>Try again. Check Caps Lock.</td></tr>
+<tr><td>Too many wrong passwords. Try again in ...</td><td>3 or more wrong passwords.</td><td>Wait, or use a code.</td></tr>
+<tr><td>This account is locked. Ask an administrator to unlock it.</td><td>An administrator locked it.</td><td>Ask them.</td></tr>
+<tr><td>This account is disabled.</td><td>It was turned off.</td><td>Ask the Superadmin.</td></tr>
+<tr><td>This account is already logged in on another computer: ...</td><td>One account works on one computer and one phone at the same time.</td><td>Yes logs the other computer off. What was not saved there is lost.</td></tr>
+<tr><td>DARWIN TRADING is already open on this computer with this account, in another window.</td><td>You opened the system twice.</td><td>Yes closes the other window.</td></tr>
+<tr><td>Cannot reach the database: ...</td><td>The main laptop is off, or the network is down.</td><td>Turn it on and check the Wi-Fi.</td></tr></table>
+<h3>Unlock code</h3>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>An unlock code was sent to your email. / An unlock code was sent by text to your number.</td><td>It is on its way.</td><td>Look at your phone or email.</td></tr>
+<tr><td>A code was sent this way less than 2 minutes ago.</td><td>You asked too soon.</td><td>Wait, or try the other way.</td></tr>
+<tr><td>There is no email address on this account. / There is no mobile number on this account.</td><td>It was never filled in.</td><td>Try the other way, or ask an administrator.</td></tr>
+<tr><td>Email is not set up in this system yet.</td><td>The shop has no email in <a href="#devices">Devices</a>.</td><td>Use Text me.</td></tr>
+<tr><td>Type the 6 digits from the text or email.</td><td>It is not 6 numbers.</td><td>Type all 6.</td></tr>
+<tr><td>That code is not right or has expired.</td><td>Wrong, older than 10 minutes, or 5 wrong tries.</td><td>Look again, or ask for a new one.</td></tr>
+<tr><td>Your account is unlocked. Log in again.</td><td>The code was right.</td><td>Log in.</td></tr></table>
+<h3>Database and first setup</h3>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>Enter the server name or IP address. / Enter the database name and the database username.</td><td>A box is empty.</td><td>Fill it in.</td></tr>
+<tr><td>The port must be a number from 1 to 65535 (normally 3306).</td><td>The port is not right.</td><td>Type 3306.</td></tr>
+<tr><td>Connected. The database is ready.</td><td>The test worked.</td><td>Click Save and connect.</td></tr>
+<tr><td>The two passwords do not match.</td><td>You typed something else the second time.</td><td>Type them again.</td></tr>
+<tr><td>A Superadmin account already exists.</td><td>Another laptop just made it.</td><td>Log in with that one.</td></tr></table>
+<h2>Behind the screen</h2>
+<p>Passwords are never saved as text. Only a hash is saved, and that cannot be turned back. Even the owner cannot read someone's password.</p>
+<p>Unlock codes are saved as a hash too, and are never written in the Audit Trail.</p>
+<h3>What is written in the Audit Trail</h3>
+<p>LOGIN, LOGIN_FAILED, LOGIN_CANCELLED, LOGOUT, UNLOCK_CODE_SENT, UNLOCK_CODE_FAILED, UNLOCK_CODE_WRONG and UNLOCKED_BY_CODE.</p>
+<h2>Questions and answers</h2>
+<h3>I forgot my password. What now?</h3>
+<p>Ask an administrator to give you a new one in <a href="#users">User Accounts</a>. An unlock code only ends the waiting. You still need your password.</p>
+<h3>Can the Superadmin be locked out?</h3>
+<p>No, never for good. Only the waiting time counts, like for everybody.</p>
+<h3>Does closing the system end the waiting?</h3>
+<p>No. It is saved in the database.</p>
+<h3>Why does the phone stay logged in when I log in on a computer?</h3>
+<p>One account can be on one computer and one phone together.</p>
+<h2>The code</h2>
+<h3>What happens when the system starts</h3>
+<ol><li><code>Program.Main</code> looks for the database.</li><li>Is there no Superadmin? Then the first setup opens.</li><li><code>LoginForm</code> asks who you are, and <code>AuthService.TryLogin</code> checks it.</li><li>The permissions are read and the main window opens.</li></ol>
+<h3>The files</h3>
+<div data-file="Program.vb"></div>
+<div data-file="Forms/System/LoginForm.vb"></div>
+<div data-file="Forms/System/AuthShellForm.vb"></div>
+<div data-file="Forms/System/UnlockCodeDialog.vb"></div>
+<div data-file="Forms/System/ConnectionSettingsForm.vb"></div>
+<div data-file="Forms/System/SetupSuperadminForm.vb"></div>
+<div data-file="Modules/AuthService.vb"></div>
+<div data-file="Modules/UnlockRules.vb"></div>
+<div data-file="Modules/UnlockService.vb"></div>
+<div data-file="Modules/PasswordHasher.vb"></div>
+<div data-file="Modules/ConnectionSettings.vb"></div>
+<div data-file="Modules/AppSession.vb"></div>

@@ -1,0 +1,112 @@
+<h1>Database Settings</h1>
+<p class="lead">Backups: copies of all records of the shop. Here you make them, go back to one, and clear the system for a fresh start.</p>
+<h2>What it is for</h2>
+<p>If the main PC breaks, everything is gone, unless there is a backup. The system makes one by itself every day. You can also make one yourself before something big.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>Settings &gt; Database Settings.</td></tr>
+<tr><td>Who can open it?</td><td>Only the Superadmin. It cannot be given to others.</td></tr>
+<tr><td>What is NOT done here?</td><td>The address of the main PC is on the <a href="#login">login screen</a>, under connection settings.</td></tr></table>
+<p class="warn">A backup file holds all records and the settings, also the saved email app password. Do not give it to others and do not put it where others can open it.</p>
+<h2>The screen</h2>
+<picture file="database_settings.png" caption="The tile Saved backups is chosen. The list shows those backups." />
+<h3>The two tiles</h3>
+<table><tr><th>Tile</th><th>What it shows</th></tr>
+<tr><td>Saved backups tile</td><td>Backups you made, and the ones the system made before a restore or a reset.</td></tr>
+<tr><td>Daily backups tile</td><td>Backups the system makes by itself, one each day. The newest 30 stay.</td></tr></table>
+<h3>With Saved backups open</h3>
+<table><tr><th>Button or box</th><th>What it does</th></tr>
+<tr><td>Note box (backup)</td><td>A short text to remember why you made it.</td></tr>
+<tr><td>Create backup button</td><td>Makes a backup now.</td></tr>
+<tr><td>Open folder button</td><td>Opens the folder in Windows.</td></tr>
+<tr><td>Change folder button</td><td>Chooses another folder for backups. Old files stay where they are.</td></tr></table>
+<h3>With Daily backups open</h3>
+<picture file="database_daily.png" caption="Daily backups: the switch, the computer that makes them, and the second copy." />
+<table><tr><th>Button or switch</th><th>What it does</th></tr>
+<tr><td>Daily backup switch</td><td>Turns the daily backup on or off.</td></tr>
+<tr><td>Use this computer button</td><td>Makes this computer do the daily backup. Choose the one that is open every day.</td></tr>
+<tr><td>Second copy... button</td><td>Chooses a USB drive or another folder for a copy of each daily backup.</td></tr>
+<tr><td>Stop second copy button</td><td>Stops it. Copies already made stay.</td></tr></table>
+<h3>Under the list</h3>
+<table><tr><th>Button</th><th>What it does</th></tr>
+<tr><td>Restore button</td><td>Goes back to the chosen backup. A double-click does the same.</td></tr>
+<tr><td>Restore from file... button</td><td>The same, with a file from another place, like a USB drive.</td></tr>
+<tr><td>Delete button (backup)</td><td>Moves the chosen backup to the Recycle Bin.</td></tr>
+<tr><td>Reset system... button</td><td>Clears records for a fresh start.</td></tr></table>
+<h2>Step by step</h2>
+<h3>The two steps of every action</h3>
+<picture file="security_check.png" caption="Step 1 is the password. Step 2 is a word to type." />
+<ol><li>Type your Superadmin password and click <b>Next</b>.</li><li>Type the word it asks for, in capital letters: BACKUP, RESTORE, DELETE or RESET.</li><li>Click the last button.</li></ol>
+<p>The word is there so that nobody does this by accident.</p>
+<h3>Make a backup</h3>
+<ol><li>Click <b>Saved backups</b>.</li><li>Type a note if you want.</li><li>Click <b>Create backup</b> and do the two steps. The others can go on working.</li></ol>
+<h3>Set up the second copy</h3>
+<ol><li>Go to the computer that makes the daily backup.</li><li>Plug in a USB drive.</li><li>Click <b>Daily backups</b>, then <b>Second copy...</b>.</li><li>Choose the USB drive. The system makes a folder "Daily Backups" on it.</li></ol>
+<p>From now on the newest backup is copied each time the drive is plugged in. The system knows your drive, also when Windows gives it another letter.</p>
+<h3>Go back to a backup</h3>
+<ol><li>Ask everyone to stop working.</li><li>Choose the backup and click <b>Restore</b>.</li><li>Do the two steps. The system first makes a backup of how it is now.</li><li>You are logged out. Log in again.</li></ol>
+<p class="warn">Everything that was done after that backup is replaced. Was it the wrong one? Restore the backup called "Before restore".</p>
+<h3>Reset the system</h3>
+<picture file="reset_options.png" caption="Full reset, or choose the parts yourself." />
+<ol><li>Click <b>Reset system...</b>.</li><li>Keep <b>Full reset</b>, or click <b>Choose what to clear</b>.</li><li>Click <b>Continue</b> and do the two steps.</li></ol>
+<p>A full reset keeps users, suppliers and customers with their points, unless you tick them. Always kept: the Superadmin, Cash, VAT, settings, permissions and the backups.</p>
+<table><tr><th>If you clear...</th><th>this goes too</th></tr>
+<tr><td>Products and categories</td><td>Sales, deliveries and stock, because they use the products.</td></tr>
+<tr><td>Suppliers (reset)</td><td>Deliveries.</td></tr>
+<tr><td>Other parts</td><td>Nothing else. Old sales keep the name of the cashier, customer, discount and payment method.</td></tr></table>
+<h2>What you can type</h2>
+<table><tr><th>Box</th><th>Required</th><th>Allowed</th><th>Limits</th></tr>
+<tr><td>Note (backup)</td><td>No</td><td>Any text</td><td>100 letters.</td></tr>
+<tr><td>Superadmin password</td><td>Yes</td><td>Anything</td><td>3 tries.</td></tr>
+<tr><td>The word of step 2</td><td>Yes</td><td>Exactly that word</td><td>Capital letters.</td></tr></table>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>Wrong password. ... tries left. / Too many wrong passwords. Nothing was done.</td><td>It was not the Superadmin's password.</td><td>Try again carefully.</td></tr>
+<tr><td>Another database task is still running. Wait for it to finish.</td><td>Only one backup or restore at a time.</td><td>Wait a moment.</td></tr>
+<tr><td>This is not a DARWIN TRADING backup file.</td><td>It is another .sql file.</td><td>Choose a file that starts with DARWIN-TRADING.</td></tr>
+<tr><td>The backup file is incomplete or was changed after it was made, or it was made by another shop. It cannot be restored.</td><td>The signature is wrong.</td><td>Use another backup.</td></tr>
+<tr><td>This backup was made before backups were signed. Restore it only if you made it yourself.</td><td>It is an old file without a signature.</td><td>Yes only if you are sure it is yours.</td></tr>
+<tr><td>This backup was made by a newer version of the app (database version ...). Update the app first.</td><td>This laptop has an older system.</td><td>Update the system here.</td></tr>
+<tr><td>The current system could not be backed up, so nothing was restored. / The current system could not be backed up, so nothing was cleared.</td><td>Without a safety backup it does not go on. Often the folder is not there or the disk is full.</td><td>Check the folder.</td></tr>
+<tr><td>The restore was stopped and nothing was changed: ... / The reset was stopped and nothing was cleared: ...</td><td>Something failed on the way. Everything is as it was.</td><td>Try again.</td></tr>
+<tr><td>This folder is on the same drive as the backups. If that drive breaks, both are lost.</td><td>A second copy should be somewhere else.</td><td>Choose a USB drive.</td></tr>
+<tr><td>The backups are already in this folder. Choose another place, such as a USB drive.</td><td>It is the same folder.</td><td>Choose another one.</td></tr>
+<tr><td>... is not connected. Plug in the drive.</td><td>The USB drive is not in the computer.</td><td>Plug it in. The copy follows in a few seconds.</td></tr>
+<tr><td>Plug in the right one, or press Second copy... to use this one.</td><td>Another USB drive has that letter now. Nothing was copied to it.</td><td>Plug in your own drive.</td></tr>
+<tr><td>The daily backups are on ... Open this screen there to restore one.</td><td>The files are on the computer that makes them.</td><td>Go to that computer.</td></tr>
+<tr><td>Only backups in the backup folder can be deleted here.</td><td>The file is somewhere else.</td><td>Delete it in Windows.</td></tr></table>
+<h3>In the red moving line</h3>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>NO BACKUP has been made yet</td><td>There is not one backup.</td><td>Make one now.</td></tr>
+<tr><td>The last BACKUP was ... days ago</td><td>3 days or more without a backup.</td><td>See if the daily backup is on, and if that computer is used.</td></tr>
+<tr><td>The last SECOND COPY of the backup was ... days ago</td><td>The USB drive was not plugged in for 3 days or more.</td><td>Plug it in.</td></tr></table>
+<h2>Behind the screen</h2>
+<h3>When does the daily backup run?</h3>
+<p>About a minute after the main window opens, then it looks every 10 minutes. If there is no backup of today, it makes one. If the computer was closed yesterday, that day has no backup.</p>
+<h3>What a restore does not change</h3>
+<p>The settings, the list of backups and waiting text messages stay as they are now. An old backup must not bring back an old backup folder or send old texts again.</p>
+<h3>What is written in the Audit Trail</h3>
+<p>BACKUP, RESTORE, RESET and DELETE with the file name, every change of the settings here, and wrong passwords.</p>
+<h2>Questions and answers</h2>
+<h3>Where should the second copy go?</h3>
+<p>On a USB drive that you take home sometimes. If the computer is stolen or burns, the USB drive next to it is gone too.</p>
+<h3>Can someone change a backup file to cheat?</h3>
+<p>No. The last line is a signature of the whole file. If one letter changes, the system refuses it.</p>
+<h3>What happens if the power goes off during a restore?</h3>
+<p>Nothing is half done. Everything is saved at the end in one step. Before that, the old records are still there.</p>
+<h3>Can I open a backup on a new computer?</h3>
+<p>Move the system with the transfer kit, which has its own steps. A backup of this shop needs the same signing key, and that key comes along with the kit.</p>
+<h3>What does a full reset do to old receipts?</h3>
+<p>They are cleared. They are still in the backup that was made just before.</p>
+<h2>The code</h2>
+<h3>What happens when you restore</h3>
+<ol><li><code>RestoreFile</code> in DatabaseSettingsForm.vb checks the file with <code>ValidateForRestore</code>.</li><li><code>SecurityCheckDialog</code> asks for the password and the word.</li><li><code>BackupService.CreateBackup</code> saves the system as it is now.</li><li><code>BackupService.Restore</code> puts the records back in one transaction.</li><li>One line in <code>change_log</code> makes every laptop load again.</li><li>The main window logs out.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/Settings/DatabaseSettingsForm.vb"></div>
+<div data-file="Forms/Settings/DatabaseDialogs.vb"></div>
+<div data-file="Modules/BackupService.vb"></div>
+<div data-file="Modules/AutoBackup.vb"></div>
+<div data-file="Modules/AutoBackupRules.vb"></div>
+<h3>Shared code that Database Settings also uses</h3>
+<table><tr><th>File</th><th>What it is used for</th></tr>
+<tr><td><a href="#file/Modules/AuthService.vb@VerifySuperadminPassword">Modules/AuthService.vb</a></td><td>Checking the password</td></tr>
+<tr><td><a href="#file/Modules/SchemaUpgrade.vb">Modules/SchemaUpgrade.vb</a></td><td>Updating an older backup to this version</td></tr></table>

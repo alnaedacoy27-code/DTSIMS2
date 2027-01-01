@@ -1,0 +1,147 @@
+<h1>Products</h1>
+<p class="lead">The list of everything the shop sells. Here you add products, give them sizes and barcodes, and put them in categories.</p>
+<h2>What it is for</h2>
+<p>A product must be here before you can receive it in Delivery Management or sell it in the POS. <b>Every size is its own item</b>: an angle bar of 2x2x3mm and one of 1x1x3mm are two items, each with its own barcode, price and stock.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>File Maintenance &gt; Products, or press <kbd>Alt</kbd> + <kbd>P</kbd> (you can change this key in Shortcut Keys).</td></tr>
+<tr><td>Who can open it?</td><td>The Superadmin always. An Admin can, unless it was turned off. A Cashier cannot, unless the Superadmin allows it in Permission Maintenance. Giving someone the Mobile App also gives them Products.</td></tr>
+<tr><td>What is NOT done here?</td><td>The <b>stock</b> comes from Delivery Management, sales and stock corrections. The <b>selling price</b> comes from a delivery or from Inventory. The <b>box price</b> is set in Inventory. The <b>low-stock alert</b> is set in Stock Threshold.</td></tr></table>
+<h2>The screen</h2>
+<picture file="products.png" caption="The Products screen. Left: the list. Right: the chosen product and its buttons." />
+<h3>At the top</h3>
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>Search box</td><td>Finds products by name, size, barcode or category name. The list changes by itself 0.3 second after you stop typing. It takes up to 60 characters. It works together with the category filter.</td></tr>
+<tr><td>Categories button</td><td>Opens the window where you add, rename or delete categories.</td></tr>
+<tr><td>+ Add product button</td><td>Opens an empty window for a new product. You need at least one category first.</td></tr></table>
+<h3>The number cards</h3>
+<table><tr><th>Card</th><th>What it counts</th></tr>
+<tr><td>Products card</td><td>Different product names. The same name in the same category counts once, no matter how many sizes it has.</td></tr>
+<tr><td>Sizes in total card</td><td>Every item in the list. Each size counts as one.</td></tr>
+<tr><td>Categories card</td><td>All categories, also the empty ones.</td></tr></table>
+<p>The cards always count the whole shop. They do not change when you search. Point at the <b>?</b> on a card to see its explanation.</p>
+<h3>The list</h3>
+<table><tr><th>Part</th><th>What it shows</th></tr>
+<tr><td>Category filter (All categories)</td><td>Shows only one category. With more than 15 categories you can scroll in it.</td></tr>
+<tr><td>PRODUCT column</td><td>The name, with the category under it.</td></tr><tr><td>SIZE column</td><td>The size, or "-" when an old item has none.</td></tr><tr><td>BARCODE column</td><td>The barcode of this size.</td></tr>
+<tr><td>PER BOX column</td><td>How many pieces are in one box, or "-" when it is not sold by the box.</td></tr>
+<tr><td>IN STOCK column</td><td>What is left. It is red with a <b>Low</b> tag when the stock is the same as or less than the low-stock alert.</td></tr></table>
+<p>Click a product to see it on the right. Double-click it to edit it. The list is in order of category, then name, then size.</p>
+<h3>The card on the right</h3>
+<table><tr><th>Button or line</th><th>What it does</th></tr>
+<tr><td>Edit product button</td><td>Opens the product so you can change it. Double-clicking the product does the same.</td></tr>
+<tr><td>Print barcode button</td><td>Prints barcode labels on the receipt printer.</td></tr>
+<tr><td>Add another size button</td><td>Opens the Add window with the same name and category. You only fill in the new size.</td></tr>
+<tr><td>Delete product button</td><td>Deletes the product, after asking. It only works for a product that was never delivered or sold.</td></tr>
+<tr><td>LOW-STOCK ALERT AT</td><td>The number where the warning starts. "Not set" means there is no warning for this product.</td></tr>
+<tr><td>PIECES IN 1 BOX</td><td>"Not set (Edit product)" means it is not sold by the box. Per kilo items show "-".</td></tr></table>
+<h2>Step by step</h2>
+<h3>Add a category</h3>
+<picture file="categories.png" caption="The Categories window. The first category is already chosen when it opens." />
+<ol><li>Click <b>Categories</b>.</li><li>Click <b>New</b>. The boxes become empty and the first button changes to <b>Add category</b>.</li><li>Type the name. The description is optional.</li><li>Click <b>Add category</b> or press <kbd>Enter</kbd>.</li></ol>
+<p class="warn"><b>Do not skip New.</b> When the window opens, a category is already chosen and the button says <b>Save changes</b>. If you type a new name right away, you rename that category instead of adding one.</p>
+<h3>Rename or delete a category</h3>
+<ol><li>Click the category in the table.</li><li>Change the name or description and click <b>Save changes</b>, or click <b>Delete</b> and answer Yes.</li></ol>
+<p>Renaming changes it for all its products at once. A category can only be deleted when no product uses it.</p>
+<h3>Add a product</h3>
+<picture file="product_add.png" caption="The Add product window. Boxes with * must be filled in." />
+<ol><li>Click <b>+ Add product</b>.</li><li>Type the name without the size, for example <b>Angle bar</b>.</li><li>Choose the category. The first one is already chosen, so check it.</li><li>Type the size, for example <b>2x2x3mm</b>.</li><li>Scan the barcode on the item, or leave it empty. The system then makes one.</li><li>Choose <b>Per piece</b> or <b>Per kilo</b>.</li><li>If you also sell it by the box, type how many pieces are in one box.</li><li>Click <b>Add product</b> or press <kbd>Enter</kbd>. <kbd>Esc</kbd> closes without saving.</li></ol>
+<p>The new product has 0 stock and no price yet. Receive a delivery to give it both.</p>
+<h3>Add another size</h3>
+<ol><li>Click the product in the list.</li><li>Click <b>Add another size</b>.</li><li>Type the new size and click <b>Add product</b>.</li></ol>
+<h3>Edit a product</h3>
+<picture file="product_edit.png" caption="Edit product. Sold by is locked because this item already has stock." />
+<ol><li>Double-click the product, or click <b>Edit product</b>.</li><li>Change what you need and click <b>Save changes</b>.</li></ol>
+<ul><li>If you change the <b>barcode</b>, print new labels. The old labels will not work anymore.</li><li>If you change the <b>pieces in 1 box</b> and there was a box price, that price is cleared. The system asks first. Boxes cannot be sold until an Admin sets a new box price.</li><li><b>Sold by</b> is locked once the product has stock, a delivery or a sale.</li></ul>
+<h3>Print barcode labels</h3>
+<picture file="print_barcode.png" caption="Print barcode. The preview looks the same as the printed label." />
+<ol><li>Click the product, then <b>Print barcode</b>.</li><li>Type how many labels you want, 1 to 500.</li><li>Click <b>Print</b>. Tear the labels along the dotted line.</li></ol>
+<h3>Delete a product</h3>
+<ol><li>Click the product, then <b>Delete product</b>.</li><li>Click <b>Yes</b>. The system chooses No by itself, so pressing Enter by accident does not delete.</li></ol>
+<h2>What you can type</h2>
+<p>The boxes refuse wrong characters while you type. When you paste, the wrong characters are left out. The rest is checked when you leave the box and again when you save. A wrong box gets a red border.</p>
+<h3>Product window</h3>
+<table><tr><th>Box</th><th>Required</th><th>Allowed</th><th>Limits</th></tr>
+<tr><td>Product name</td><td>Yes</td><td>Letters, numbers, spaces and . , # ' / ( ) &amp; -</td><td>2 to 60 characters, with at least one letter or number. No space at the start, no double spaces. No word longer than 20 characters. Not the same letter 4 times in a row.</td></tr>
+<tr><td>Category</td><td>Yes</td><td>Choose from the list</td><td>Only categories that exist.</td></tr>
+<tr><td>Size / measurement</td><td>Yes</td><td>Letters, numbers, spaces and . , * / - " ' ( ) #</td><td>1 to 30 characters. The same two rules for long words and repeated letters.</td></tr>
+<tr><td>Barcode</td><td>Only when editing</td><td>Letters, numbers and -</td><td>4 to 20 characters, always in capitals. Empty on a new product means the system makes one.</td></tr>
+<tr><td>Sold by</td><td>Yes</td><td>Per piece or Per kilo</td><td>Locked once there is stock, a delivery or a sale.</td></tr>
+<tr><td>Pieces in 1 box</td><td>No</td><td>Numbers only</td><td>A whole number from 2 to 10000. Empty means not sold by the box. Locked for Per kilo.</td></tr></table>
+<h3>How sizes are cleaned up</h3>
+<p>The system writes sizes the same way, so the same size cannot be added twice:</p>
+<table><tr><th>You type</th><th>It becomes</th></tr><tr><td>2 x 2 x 3 MM</td><td>2x2x3mm</td></tr><tr><td>10mm x 6m</td><td>10mmx6m</td></tr><tr><td>4*8 0.4 mm</td><td>4x8 0.4mm</td></tr><tr><td>3 IN</td><td>3in</td></tr></table>
+<h3>Other boxes</h3>
+<table><tr><th>Box</th><th>Required</th><th>Allowed</th><th>Limits</th></tr>
+<tr><td>Category name</td><td>Yes</td><td>The same characters as a product name</td><td>2 to 40 characters. Two categories cannot have the same name.</td></tr>
+<tr><td>Description (optional)</td><td>No</td><td>Anything</td><td>Up to 150 characters.</td></tr>
+<tr><td>How many labels?</td><td>Yes</td><td>Numbers only</td><td>1 to 500.</td></tr></table>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>Create a category first. Click the Categories button.</td><td>There are no categories yet.</td><td>Add a category, then add the product.</td></tr>
+<tr><td>Product name is required. / Size / measurement is required. / Barcode is required.</td><td>A box with * is empty.</td><td>Fill it in.</td></tr>
+<tr><td>Product name is too short.</td><td>It has only 1 character.</td><td>Type the full name.</td></tr>
+<tr><td>Product name must contain letters or numbers.</td><td>Only signs were typed, like "--".</td><td>Type a real name.</td></tr>
+<tr><td>Product name has a word that is too long.</td><td>One word has more than 20 characters. The same message exists for Size.</td><td>Check the spelling, or put spaces between the words.</td></tr>
+<tr><td>Product name repeats the same letter.</td><td>The same letter is there 4 times or more in a row, like "Aaaaangle". The same message exists for Size.</td><td>Correct the spelling.</td></tr>
+<tr><td>Barcode must be 4 to 20 letters, numbers or dashes.</td><td>The code is too short.</td><td>Scan it again, or leave it empty on a new product.</td></tr>
+<tr><td>Type how many pieces are in a box as a whole number, at least 2.</td><td>The box size is 0 or 1.</td><td>Type 2 or more, or leave it empty.</td></tr>
+<tr><td>The box price ... will be cleared. Save anyway?</td><td>You changed the pieces in a box, so the old box price is no longer right.</td><td>Yes saves and clears the price. Then ask an Admin to set a new one in Inventory.</td></tr>
+<tr><td>Choose a category (use the Categories button to create one).</td><td>No category is chosen.</td><td>Choose one.</td></tr>
+<tr><td>This product already exists with the same category and size.</td><td>Same name, same category and same size. Capital letters make no difference.</td><td>Use the product that is already there, or change the size.</td></tr>
+<tr><td>That barcode is already used by another product.</td><td>Two items cannot share a barcode.</td><td>Search the barcode to see which product has it.</td></tr>
+<tr><td>This product no longer exists.</td><td>Someone deleted it on another laptop.</td><td>Close the window.</td></tr>
+<tr><td>Per piece / per kilo cannot change: this item already has stock, deliveries or sales.</td><td>It would change the meaning of the old records.</td><td>Add a new product with the right unit.</td></tr>
+<tr><td>This product already has deliveries or sales, so it cannot be deleted.</td><td>The reports still need it. Stock records count too.</td><td>Leave it. Its history must stay.</td></tr>
+<tr><td>A category with this name already exists.</td><td>Category names must be different.</td><td>Use the category that is there, or another name.</td></tr>
+<tr><td>Products still use this category. Move or delete them first.</td><td>The category is not empty.</td><td>Edit those products and choose another category.</td></tr>
+<tr><td>Could not print: The printer is off or not plugged in.</td><td>The printer cannot be found.</td><td>Switch it on and check the cable.</td></tr>
+<tr><td>Could not print: The printer is out of paper.</td><td>The roll is finished.</td><td>Put in a new roll.</td></tr>
+<tr><td>Could not print: No receipt printer is set up.</td><td>This PC has no printer chosen.</td><td>Choose one in Utilities &gt; Devices.</td></tr>
+<tr><td>This item's barcode has characters that cannot be printed.</td><td>The code has special signs.</td><td>Edit the product and give it another barcode.</td></tr>
+<tr><td>Could not load products / Could not reach the database / Could not save</td><td>The connection to the main PC was lost.</td><td>Check that the main PC is on and connected to the same network.</td></tr></table>
+<h2>Behind the screen</h2>
+<h3>What is saved</h3>
+<table><tr><th>Column in products</th><th>What it keeps</th><th>Who changes it</th></tr>
+<tr><td>id</td><td>The product's own number</td><td>MySQL, by itself</td></tr><tr><td>category_id</td><td>Which category</td><td>Products</td></tr><tr><td>name, measurement</td><td>Name and size</td><td>Products</td></tr><tr><td>unit</td><td><code>piece</code> or <code>kilo</code></td><td>Products</td></tr><tr><td>barcode</td><td>The barcode</td><td>Products</td></tr><tr><td>box_size</td><td>Pieces in 1 box</td><td>Products</td></tr>
+<tr><td>box_price</td><td>Price of one box</td><td>Inventory. Products only clears it.</td></tr><tr><td>cost_price</td><td>Cost per piece or kilo</td><td>Delivery Management</td></tr><tr><td>selling_price</td><td>The price in the POS</td><td>Delivery Management, Inventory</td></tr><tr><td>qty_on_hand</td><td>The stock</td><td>Delivery Management, POS, stock corrections</td></tr><tr><td>low_stock_threshold</td><td>The low-stock alert</td><td>Stock Threshold</td></tr><tr><td>created_at, updated_at</td><td>When it was added and last changed</td><td>MySQL, by itself</td></tr></table>
+<h3>Two guards against duplicates</h3>
+<p>The database has a unique key on the barcode, and one on category + name + size together. So even if two laptops save the same product in the same second, only one gets in.</p>
+<h3>How the other laptops know</h3>
+<p>After every change in products or categories, a trigger in MySQL writes a line in the table <code>change_log</code>. The other laptops see that line and refresh this screen by themselves.</p>
+<h3>What is written in the Audit Trail</h3>
+<p>Adding, editing and deleting a product or a category, and printing labels: who did it, when, and on which computer. Box size changes and cleared box prices are written too.</p>
+<h2>Questions and answers</h2>
+<h3>Why is every size a separate product?</h3>
+<p>Because each size has its own price, stock and barcode. If they were one product, the system could not say how many pieces of each size are left.</p>
+<h3>Why can't I type the stock or the price here?</h3>
+<p>So that nobody can change them without a record. Stock only changes through a delivery, a sale, a void or a correction, and each one leaves a record of who did it.</p>
+<h3>How does the system make a barcode?</h3>
+<p>It uses the EAN-13 standard: 20, then the product's id with zeros in front, then a check digit. The numbers that start with 20 are kept for use inside a store, so they do not clash with the barcodes of brands. Loyalty cards start with 21.</p>
+<h3>Why can't I delete a product that was sold?</h3>
+<p>Old receipts and reports still need its name and price. This is called referential integrity: the database does not allow a sale that points to a product that is gone.</p>
+<h3>How is it protected against SQL injection?</h3>
+<p>What the user types is sent separately from the SQL command, as a parameter like <code>@n</code>. MySQL treats it only as text, never as a command. The input boxes also refuse most special signs.</p>
+<h3>What if two people edit the same product?</h3>
+<p>Each save locks the product for a moment, so the two saves never mix. The one who saves last wins for the name, category, size and barcode.</p>
+<h3>Can I type inches with the " sign?</h3>
+<p>In Size, yes: 2". In Product name, no. Put the size in the Size box.</p>
+<h2>The code</h2>
+<p>These files run the Products screen, in the order they are used. Above every piece you can read what it does. Click a file to open it.</p>
+<h3>What happens when you save a product</h3>
+<ol><li><code>OnAdd</code> in ProductsForm.vb opens the window.</li><li><code>OnSave</code> in ProductDialogs.vb checks what you typed.</li><li><code>CreateProduct</code> in ProductData.vb checks it again, saves it and makes the barcode.</li><li><code>AuditLog.Write</code> writes down who did it.</li><li><code>LoadProducts</code> in ProductsForm.vb shows the new list.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/FileMaintenance/ProductsForm.vb"></div>
+<div data-file="Forms/FileMaintenance/ProductDialogs.vb"></div>
+<div data-file="Modules/ProductData.vb"></div>
+<div data-file="Forms/FileMaintenance/BarcodeDialogs.vb"></div>
+<div data-file="Controls/BarcodeLabels.vb"></div>
+<div data-file="Controls/Code128.vb"></div>
+<h3>Shared code that Products also uses</h3>
+<p>Other screens use these too, so they get their own explanation in the chapter <a href="#shared-code">Shared code</a>.</p>
+<table><tr><th>File</th><th>What Products uses it for</th></tr>
+<tr><td><a href="#file/Controls/InputField.vb">Controls/InputField.vb</a></td><td>The input boxes and their typing rules</td></tr>
+<tr><td><a href="#file/Modules/TextLimits.vb">Modules/TextLimits.vb</a></td><td>The longest text for each box</td></tr>
+<tr><td><a href="#file/Modules/BoxAndWeightRules.vb@SizeProblem">Modules/BoxAndWeightRules.vb</a></td><td>The rules for the box size</td></tr>
+<tr><td><a href="#file/Modules/InventoryData.vb">Modules/InventoryData.vb</a></td><td>Writing amounts as "12 pcs" or "2.5 kg"</td></tr>
+<tr><td><a href="#file/Modules/Db.vb">Modules/Db.vb</a></td><td>The connection to the database</td></tr>
+<tr><td><a href="#file/Modules/AuditLog.vb">Modules/AuditLog.vb</a></td><td>Writing in the Audit Trail</td></tr></table>

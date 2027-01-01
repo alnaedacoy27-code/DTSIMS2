@@ -1,0 +1,135 @@
+<h1>The mobile server</h1>
+<p class="lead">A program without a window on the main laptop. It stands between the phones and the database.</p>
+<h2>What it is for</h2>
+<p>A phone never talks to the database itself. It asks the mobile server. The server checks who you are and what you may do, and only then it reads or saves.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>On the main laptop, in <code>Program Files\DarwinMobileServer</code>. In Windows Services it is called <code>DarwinMobileServer</code>.</td></tr>
+<tr><td>Must I start it?</td><td>No. It starts by itself with Windows, also when nobody has opened the PC system.</td></tr>
+<tr><td>Who installs it?</td><td>Someone who may use administrator rights on the main laptop.</td></tr>
+<tr><td>What is NOT done here?</td><td>It has no screen. Use the <a href="#phone-app">phone app</a>.</td></tr></table>
+<h2>How it fits together</h2>
+<table><tr><th>Step</th><th>Who</th><th>Example</th></tr>
+<tr><td>1</td><td>Phone app</td><td>"Add 10 of this item to delivery 25." It shows its token.</td></tr>
+<tr><td>2</td><td>Mobile server</td><td>Is the token good? Does the session go on? May you use deliveries? Are the numbers right?</td></tr>
+<tr><td>3</td><td>Database</td><td>Saves it.</td></tr>
+<tr><td>4</td><td>Laptops</td><td>See the change within a second.</td></tr></table>
+<h2>Step by step</h2>
+<h3>Install or update it</h3>
+<ol><li>Do this on the <b>main laptop</b>. Open the PC system there once first, so the database login is saved.</li><li>Open the folder <b>MobileServerSetup</b> and double-click <b>Setup.cmd</b>.</li><li>Windows asks for permission. Click <b>Yes</b>.</li><li>Wait for "DONE".</li><li>Write down the address and the fingerprint. You need them for new phones.</li></ol>
+<p>Updating is the same. The phones stay trusted, because the certificate is kept.</p>
+<h3>Take it off</h3>
+<ol><li>Double-click <b>Remove.cmd</b> and click Yes.</li></ol>
+<p>The shop's records are not touched.</p>
+<h3>Check if it works</h3>
+<ol><li>In the phone app, tap <b>Server ... Change</b>.</li><li>Tap <b>Test</b>. It must say "Connected to the system."</li></ol>
+<h2>Messages</h2>
+<h3>Setup.cmd</h3>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>DONE. The mobile server is on, and it starts by itself with this PC.</td><td>It worked.</td><td>Test it on a phone.</td></tr>
+<tr><td>Nothing was changed. Windows needs you to click Yes.</td><td>You clicked No.</td><td>Start it again and click Yes.</td></tr>
+<tr><td>This PC gets its data from ...</td><td>This is a second laptop, not the main one.</td><td>Run it on the main laptop.</td></tr>
+<tr><td>The 'app' folder is missing. ...</td><td>The folder was not copied completely.</td><td>Copy the whole folder again. The developer makes it with Build.ps1.</td></tr>
+<tr><td>Port ... is already used by ...</td><td>Another program uses the same port.</td><td>Close that program and try again.</td></tr>
+<tr><td>The server was installed but cannot open the database. ...</td><td>MySQL is off, or the saved login is wrong.</td><td>Open the PC system first. Does it work? Run Setup again.</td></tr>
+<tr><td>Removed. The shop records were not touched.</td><td>Remove.cmd worked.</td><td>Nothing.</td></tr></table>
+<h3>From the server to the phone</h3>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>The server cannot reach the database right now. Try again in a moment.</td><td>MySQL is starting or has stopped.</td><td>Wait a moment. Still there? Restart the main laptop.</td></tr>
+<tr><td>Could not start your session. Try again in a moment.</td><td>The log-in could not be recorded.</td><td>Try again.</td></tr>
+<tr><td>You don't have access to this feature.</td><td>This permission was taken away.</td><td>Ask the Superadmin.</td></tr>
+<tr><td>Something went wrong. Check the API logs.</td><td>An error that should not happen.</td><td>Tell the developer, with the time.</td></tr></table>
+<h2>What the phone can ask</h2>
+<p>These are the addresses of the server. GET reads, POST adds, PUT changes, DELETE takes away. You must be signed in for all of them, except where it says "open".</p>
+<table><tr><th>Address</th><th>What it does</th><th>Needs</th></tr>
+<tr><td><code>GET api/diagnostics/database</code></td><td>Can the server reach the database?</td><td>Open</td></tr>
+<tr><td><code>POST api/Auth/login</code></td><td>Log in</td><td>Open, 10 tries a minute</td></tr>
+<tr><td><code>POST api/Auth/unlock/request</code></td><td>Send an unlock code</td><td>Open, 10 tries a minute</td></tr>
+<tr><td><code>POST api/Auth/unlock/confirm</code></td><td>Check the unlock code</td><td>Open, 10 tries a minute</td></tr>
+<tr><td><code>POST api/Session/heartbeat</code></td><td>"I am still here"</td><td>Signed in</td></tr>
+<tr><td><code>POST api/Session/module</code></td><td>"I am on this screen"</td><td>Signed in</td></tr>
+<tr><td><code>POST api/Session/logout</code></td><td>Sign out</td><td>Signed in</td></tr>
+<tr><td><code>GET api/Live/changes</code></td><td>Did anything change?</td><td>Signed in</td></tr>
+<tr><td><code>GET api/Dashboard/summary</code></td><td>The numbers on Home</td><td>Only the numbers you may see</td></tr>
+<tr><td><code>GET api/Deliveries</code></td><td>The list of deliveries</td><td>Delivery</td></tr>
+<tr><td><code>GET api/Deliveries/{id}</code></td><td>One delivery</td><td>Delivery</td></tr>
+<tr><td><code>GET api/Deliveries/suppliers</code></td><td>Suppliers to choose from</td><td>Delivery</td></tr>
+<tr><td><code>GET api/Deliveries/{id}/last-price/{productId}</code></td><td>What this supplier charged last time</td><td>Delivery</td></tr>
+<tr><td><code>POST api/Deliveries</code></td><td>Start a draft</td><td>Delivery</td></tr>
+<tr><td><code>PUT api/Deliveries/{id}</code></td><td>Change supplier or date</td><td>Delivery</td></tr>
+<tr><td><code>DELETE api/Deliveries/{id}</code></td><td>Delete a draft</td><td>Delivery</td></tr>
+<tr><td><code>POST api/Deliveries/{id}/items</code></td><td>Save an item</td><td>Delivery. A new cost also needs an Admin.</td></tr>
+<tr><td><code>DELETE api/Deliveries/{id}/items/{itemId}</code></td><td>Take an item off</td><td>Delivery</td></tr>
+<tr><td><code>POST api/Deliveries/{id}/send</code></td><td>Send to inventory</td><td>Delivery</td></tr>
+<tr><td><code>GET api/Products</code></td><td>One page of products, also used to choose an item for a delivery</td><td>Products or Delivery</td></tr>
+<tr><td><code>GET api/Products/{id}</code></td><td>One product with its last movements</td><td>Products</td></tr>
+<tr><td><code>POST api/Products</code>, <code>PUT api/Products/{id}</code></td><td>Add or change a product</td><td>Products</td></tr>
+<tr><td><code>PUT api/Products/{id}/box-price</code></td><td>Change a box price</td><td>Products and an Admin</td></tr>
+<tr><td><code>GET</code> and <code>POST api/Products/categories</code></td><td>See or add categories</td><td>Products</td></tr>
+<tr><td><code>GET api/Suppliers</code>, <code>GET api/Suppliers/{id}</code></td><td>See suppliers</td><td>Suppliers</td></tr>
+<tr><td><code>POST api/Suppliers</code>, <code>PUT api/Suppliers/{id}</code></td><td>Add or change a supplier</td><td>Suppliers</td></tr></table>
+<h2>How it keeps the shop safe</h2>
+<table><tr><th>Danger</th><th>What stops it</th></tr>
+<tr><td>Someone on the Wi-Fi reads along</td><td>Everything goes through HTTPS, so it is scrambled.</td></tr>
+<tr><td>Another PC pretends to be the server</td><td>The phone knows the fingerprint and refuses any other PC.</td></tr>
+<tr><td>Guessing passwords</td><td>10 tries a minute, and a growing wait after every 3 wrong ones.</td></tr>
+<tr><td>A false token</td><td>The token is signed with a secret key that only the server has.</td></tr>
+<tr><td>A lost phone</td><td>Disable the account or end the session on the PC. The phone stops with its next request.</td></tr>
+<tr><td>SQL injection</td><td>What people type is never part of the SQL. It goes in as a value, like <code>@search</code>.</td></tr>
+<tr><td>Strangers on the internet</td><td>The firewall only lets in the shop's network and Tailscale.</td></tr>
+<tr><td>Reading the secret settings</td><td>Only Windows, administrators and the service itself can open that file.</td></tr>
+<tr><td>A changed app that skips the checks</td><td>The server checks everything again. It never just believes the phone.</td></tr></table>
+<h2>Behind the screen</h2>
+<p>The server works in layers, and each has one job:</p>
+<ol><li><b>Program.cs</b>: the gate. Who are you, and does your session still go on?</li><li><b>Controllers</b>: receive the question, check the permission, and give the answer.</li><li><b>Services</b>: do the real work and talk to the database.</li><li><b>Rules</b> (<code>Units</code>, <code>BoxRules</code>, <code>WeightCost</code>, <code>PriceApproval</code>): only math, without a database. The PC has the same rules.</li></ol>
+<h2>Questions and answers</h2>
+<h3>Why not connect the phone straight to the database?</h3>
+<p>Then the database password would be inside every phone. And nobody could check the permissions and the numbers.</p>
+<h3>Must the PC system be open?</h3>
+<p>No. Windows must be on and not sleeping.</p>
+<h3>What happens when the server stops?</h3>
+<p>Windows starts it again after 5 seconds. The PC system does not need it and goes on.</p>
+<h3>How long does a log-in last?</h3>
+<p>At most 8 hours. Then you log in again.</p>
+<h3>We have a new main laptop. What now?</h3>
+<p>Run Setup there. It makes a new certificate, so each phone asks you to compare the fingerprint again.</p>
+<h3>Why is a cost checked on the phone AND on the server?</h3>
+<p>On the phone you get a quick message. On the server it is for safety.</p>
+<h2>The code</h2>
+<p>The server is written in <b>C#</b> with ASP.NET Core. It looks a lot like Visual Basic, only with <code>{ }</code> in place of <code>End Sub</code>, and <code>;</code> at the end of a line.</p>
+<h3>How to read C#</h3>
+<table><tr><th>C#</th><th>The same in Visual Basic</th></tr>
+<tr><td><code>public string Name(int id) { ... }</code></td><td><code>Public Function Name(id As Integer) As String</code></td></tr>
+<tr><td><code>void</code></td><td><code>Sub</code>, it gives nothing back</td></tr>
+<tr><td><code>if (a == b &amp;&amp; c != d)</code></td><td><code>If a = b AndAlso c &lt;&gt; d Then</code></td></tr>
+<tr><td><code>a ?? b</code></td><td><code>If(a, b)</code>: a, or b when a is empty</td></tr>
+<tr><td><code>using var con = ...</code></td><td><code>Using con = ...</code>: closes it by itself</td></tr>
+<tr><td><code>[HttpPost("login")]</code></td><td>Says which address belongs to this method</td></tr></table>
+<h3>What happens when a delivery is sent</h3>
+<ol><li><code>Program.cs</code> checks the token and the session.</li><li><code>DeliveriesController.SendBatch</code> checks the permission.</li><li><code>AuthService.SendDeliveryBatch</code> does everything in one transaction: stock, prices, movements, status.</li><li>The triggers in the database write in <code>change_log</code>, so all screens load again.</li></ol>
+<h3>The files</h3>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/MobileSessionCleaner.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Program.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Controllers/AppControllerBase.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Controllers/DatabaseTestController.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Controllers/DeliveriesController.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Controllers/LiveController.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Controllers/ProductsController.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Controllers/SuppliersController.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/AuthController.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/AuthService.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/BoxAndWeightRules.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/ChangeSignal.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/CurrentUser.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/MobileAccess.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/PasswordHasher.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/PriceApproval.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/ProductService.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/SessionController.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/SessionService.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/SupplierService.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/TextLimits.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/Units.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/UnlockRules.cs"></div>
+<div data-file="DarwinTradingMobileAPI/DarwinTradingMobileAPI/Services/UnlockService.cs"></div>
+<div data-file="MobileServerSetup/Build.ps1"></div>
+<div data-file="MobileServerSetup/Setup.ps1"></div>

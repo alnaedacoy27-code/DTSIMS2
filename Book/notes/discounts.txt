@@ -1,0 +1,85 @@
+## Forms/Settings/DiscountsForm.vb
+The Discounts screen: the list, the card on the right and its buttons. The database work is in SettingsData.vb.
+
+### DiscountsForm.GuideSteps
+The helper tips. "Start here" is for an empty list; "Open a discount" needs at least one discount.
+### DiscountsForm.New
+Builds the screen once: header, table, right card with the rows "Used in sales" and "Added", and the buttons.
+### DiscountsForm.WatchedTables
+This screen watches `discounts` and `sales`. A sale with a discount changes "Used in sales".
+### DiscountsForm.RefreshData
+Loads the list again. This is the live refresh.
+### DiscountsForm.BuildGrid
+Builds the table with the columns DISCOUNT, PERCENTAGE, STATUS and ADDED, and the two number cards.
+### DiscountsForm.BuildDetailsTop
+Makes the top of the right card: the big percentage, the name and the status label.
+### DiscountsForm.BuildActions
+Makes the three buttons: Edit discount, Deactivate (or Activate), Delete discount.
+### DiscountsForm.OnLoad
+Runs when the screen appears. It loads the list.
+### DiscountsForm.LoadDiscounts
+Reads the discounts and the two counts, shows a message when the list is empty, and chooses the same discount again at the same place in the list.
+### DiscountsForm.StatusText
+Changes the word from the database into the word on the screen: Active or Inactive.
+### DiscountsForm.OnCellPainting
+Draws three cells by hand: the name with "Used in 3 sales" under it, the percentage in maroon, and the status label. Inactive discounts are grey.
+### DiscountsForm.OnCellFormatting
+Shows the date it was added, for example "Dec 24, 2026".
+### DiscountsForm.ShowDetails
+Fills the right card. The second button says Deactivate for an active discount, and Activate for an inactive one.
+### DiscountsForm.OnAdd
+Opens the Add discount window and reloads the list after saving.
+### DiscountsForm.OnEdit
+Opens the Edit discount window and reloads the list after saving.
+### DiscountsForm.OnToggle
+Turns the discount on or off, at once and without a question. It is written in the Audit Trail.
+### DiscountsForm.OnDelete
+Deletes the discount after a question. The question also tells about Deactivate, which is often what you want.
+
+## Forms/Settings/DiscountDialogs.vb
+The small window to add or edit a discount.
+
+### DiscountEditForm.New
+Opens the window for a NEW discount.
+### DiscountEditForm.New#2
+Opens the window to EDIT a discount and fills in the saved name and percentage.
+### DiscountEditForm.Build
+Places the two boxes and the buttons. The name can have 40 characters. The percentage goes from 0.01 to 50, and the box refuses more while you type.
+### DiscountEditForm.OnShown
+Puts the cursor in Discount name.
+### DiscountEditForm.OnSave
+Checks the two boxes, turns the typed text into a number, then saves. The answer becomes a message: same name, no longer exists, or not allowed. When it worked it writes in the Audit Trail.
+
+## Modules/SettingsData.vb
+Three things: writing percentages as text, the database work for the VAT rate, and the database work for discounts.
+
+### Percent.Format
+Writes a number as a percentage without useless zeros: 12 becomes "12%", 7.5 becomes "7.5%".
+### Percent.Format#2
+The same for a value straight from the database. Nothing saved gives "-".
+### VatRepository.MaxVat
+The highest VAT rate that can be saved. It is 12, or more when the Superadmin unlocked it.
+### VatRepository.SetMaxVat
+Saves another highest rate and tells the other laptops. The VAT screen asks for the Superadmin's password before it calls this.
+### VatRepository.GetActive
+Reads the VAT rate in use, or Nothing when none was set.
+### VatRepository.GetActivePercentage
+Only the percentage of the rate in use. 0 when none was set.
+### VatRepository.SetPercentage
+Changes the percentage of the rate. It refuses less than 0 or more than the highest allowed.
+### VatRepository.CreateActive
+Makes the VAT rate for the first time. It turns off any old rate first, so only one is in use.
+### DiscountRepository.GetAll
+Reads the discounts and counts in how many sales each was used. Active ones come first, then by name.
+### DiscountRepository.GetOne
+Reads one discount, or Nothing when it is gone.
+### DiscountRepository.GetCounts
+Counts all discounts and the active ones.
+### DiscountRepository.Create
+Adds a discount. It checks the name and the percentage again, even though the window already did. MySQL error 1062 means the name already exists.
+### DiscountRepository.Update
+Saves changes, with the same checks.
+### DiscountRepository.SetActive
+Turns a discount on or off.
+### DiscountRepository.Delete
+Deletes a discount. Old sales keep its name and percentage, because each sale saves its own copy.

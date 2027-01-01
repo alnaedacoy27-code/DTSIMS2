@@ -1,0 +1,51 @@
+<h1>Promotions Report</h1>
+<p class="lead">How much the shop gave away in discounts and special prices, on which receipts, and by which cashier.</p>
+<h2>What it is for</h2>
+<p>A discount is money the shop chose not to take. This report shows if it is too much, and who gives it.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>Reports &gt; Promotions Report.</td></tr>
+<tr><td>Who can open it?</td><td>The Superadmin always. An Admin can, unless it was turned off. A Cashier cannot, unless the Superadmin allows it.</td></tr>
+<tr><td>What is NOT done here?</td><td>Discounts are made in <a href="#discounts">Discounts</a> and given in the <a href="#pos">POS</a>.</td></tr></table>
+<h2>The screen</h2>
+<picture file="promotions_report.png" caption="The Promotions Report, Summary tab." />
+<p>The days, the date button, the search and the save and print buttons work the same on every report. They are explained in <a href="#inventory-report">Inventory Report</a>.</p>
+<h3>The number cards</h3>
+<table><tr><th>Card</th><th>What it counts</th></tr>
+<tr><td>Promotions given card</td><td>Discounts and special prices together.</td></tr>
+<tr><td>Discounts card (promotions)</td><td>Only the percentage discounts.</td></tr>
+<tr><td>Special prices card</td><td>Only what was taken off by a special price that an Admin approved.</td></tr>
+<tr><td>Sales with a promotion card</td><td>How many receipts had one, out of all receipts.</td></tr></table>
+<h3>The tabs</h3>
+<table><tr><th>Tab</th><th>What it shows</th></tr>
+<tr><td>Summary tab (promotions)</td><td>Every discount by name and the special prices: how many times used, how much, and its share.</td></tr>
+<tr><td>Sales tab (promotions)</td><td>Every receipt with a promotion: the reason, who approved it, the full price, what was taken off and the total.</td></tr>
+<tr><td>Cashiers tab</td><td>For each cashier: sales, how many with a promotion, the amounts, and the % of full price. A second graph shows who approved the special prices.</td></tr></table>
+<h2>Step by step</h2>
+<h3>See who gives the most discounts</h3>
+<ol><li>Choose Monthly.</li><li>Open the <b>Cashiers</b> tab.</li><li>Look at <b>% OF FULL PRICE</b>. This is fairer than pesos, because a cashier who sells more also gives more.</li></ol>
+<h3>Check one special price</h3>
+<ol><li>Open the <b>Sales</b> tab.</li><li>Look at REASON and APPROVED BY.</li><li>Double-click the line to see the receipt.</li></ol>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>No discounts or special prices were used in this period.</td><td>Everything was sold at the normal price.</td><td>Choose other days if you expected some.</td></tr>
+<tr><td>There were no sales in this period.</td><td>Nothing was sold in these days.</td><td>Choose other days.</td></tr></table>
+<p>The messages about loading, saving and printing are in <a href="#inventory-report">Inventory Report</a>.</p>
+<h2>Behind the screen</h2>
+<p>Each sale keeps its own <code>discount_amount</code>, <code>discount_name</code>, <code>special_discount_amount</code> and <code>special_approved_name</code>. The report only adds them. Voided sales are left out.</p>
+<h2>Questions and answers</h2>
+<h3>Are points a promotion?</h3>
+<p>No. Points are a way to pay. They are not in this report.</p>
+<h3>Why does an old discount name still show?</h3>
+<p>Each sale keeps the name it had. Deleting or renaming a discount does not change old receipts.</p>
+<h3>Is a promotion the same as a loss?</h3>
+<p>No. With a discount the shop usually still earns something. A loss is when the total is below the cost. See the <a href="#loss-report">Loss Report</a>.</p>
+<h2>The code</h2>
+<h3>How it works</h3>
+<ol><li><code>PromotionsReportForm</code> inherits the shared report screen.</li><li><code>BuildDoc</code> chooses <code>Summary</code>, <code>SalesList</code> or <code>Cashiers</code> in the module <code>LossData</code>.</li><li><code>LossData.AddKpis</code> makes the same number cards for all three tabs.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/Reports/PromotionsReportForm.vb"></div>
+<h3>Shared code that this report also uses</h3>
+<table><tr><th>File</th><th>What it is used for</th></tr>
+<tr><td><a href="#file/Forms/Reports/ReportFormBase.vb">Forms/Reports/ReportFormBase.vb</a></td><td>The whole screen</td></tr>
+<tr><td><a href="#file/Modules/ReportData.vb@SalesList">Modules/ReportData.vb</a></td><td>The module <code>LossData</code>, at the end of this file</td></tr>
+<tr><td><a href="#file/Forms/Reports/ReceiptCopyDialog.vb">Forms/Reports/ReceiptCopyDialog.vb</a></td><td>Showing the receipt</td></tr></table>

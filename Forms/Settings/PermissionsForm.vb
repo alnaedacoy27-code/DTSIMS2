@@ -264,7 +264,7 @@ Public Class PermissionsForm
         AddHandler grid.SelectionChanged, Sub(s, e) grid.ClearSelection()
     End Sub
 
-    ''' <summary>"Products and Delivery Management": the modules that follow the Mobile App switch.</summary>
+    ''' <summary>"Products, Delivery Management and Suppliers": the modules that follow the Mobile App switch.</summary>
     Private Shared Function LinkedTitles() As String
         Dim names As New List(Of String)()
         For Each k As String In Permissions.MobileLinked
@@ -272,7 +272,7 @@ Public Class PermissionsForm
                 If m.Key = k Then names.Add(m.Title)
             Next
         Next
-        Return String.Join(" and ", names)
+        Return Permissions.JoinNames(names)
     End Function
 
     Private Shared Function Titles(mods As List(Of ModuleInfo)) As String
@@ -832,7 +832,7 @@ Public Class PermissionsForm
         Dim roleName As String = Permissions.RoleDisplay(role)
         Dim isApp As Boolean = (m.Key = Permissions.MobileAppKey)
 
-        ' the Mobile App switch also moves Products and Delivery Management: say so before doing it
+        ' the Mobile App switch also moves the modules the app uses: say so before doing it
         If isApp Then
             Dim question As String
             If allow Then
@@ -954,7 +954,7 @@ Public Class PermissionsForm
 
         Dim isApp As Boolean = (m.Key = Permissions.MobileAppKey)
 
-        ' the Mobile App switch also moves Products and Delivery Management: say so before doing it
+        ' the Mobile App switch also moves the modules the app uses: say so before doing it
         If isApp Then
             Dim question As String
             If Not value.HasValue Then

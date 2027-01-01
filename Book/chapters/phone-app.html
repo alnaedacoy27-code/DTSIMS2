@@ -1,0 +1,211 @@
+<h1>The phone app</h1>
+<p class="lead">The same shop on your phone: receive deliveries, look up stock, and call a supplier. It uses the same records as the PC system.</p>
+<h2>What it is for</h2>
+<p>The app is made for deliveries. You stand at the truck, scan the items, type how many came, and send it to inventory. Nobody has to write it on paper first.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>The app <b>Darwin Trading</b> on your phone.</td></tr>
+<tr><td>Who can open it?</td><td>The Superadmin always. Others need the <b>Mobile App</b> switch in <a href="#permissions">Permissions</a>, and also Products or Delivery Management.</td></tr>
+<tr><td>What does it need?</td><td>The main laptop must be on, with the <a href="#mobile-server">mobile server</a>. The phone must be on the shop's Wi-Fi, or on Tailscale when you are somewhere else.</td></tr>
+<tr><td>What is NOT done here?</td><td>Selling, reports, users and settings. Deleting a product or supplier is also only on the PC.</td></tr></table>
+<h2>The screens</h2>
+<h3>The buttons at the bottom</h3>
+<table><tr><th>Button</th><th>Who sees it</th><th>What is there</th></tr>
+<tr><td>Home tab (phone)</td><td>Everyone</td><td>The numbers of today</td></tr>
+<tr><td>Deliveries tab (phone)</td><td>With Delivery Management</td><td>All deliveries</td></tr>
+<tr><td>Products tab (phone)</td><td>With Products</td><td>The stock. The title says "Inventory".</td></tr>
+<tr><td>Suppliers tab (phone)</td><td>With Suppliers</td><td>Names, numbers and addresses</td></tr>
+<tr><td>Settings tab (phone)</td><td>Everyone</td><td>Who you are, the server, and Sign out</td></tr></table>
+<h3>Log in (phone)</h3>
+<table><tr><th>Button or box</th><th>What it does</th></tr>
+<tr><td>Username and Password (phone)</td><td>The same as on the PC. The eye shows what you type.</td></tr>
+<tr><td>Log in (phone)</td><td>Opens the app.</td></tr>
+<tr><td>Locked out? Unlock with a code (text or email)</td><td>Appears after a wrong log-in. It works like on the PC, see <a href="#login">Logging in</a>.</td></tr>
+<tr><td>Server ... Change</td><td>Opens <b>Server connection</b>. The server picture at the top does the same.</td></tr></table>
+<h3>Server connection</h3>
+<table><tr><th>Button or box</th><th>What it does</th></tr>
+<tr><td>Test all</td><td>Tests every saved server.</td></tr>
+<tr><td>Test</td><td>Tests one server.</td></tr>
+<tr><td>Use this one</td><td>The phone talks to this server from now on.</td></tr>
+<tr><td>Remove</td><td>Takes a server off the list. Not the one you are using.</td></tr>
+<tr><td>Add a server</td><td>A name you like, and the address. Then <b>Test</b> and <b>Save &amp; use</b>.</td></tr>
+<tr><td>Labels WORKS, NOT REACHABLE, NEEDS YOUR OK</td><td>The result of the last test. "Needs your OK" means you did not trust this PC yet.</td></tr></table>
+<h3>Home (phone)</h3>
+<table><tr><th>Part</th><th>What it shows</th></tr>
+<tr><td>Welcome card</td><td>Your name, your role and the date. LIVE means it has the newest numbers. OFFLINE means it cannot reach the server.</td></tr>
+<tr><td>Products, Low stock and Out of stock tiles</td><td>With the Products or the Dashboard permission.</td></tr>
+<tr><td>Deliveries today and Delivery drafts tiles</td><td>With the Delivery Management or the Dashboard permission.</td></tr>
+<tr><td>Create delivery draft</td><td>Starts a delivery right away.</td></tr></table>
+<h3>Deliveries (phone)</h3>
+<table><tr><th>Button</th><th>What it does</th></tr>
+<tr><td>All, Drafts, Sent</td><td>Which deliveries you see.</td></tr>
+<tr><td>New delivery</td><td>Starts a draft: choose the supplier and the date.</td></tr>
+<tr><td>Add item (phone)</td><td>Adds an item to the delivery.</td></tr>
+<tr><td>Send (phone)</td><td>Puts the whole delivery into inventory. Grey when there are no items.</td></tr>
+<tr><td>Change supplier or date</td><td>In the menu with the three dots. Only for a draft.</td></tr>
+<tr><td>Delete draft</td><td>In the same menu. Only for a draft.</td></tr>
+<tr><td>Bin next to an item</td><td>Takes that item off the draft.</td></tr></table>
+<h3>The item window</h3>
+<table><tr><th>Button or box</th><th>What it does</th></tr>
+<tr><td>Per piece</td><td>You type pieces and the cost of one piece.</td></tr>
+<tr><td>Per pack / box</td><td>You type packs, how many pieces are in one pack, and the cost of one pack.</td></tr>
+<tr><td>By weight (per kilo)</td><td>For steel that is sold per piece but bought per kilo. You type the pieces, the total kilos on the receipt, and the price of one kilo.</td></tr>
+<tr><td>Per kilo, Per sack</td><td>For items you also sell per kilo.</td></tr>
+<tr><td>Price changed?</td><td>Opens the cost when the supplier has a new price.</td></tr>
+<tr><td>Selling price (phone item)</td><td>Starts with today's price. What you leave here becomes the new selling price after Send.</td></tr>
+<tr><td>The grey part</td><td>Shows how many go into stock, what one costs, the total and the expected profit.</td></tr></table>
+<h3>Products (phone)</h3>
+<table><tr><th>Button</th><th>What it does</th></tr>
+<tr><td>Search (phone products)</td><td>By name, barcode or size.</td></tr>
+<tr><td>Scan button</td><td>Opens the camera and finds the item by its barcode.</td></tr>
+<tr><td>All, Low stock, Out of stock</td><td>Which items you see, with how many there are.</td></tr>
+<tr><td>Category buttons</td><td>Only this category.</td></tr>
+<tr><td>New category</td><td>Adds a category.</td></tr>
+<tr><td>New product</td><td>Adds a product.</td></tr>
+<tr><td>Change box price (phone)</td><td>In the details of an item that is sold by the box. Always needs an Admin.</td></tr></table>
+<h3>Suppliers (phone)</h3>
+<table><tr><th>Button</th><th>What it does</th></tr>
+<tr><td>Call</td><td>Opens your phone app with the number filled in.</td></tr>
+<tr><td>Text</td><td>Opens your messages with a greeting. You send it yourself.</td></tr>
+<tr><td>Email (phone)</td><td>Opens your email app.</td></tr>
+<tr><td>Copy no. and Copy address</td><td>Copies it, so you can paste it.</td></tr>
+<tr><td>Open in Maps</td><td>Shows the address in Google Maps.</td></tr></table>
+<h2>Step by step</h2>
+<h3>The first time on a new phone</h3>
+<ol><li>Look at the main laptop: Setup shows the <b>address</b> and the <b>fingerprint</b> of the mobile server.</li><li>In the app, tap <b>Server ... Change</b>.</li><li>Type a name and the address, and tap <b>Test</b>.</li><li>The phone shows a fingerprint. Is it the same as on the laptop? Tap <b>Trust</b>. Is it different? Tap Cancel.</li><li>Tap <b>Save &amp; use</b> and log in.</li></ol>
+<p>Add two servers: the address for the shop's Wi-Fi, and the Tailscale address for outside.</p>
+<h3>Receive a delivery</h3>
+<ol><li>Tap <b>Deliveries</b>, then <b>New delivery</b>.</li><li>Choose the supplier and the date. Tap <b>Create draft</b>.</li><li>Tap <b>Add item</b>. Search the item or scan its barcode.</li><li>Choose per piece, per pack or by weight. Type what the receipt says.</li><li>Look at the grey part. Is the total the same as on the receipt? Tap <b>Add to batch</b>.</li><li>Do this for every item.</li><li>Tap <b>Send</b> and confirm. The stock goes up at once, also on the laptops.</li></ol>
+<p class="warn">After Send you cannot change the delivery any more. Check it first.</p>
+<h3>The supplier has a new price</h3>
+<ol><li>In the item window, tap <b>Price changed?</b></li><li>Tap <b>Unlock cost</b> and type the new cost.</li><li>Tap <b>Add to batch</b>, then <b>Use new cost</b>.</li><li>Are you not an Admin? Then an Admin types their username and password here.</li></ol>
+<h3>Add a product</h3>
+<ol><li>Tap <b>Products</b>, then <b>New product</b>.</li><li>Type the name and choose the category.</li><li>Turn off "Generate the barcode automatically" if the item has a barcode of its own, and scan it.</li><li>Choose per piece or per kilo, and save.</li></ol>
+<p>A new product has no stock and no price. Those come with its first delivery.</p>
+<h2>What you can type</h2>
+<table><tr><th>Box</th><th>Required</th><th>Allowed</th><th>Limits</th></tr>
+<tr><td>Server name</td><td>No</td><td>Any text</td><td>40</td></tr>
+<tr><td>Server address</td><td>Yes</td><td>An address. <code>https://</code> and the port <code>5159</code> are added by themselves.</td><td>-</td></tr>
+<tr><td>Delivery date</td><td>Yes</td><td>Today or earlier</td><td>At most 2 years back</td></tr>
+<tr><td>Quantity</td><td>Yes</td><td>Pieces and packs are whole numbers. Kilos may have 3 decimals.</td><td>999,999</td></tr>
+<tr><td>Pieces in 1 pack</td><td>Per pack</td><td>Whole number</td><td>2 to 100,000</td></tr>
+<tr><td>Cost and selling price</td><td>Yes</td><td>Above zero</td><td>₱9,999,999.99</td></tr>
+<tr><td>Product name</td><td>Yes</td><td>Any text</td><td>60</td></tr>
+<tr><td>Measurement</td><td>No</td><td>Any text</td><td>30</td></tr>
+<tr><td>Barcode</td><td>When not automatic</td><td>Letters, numbers and dashes</td><td>20</td></tr>
+<tr><td>Low stock alert</td><td>Yes</td><td>0 means no alert</td><td>0 to 1,000,000</td></tr>
+<tr><td>Pieces in a box</td><td>No</td><td>Whole number. Empty means not sold by the box.</td><td>At least 2</td></tr>
+<tr><td>Category name</td><td>Yes</td><td>Any text</td><td>40. The description 150.</td></tr>
+<tr><td>Company name</td><td>Yes</td><td>Letters, numbers and . , # ' / ( ) &amp; -</td><td>2 to 80</td></tr>
+<tr><td>Contact person</td><td>Yes</td><td>Letters, space, ' . -</td><td>60</td></tr>
+<tr><td>Mobile number</td><td>Yes</td><td>Starts with 09</td><td>Exactly 11 numbers</td></tr>
+<tr><td>Address</td><td>Yes</td><td>The address of this branch</td><td>150</td></tr>
+<tr><td>Email</td><td>No</td><td>Like name@gmail.com</td><td>100</td></tr></table>
+<h2>Messages</h2>
+<h3>Log in and server (phone)</h3>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>Invalid username or password.</td><td>One of the two is wrong, or this account must wait after too many wrong passwords.</td><td>Try again later, or use the unlock code.</td></tr>
+<tr><td>You don't have access to this application.</td><td>The password is right, but the Mobile App switch is off for you, or you have neither Products nor Delivery.</td><td>Ask the Superadmin.</td></tr>
+<tr><td>Connection timed out. Please check your connection and try again. / Cannot reach the server. Please check your connection and try again.</td><td>The laptop is off or sleeping, or the phone is on another network.</td><td>Turn on the laptop. Check the Wi-Fi or Tailscale.</td></tr>
+<tr><td>This phone has not checked this server yet. Tap Server, then Test.</td><td>You did not trust this PC yet.</td><td>Test it and compare the fingerprint.</td></tr>
+<tr><td>This is not the PC this phone trusted before. Tap Server, then Test.</td><td>The PC has another certificate. This is normal after moving to a new main laptop.</td><td>Compare the fingerprint. Different from the laptop? Do not trust it.</td></tr>
+<tr><td>Not trusted. The phone will not use this server.</td><td>You tapped Cancel.</td><td>Test again when you have the fingerprint.</td></tr>
+<tr><td>Connected to the system.</td><td>The test worked.</td><td>Nothing.</td></tr>
+<tr><td>Reached the server, but it cannot reach the database.</td><td>MySQL is not running on the main laptop.</td><td>Restart the main laptop.</td></tr>
+<tr><td>Enter a valid address. / This address is already saved.</td><td>The address is not right, or you already have it.</td><td>Type it again.</td></tr>
+<tr><td>Your session was ended. Please sign in again.</td><td>You logged in on another phone, or an administrator signed you out or turned off your account.</td><td>Log in again.</td></tr>
+<tr><td>Too many sign-in attempts. Wait a minute and try again.</td><td>More than 10 tries in one minute.</td><td>Wait a minute.</td></tr></table>
+<h3>Deliveries (phone messages)</h3>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>Choose a supplier. / No suppliers found. Add a supplier in the main system first.</td><td>A delivery needs a supplier.</td><td>Choose one, or add one first.</td></tr>
+<tr><td>This item is already in the batch. Update its line.</td><td>One item has one line in a delivery.</td><td>Change the quantity there.</td></tr>
+<tr><td>Enter a quantity greater than zero. / Enter the number of .... / Enter the weight in kilos.</td><td>The quantity is empty or zero.</td><td>Type it.</td></tr>
+<tr><td>Enter whole packs (1, 2, 3...).</td><td>You typed half a pack.</td><td>Use Per piece for loose pieces.</td></tr>
+<tr><td>Enter how many pieces are in one pack (2 or more).</td><td>A pack of 1 is just a piece.</td><td>Type 2 or more, or use Per piece.</td></tr>
+<tr><td>Enter the total kilos from the receipt. / Enter the price per kilo. / Enter the number of pieces received.</td><td>By weight needs all three.</td><td>Copy them from the receipt.</td></tr>
+<tr><td>Prices can be at most ₱9,999,999.99.</td><td>The price is too large.</td><td>Look for a wrong number.</td></tr>
+<tr><td>The cost is locked. Tap “Price changed?” first to switch between per piece and per pack.</td><td>The cost is kept at what this supplier charged last time.</td><td>Tap "Price changed?".</td></tr>
+<tr><td>An Admin or the Superadmin must approve this price change.</td><td>You typed another cost than last time.</td><td>Ask an Admin to type their login.</td></tr>
+<tr><td>Delivery details saved.</td><td>The supplier or date was changed.</td><td>Nothing.</td></tr>
+<tr><td>Batch sent to inventory.</td><td>The stock went up.</td><td>Nothing.</td></tr>
+<tr><td>This batch was already sent or changed.</td><td>Someone else sent it a moment ago.</td><td>Open it again to look.</td></tr>
+<tr><td>An item has no selling price yet. Check it and type its selling price.</td><td>A new item needs a price before it can be sold.</td><td>Open the item and type it.</td></tr></table>
+<h3>Products and suppliers (phone messages)</h3>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>Enter the product name. / Choose a category. / Enter or scan the barcode.</td><td>A box is empty.</td><td>Fill it in.</td></tr>
+<tr><td>This product with the same category and measurement already exists.</td><td>It is already in the list.</td><td>Use that one.</td></tr>
+<tr><td>Another product already uses this barcode.</td><td>A barcode belongs to one product.</td><td>Scan it in Products to see which one.</td></tr>
+<tr><td>This item already has stock, deliveries or sales, so it cannot change between per piece and per kilo.</td><td>10 pieces would become 10 kg.</td><td>Make a new product.</td></tr>
+<tr><td>Box price will be cleared</td><td>You changed how many pieces are in a box, so the old box price does not fit.</td><td>Save, and then set a new box price.</td></tr>
+<tr><td>Product updated. / Box price saved. / Supplier saved.</td><td>It worked.</td><td>Nothing.</td></tr>
+<tr><td>Could not load more products.</td><td>The connection was lost while scrolling.</td><td>Scroll again.</td></tr>
+<tr><td>11 digits starting with 09, e.g. 09171234567.</td><td>The number is too short or starts with something else.</td><td>Type it without +63.</td></tr>
+<tr><td>Not a valid email, e.g. name@gmail.com.</td><td>Something is missing.</td><td>Fix it, or leave it empty.</td></tr>
+<tr><td>No phone app was found on this device.</td><td>This device cannot call, like some tablets.</td><td>Copy the number and use another phone.</td></tr></table>
+<h2>Behind the screen</h2>
+<p>The app keeps almost nothing itself. It asks the <a href="#mobile-server">mobile server</a>, and the server reads the same database as the laptops. So there is only one stock, not two.</p>
+<ul><li>Every 5 seconds it asks "did anything change?". Only then it loads again.</li><li>Every 60 seconds it says "I am still here", for <a href="#user-monitoring">User Monitoring</a>.</li><li>In the background it stops asking, to save battery.</li><li>It remembers your name, your permissions, the servers and a token. Never your password.</li></ul>
+<h3>What is written in the Audit Trail (phone)</h3>
+<p>The same as on the PC, with the device "Mobile API": LOGIN, LOGOUT, LOGIN_FAILED, LOGIN_DENIED, OPEN, ADD, EDIT, SEND, PRICE_CHANGE and OVERRIDE_FAILED.</p>
+<h2>Questions and answers</h2>
+<h3>Does it work without internet?</h3>
+<p>Yes, if the phone is on the shop's Wi-Fi. It only needs to reach the main laptop. Outside the shop it needs internet and Tailscale.</p>
+<h3>Can I type a delivery while there is no connection?</h3>
+<p>No. Each item is saved on the main laptop at once. What you already saved in the draft stays there.</p>
+<h3>Can I start on the phone and finish on the PC?</h3>
+<p>Yes. A draft is the same draft on both.</p>
+<h3>I got a new permission, but the button is not there. Why?</h3>
+<p>Sign out and log in again. The buttons are made when you log in. When a permission is taken away it stops working at once.</p>
+<h3>Do I need the Products permission to add an item to a delivery?</h3>
+<p>No. <b>Delivery Management</b> is enough to search an item and add it. You need <b>Products</b> only for the Products screen.</p>
+<h3>Can two people use the same account on two phones?</h3>
+<p>No. The newest phone wins and the other one is signed out. One phone and one PC together is fine.</p>
+<h3>Why can I not change the selling price here?</h3>
+<p>It changes with a delivery, or on the PC in <a href="#inventory">Inventory</a>.</p>
+<h3>Does the Text button send a message by itself?</h3>
+<p>No. It only opens your messages app. Your own load is used.</p>
+<h2>The code</h2>
+<p>The app is written in <b>Dart</b> with <b>Flutter</b>. One code works for Android and iPhone.</p>
+<h3>How to read Dart</h3>
+<table><tr><th>Code</th><th>What it means</th></tr>
+<tr><td><code>Widget build(...)</code></td><td>Draws the screen. Everything you see is a widget: a text, a button, a card.</td></tr>
+<tr><td><code>setState(() { ... })</code></td><td>"Something changed, draw again."</td></tr>
+<tr><td><code>async</code> and <code>await</code></td><td>Wait for an answer without freezing the screen.</td></tr>
+<tr><td><code>_name</code></td><td>A name with a line in front is only used inside its own file.</td></tr>
+<tr><td><code>a ?? b</code></td><td>Take a. Is it empty? Then take b.</td></tr>
+<tr><td><code>try ... catch</code></td><td>When it goes wrong, do this instead of crashing.</td></tr></table>
+<h3>What happens when you tap Add to batch</h3>
+<ol><li><code>_ItemSheetState._validate</code> looks at the boxes.</li><li><code>ApiService.postJson</code> sends it to the server with your token.</li><li>On the server, <code>DeliveriesController.SaveItem</code> checks your permission.</li><li><code>AuthService.SaveDeliveryItem</code> checks all numbers again and saves it.</li><li>The phone loads the delivery again and shows the new line.</li></ol>
+<h3>The files</h3>
+<div data-file="darwin_trading_mobile/lib/main.dart"></div>
+<div data-file="darwin_trading_mobile/lib/models/delivery_models.dart"></div>
+<div data-file="darwin_trading_mobile/lib/models/inventory_models.dart"></div>
+<div data-file="darwin_trading_mobile/lib/models/supplier_models.dart"></div>
+<div data-file="darwin_trading_mobile/lib/screens/draft_sheet.dart"></div>
+<div data-file="darwin_trading_mobile/lib/screens/scan_page.dart"></div>
+<div data-file="darwin_trading_mobile/lib/screens/category_dialog.dart"></div>
+<div data-file="darwin_trading_mobile/lib/screens/dashboard_screen.dart"></div>
+<div data-file="darwin_trading_mobile/lib/screens/deliveries_screen.dart"></div>
+<div data-file="darwin_trading_mobile/lib/screens/delivery_detail_screen.dart"></div>
+<div data-file="darwin_trading_mobile/lib/screens/home_shell.dart"></div>
+<div data-file="darwin_trading_mobile/lib/screens/login_screen.dart"></div>
+<div data-file="darwin_trading_mobile/lib/screens/product_detail_screen.dart"></div>
+<div data-file="darwin_trading_mobile/lib/screens/product_form_screen.dart"></div>
+<div data-file="darwin_trading_mobile/lib/screens/products_screen.dart"></div>
+<div data-file="darwin_trading_mobile/lib/screens/server_settings_sheet.dart"></div>
+<div data-file="darwin_trading_mobile/lib/screens/settings_screen.dart"></div>
+<div data-file="darwin_trading_mobile/lib/screens/supplier_detail_screen.dart"></div>
+<div data-file="darwin_trading_mobile/lib/screens/supplier_form_screen.dart"></div>
+<div data-file="darwin_trading_mobile/lib/screens/suppliers_screen.dart"></div>
+<div data-file="darwin_trading_mobile/lib/screens/unlock_sheet.dart"></div>
+<div data-file="darwin_trading_mobile/lib/services/api_service.dart"></div>
+<div data-file="darwin_trading_mobile/lib/services/app_logo.dart"></div>
+<div data-file="darwin_trading_mobile/lib/services/box_rules.dart"></div>
+<div data-file="darwin_trading_mobile/lib/services/brand.dart"></div>
+<div data-file="darwin_trading_mobile/lib/services/contact_actions.dart"></div>
+<div data-file="darwin_trading_mobile/lib/services/home_sections.dart"></div>
+<div data-file="darwin_trading_mobile/lib/services/live_sync.dart"></div>
+<div data-file="darwin_trading_mobile/lib/services/local_store.dart"></div>
+<div data-file="darwin_trading_mobile/lib/services/session_guard.dart"></div>
+<div data-file="darwin_trading_mobile/lib/services/text_limits.dart"></div>
+<div data-file="darwin_trading_mobile/lib/services/tls_pin.dart"></div>
+<div data-file="darwin_trading_mobile/lib/services/units.dart"></div>

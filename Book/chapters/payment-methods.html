@@ -1,0 +1,77 @@
+<h1>Payment Methods</h1>
+<p class="lead">How customers can pay in the POS: Cash, GCash, Maya, a bank and others, with the shop's account and QR code.</p>
+<h2>What it is for</h2>
+<p>Cash is always there. For the others you save the account that receives the money. In the POS the customer scans the QR code and the cashier types the reference number.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>File Maintenance &gt; Payment Methods.</td></tr>
+<tr><td>Who can open it?</td><td>The Superadmin. An Admin or Cashier only when the Superadmin allows it in Permission Maintenance.</td></tr>
+<tr><td>What is NOT done here?</td><td>The system is <b>not connected</b> to GCash or a bank. It does not see the money arrive. The cashier must check the customer's confirmation.</td></tr></table>
+<h2>The screen</h2>
+<picture file="payment_methods.png" caption="Payment Methods. Cash is always first and always active." />
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>Search payment methods box</td><td>Finds methods by name, account name or number.</td></tr>
+<tr><td>+ Add method button</td><td>Opens an empty window for a new method.</td></tr>
+<tr><td>Payment methods card</td><td>Counts all methods, Cash included.</td></tr>
+<tr><td>Active card (payment methods)</td><td>Counts the ones in the POS list now.</td></tr>
+<tr><td>METHOD column</td><td>The name, with the type and "QR code" when there is one.</td></tr>
+<tr><td>ACCOUNT column</td><td>The account name and only the last 4 digits of the number.</td></tr>
+<tr><td>REFERENCE NO. column</td><td>"Asked at the POS" means the cashier must type it. "Optional" means it may be empty.</td></tr>
+<tr><td>STATUS column (payment methods)</td><td>Active or Inactive. Only active ones are in the POS.</td></tr>
+<tr><td>Edit method button</td><td>Changes the account, the reference setting or the QR code. Grey for Cash.</td></tr>
+<tr><td>Deactivate / Activate button (payment methods)</td><td>Hides the method in the POS, or shows it again.</td></tr>
+<tr><td>Delete method button</td><td>Removes it for good, after asking. Grey for Cash.</td></tr></table>
+<h2>Step by step</h2>
+<h3>Add GCash, Maya or a bank</h3>
+<picture file="payment_add.png" caption="Add payment method. The QR code is on the right." />
+<ol><li>Click <b>+ Add method</b>.</li><li>Type the name, for example <b>GCash</b>, and choose the type.</li><li>Type the account name and number that receive the money. Check them twice.</li><li>Leave <b>Ask the cashier for the reference number of each payment</b> ticked. This is the safe choice.</li><li>Click <b>Choose QR picture...</b> and choose the picture you saved from your GCash, Maya or bank app.</li><li>Click <b>Add method</b>. It is in the POS right away.</li></ol>
+<h3>Get paid with it in the POS</h3>
+<picture file="payment_confirm.png" caption="What the cashier sees when the customer does not pay cash." />
+<ol><li>At the payment, choose the method under <b>PAID WITH</b>. The amount is filled in by itself.</li><li>Click <b>Complete sale</b>. This window opens.</li><li>The customer scans the QR code and pays.</li><li>Look at the customer's phone: it must say Successful or Sent, with the right amount and the right name.</li><li>Type the reference number and click <b>Payment received</b>.</li></ol>
+<h3>Change the account or the QR code</h3>
+<ol><li>Double-click the method, change it and click <b>Save changes</b>.</li></ol>
+<p class="warn"><b>Change both together.</b> If you change the number but not the QR code, customers still pay to the old account.</p>
+<h2>What you can type</h2>
+<table><tr><th>Box</th><th>Required</th><th>Allowed</th><th>Limits</th></tr>
+<tr><td>Name, e.g. GCash, Maya, BPI</td><td>Yes</td><td>Letters, numbers, spaces and . , # ' / ( ) &amp; -</td><td>2 to 30 characters. Each name only once, and not "Cash".</td></tr>
+<tr><td>Type</td><td>Yes</td><td>E-wallet, Bank transfer, Card or Other</td><td>It decides what the number must look like.</td></tr>
+<tr><td>Account name (receives the money)</td><td>Yes</td><td>The same as the name</td><td>2 to 100 characters.</td></tr>
+<tr><td>Mobile number (E-wallet)</td><td>Yes</td><td>Numbers only</td><td>11 digits starting with 09.</td></tr>
+<tr><td>Account number (Bank transfer)</td><td>Yes</td><td>Numbers only</td><td>10 to 16 digits.</td></tr>
+<tr><td>Account number (Card or Other)</td><td>Yes</td><td>Numbers only</td><td>4 to 20 digits.</td></tr>
+<tr><td>QR picture</td><td>No</td><td>PNG, JPG, JPEG or BMP</td><td>Under 5 MB.</td></tr>
+<tr><td>Reference number (in the POS)</td><td>When the method asks for it</td><td>Letters, numbers and -</td><td>4 to 40 characters. The same one is never accepted twice for the same method.</td></tr></table>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>Name, e.g. GCash, Maya, BPI is required. / Account name is required. / Account number is required.</td><td>A box is empty.</td><td>Fill it in.</td></tr>
+<tr><td>A bank account number has ... digits. / The account number must have ... digits.</td><td>The number is too short for its type.</td><td>Copy the number from your bank app.</td></tr>
+<tr><td>Cash already exists and is always available.</td><td>You typed Cash as the name.</td><td>You do not need to add it.</td></tr>
+<tr><td>A payment method with this name already exists.</td><td>The name is in the list, maybe as inactive.</td><td>Activate that one, or use another name like "GCash 2".</td></tr>
+<tr><td>... needs a complete account name and number first. Choose Edit, correct the account that will receive the money, then activate it.</td><td>An old method has no complete account.</td><td>Edit it, then activate it.</td></tr>
+<tr><td>That picture is too large. Choose one under 5 MB. / That file is not a picture this app can read.</td><td>The QR file is too big or is not a picture.</td><td>Make a screenshot of the QR code and choose that.</td></tr>
+<tr><td>Type the reference number from the customer's ... confirmation.</td><td>The reference box is empty.</td><td>Type the Ref No. on the customer's phone.</td></tr>
+<tr><td>A ... reference number is ... . Check the customer's confirmation again.</td><td>The number is too short or has wrong signs.</td><td>Read it again from the phone.</td></tr>
+<tr><td>Delete the payment method ...?</td><td>The system asks before it deletes.</td><td>No, then Deactivate, only hides it.</td></tr>
+<tr><td>This payment method no longer exists.</td><td>Someone deleted it on another laptop.</td><td>Close the window.</td></tr>
+<tr><td>Could not load the payment methods: ...</td><td>The connection to the main PC was lost.</td><td>Check that the main PC is on and on the same network.</td></tr></table>
+<h2>Behind the screen</h2>
+<p>Each method is one line in the table <code>payment_methods</code>: name, type, account, QR picture, if a reference is needed, and if it is active. The sale saves its own copy of the method's name and the reference number.</p>
+<p>The table <code>sales</code> has a unique key on method + reference number. So the same GCash payment cannot pay for two sales, not even on two laptops at the same moment.</p>
+<h3>What is written in the Audit Trail</h3>
+<p>Adding, editing, deleting, activating and deactivating a method, and if the QR code changed.</p>
+<h2>Questions and answers</h2>
+<h3>Does the system know if the money really arrived?</h3>
+<p>No. That would need a paid contract with GCash or a bank. So the cashier checks the phone and types the reference number. Later you can compare those numbers with the history in your own app.</p>
+<h3>What if a customer shows an old screenshot?</h3>
+<p>Its reference number was already used, so the system refuses it. A screenshot of a payment to someone else has another name, and the window tells the cashier to check the name.</p>
+<h3>Why is the account number hidden in the list?</h3>
+<p>Someone who walks by does not need to see it. The full number is in the card on the right.</p>
+<h3>Can a customer pay half cash and half GCash?</h3>
+<p>No. One sale has one method. Points can pay a part, and the rest is paid with one method.</p>
+<h2>The code</h2>
+<h3>What happens when you save a method</h3>
+<ol><li><code>OnAdd</code> in PaymentMethodsForm.vb opens the window.</li><li><code>OnSave</code> in PaymentDialogs.vb checks the boxes and the account.</li><li><code>Save</code> in PaymentData.vb checks again and saves.</li><li><code>NotifyChanged</code> tells the other laptops.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/FileMaintenance/PaymentMethodsForm.vb"></div>
+<div data-file="Forms/FileMaintenance/PaymentDialogs.vb"></div>
+<div data-file="Modules/PaymentData.vb"></div>
+<div data-file="Modules/MoneySplit.vb"></div>

@@ -1,0 +1,43 @@
+<h1>Helper Tips</h1>
+<p class="lead">Small bubbles that show a new person where to click. Here you turn them on or off.</p>
+<h2>What it is for</h2>
+<p>When a screen opens, it gets a little dark. One place stays bright, and a bubble says what it is for.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>Settings &gt; Helper Tips.</td></tr>
+<tr><td>Who can open it?</td><td>Everyone. This cannot be turned off.</td></tr>
+<tr><td>What is NOT changed?</td><td>Other computers. Each one has its own switches.</td></tr></table>
+<h2>The screen</h2>
+<picture file="helper_tips.png" caption="One switch for everything, and one for each screen." />
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>Show helper tips switch</td><td>All tips on or off.</td></tr>
+<tr><td>Switch next to a screen's name</td><td>The tips of that screen only.</td></tr>
+<tr><td>Show all again button</td><td>Turns the tips of every screen on again.</td></tr></table>
+<h3>In the bubble</h3>
+<picture file="helper_bubble.png" caption="A helper tip." />
+<table><tr><th>Button</th><th>What it does</th></tr>
+<tr><td>Next button (tip)</td><td>The next tip. <kbd>Enter</kbd> does the same. At the last one it is called Done.</td></tr>
+<tr><td>Skip button (tip)</td><td>Closes the tips this time. <kbd>Esc</kbd> does the same.</td></tr>
+<tr><td>Don't show this again button</td><td>Never shows the tips of this screen again on this computer.</td></tr></table>
+<h2>Step by step</h2>
+<h3>Show the tips to a new cashier</h3>
+<ol><li>Open Helper Tips on their computer.</li><li>Turn <b>Show helper tips</b> on.</li><li>Click <b>Show all again</b>.</li><li>Let them open the POS.</li></ol>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>No tips appear on this computer.</td><td>The big switch is off.</td><td>Turn it on if you want them.</td></tr>
+<tr><td>Could not save the setting: ...</td><td>The file on this computer could not be written.</td><td>Restart the computer and try again.</td></tr></table>
+<h2>Behind the screen</h2>
+<p>The switches are saved in the file <code>devices.cfg</code> on this computer, like the text size.</p>
+<h2>Questions and answers</h2>
+<h3>Can I work while a tip is open?</h3>
+<p>Yes. You can click the bright place, type and scan. The tip never takes the keyboard.</p>
+<h3>A tip says "Nothing here yet". Why can I not hide it?</h3>
+<p>It is only there while the list is empty. After you add the first one it is gone, and the other tips come.</p>
+<h3>Why do I see a tip that I did not see before?</h3>
+<p>A tip is skipped when its place is not on the screen. It comes when it is, like after you open a delivery.</p>
+<h2>The code</h2>
+<h3>How a tip is shown</h3>
+<ol><li>The main window opens a screen and calls <code>GuideTour.Begin</code>.</li><li><code>HelperTips</code> says if the tips are on here.</li><li>The screen gives its list with <code>GuideSteps</code>.</li><li><code>GuideTour</code> cuts a hole in the dark layer and puts the bubble next to it.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/Settings/HelperTipsForm.vb"></div>
+<div data-file="Modules/HelperTips.vb"></div>
+<div data-file="Controls/GuideTour.vb"></div>

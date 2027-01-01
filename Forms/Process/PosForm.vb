@@ -146,7 +146,7 @@ Public Class PosForm
             New GuideStep("Change the quantity", "After you add an item, click its number here to type how many.", _cartList),
             New GuideStep("Discount", "Choose the discount of the customer here.", _cmbDiscount),
             New GuideStep("Special price", "Click this to give a lower total. An Admin approves it. It cannot be used together with a discount.", _btnSpecial),
-            New GuideStep("Take the payment", "Click this, or press Enter, when all items are in.", _btnProceed)}
+            New GuideStep("Take the payment", "Click this when all items are in.", _btnProceed)}
     End Function
 
     Public Sub New()

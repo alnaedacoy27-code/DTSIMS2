@@ -1,0 +1,60 @@
+<h1>Discounts</h1>
+<p class="lead">The discounts a cashier can choose in the POS. Each one is a name and a percentage.</p>
+<h2>What it is for</h2>
+<p>The cashier cannot type a percentage. They can only choose from this list. So the owner decides which discounts exist.</p>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where is it?</td><td>File Maintenance &gt; Discounts.</td></tr>
+<tr><td>Who can open it?</td><td>The Superadmin. An Admin or Cashier only when the Superadmin allows it in Permission Maintenance.</td></tr>
+<tr><td>What is NOT done here?</td><td>A <b>special price</b> is different: it is typed in the <a href="#pos">POS</a> for one sale and needs an Admin. What was given is in the <a href="#promotions-report">Promotions Report</a>.</td></tr></table>
+<h2>The screen</h2>
+<picture file="discounts.png" caption="The Discounts screen. Inactive discounts are grey." />
+<table><tr><th>Part</th><th>What it does</th></tr>
+<tr><td>Search discounts box</td><td>Finds discounts by name.</td></tr>
+<tr><td>+ Add discount button</td><td>Opens an empty window for a new discount.</td></tr>
+<tr><td>Discounts card</td><td>Counts all discounts, active or not.</td></tr>
+<tr><td>Active card (discounts)</td><td>Counts the ones the cashier can choose now.</td></tr>
+<tr><td>DISCOUNT column</td><td>The name, with in how many sales it was used.</td></tr><tr><td>PERCENTAGE column</td><td>How much it takes off.</td></tr>
+<tr><td>STATUS column (discounts)</td><td><b>Active</b>: in the POS list. <b>Inactive</b>: hidden in the POS.</td></tr><tr><td>ADDED column</td><td>When it was made.</td></tr>
+<tr><td>Edit discount button</td><td>Changes the name or percentage. Double-clicking does the same.</td></tr>
+<tr><td>Deactivate / Activate button (discounts)</td><td>Hides the discount in the POS, or shows it again. Works at once.</td></tr>
+<tr><td>Delete discount button</td><td>Removes it for good, after asking.</td></tr></table>
+<h2>Step by step</h2>
+<h3>Add a discount</h3>
+<picture file="discount_add.png" caption="Add discount." />
+<ol><li>Click <b>+ Add discount</b>.</li><li>Type a name the cashier will understand, for example <b>Contractor</b>.</li><li>Type the percentage. 10 means 10% off.</li><li>Click <b>Add discount</b>. It is active right away.</li></ol>
+<h3>Hide or show a discount</h3>
+<ol><li>Click the discount, then <b>Deactivate</b> or <b>Activate</b>.</li></ol>
+<h3>Change a percentage</h3>
+<ol><li>Double-click the discount, type the new percentage and click <b>Save changes</b>. Old sales do not change.</li></ol>
+<h2>What you can type</h2>
+<table><tr><th>Box</th><th>Required</th><th>Allowed</th><th>Limits</th></tr>
+<tr><td>Discount name</td><td>Yes</td><td>Letters, numbers, spaces and . , # ' / ( ) &amp; -</td><td>2 to 40 characters. Each name only once.</td></tr>
+<tr><td>Discount percentage</td><td>Yes</td><td>Numbers and a dot</td><td>0.01 to 50, with at most 2 decimals. The box stops when you go over 50.</td></tr></table>
+<h2>Messages</h2>
+<table class="msgs"><tr><th>Message</th><th>Why</th><th>What to do</th></tr>
+<tr><td>Discount name is required. / Discount percentage is required.</td><td>A box is empty.</td><td>Fill it in.</td></tr>
+<tr><td>Discount percentage must be at least ...</td><td>You typed 0.</td><td>Type a number above 0.</td></tr>
+<tr><td>A discount with this name already exists.</td><td>The name is in the list, maybe as inactive.</td><td>Activate that one, or use another name.</td></tr>
+<tr><td>Enter a name and a percentage between 0.01 and 50.</td><td>The last check before saving refused it.</td><td>Correct the name or the number.</td></tr>
+<tr><td>Delete the discount ...? / If you only want to hide it at the POS, use Deactivate instead.</td><td>The system asks before it deletes.</td><td>No, then Deactivate, keeps it for later.</td></tr>
+<tr><td>This discount no longer exists.</td><td>Someone deleted it on another laptop.</td><td>Close the window.</td></tr>
+<tr><td>Could not load the discounts: ... / Could not change the discount: ...</td><td>The connection to the main PC was lost.</td><td>Check that the main PC is on and on the same network.</td></tr></table>
+<h2>Behind the screen</h2>
+<p>A discount is one line in the table <code>discounts</code>: name, percentage, and a status that is <code>active</code> or <code>disabled</code>. When it is used, the sale saves its own copy of the name, percentage and amount. That is why changing or deleting a discount never changes an old receipt.</p>
+<p>When you change a discount, an open POS gets the new list by itself. Every change is written in the Audit Trail.</p>
+<h2>Questions and answers</h2>
+<h3>Why is the highest 50%?</h3>
+<p>To stop mistakes, like typing 100 and giving everything for free. With 50% off, many items may be sold below cost. The limit is the number <code>MaxPercent</code> in the code.</p>
+<h3>Can a discount and a special price be used together?</h3>
+<p>No. In the POS, using one locks the other.</p>
+<h3>Does the discount count for the whole sale?</h3>
+<p>Yes. It is taken from the subtotal of all items, not from one item.</p>
+<h3>Is this the senior citizen or PWD discount?</h3>
+<p>Not by itself. It only takes a percentage off the total. The legal senior and PWD discount has its own rules, such as taking off the VAT and writing down the ID, and this system does not do those.</p>
+<h2>The code</h2>
+<h3>What happens when you save a discount</h3>
+<ol><li><code>OnAdd</code> in DiscountsForm.vb opens the window.</li><li><code>OnSave</code> in DiscountDialogs.vb checks the name and the number.</li><li><code>Create</code> in SettingsData.vb checks again and saves.</li><li>The POS shows it: <code>GetActiveDiscounts</code> in PosData.vb reads the active ones.</li></ol>
+<h3>The files</h3>
+<div data-file="Forms/Settings/DiscountsForm.vb"></div>
+<div data-file="Forms/Settings/DiscountDialogs.vb"></div>
+<div data-file="Modules/SettingsData.vb"></div>

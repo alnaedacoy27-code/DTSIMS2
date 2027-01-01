@@ -1,0 +1,418 @@
+## Forms/System/MainMenuForm.vb
+The main window. It has the menu, the red moving line, the place where each screen opens, and the line at the bottom with the clock.
+
+### MainMenuForm.New
+Builds the window.
+### MainMenuForm.RebuildForRole
+Makes the menu and home screen again for this role.
+### MainMenuForm.RefreshLowStock
+Fills the red moving line, for the Superadmin and Admins only.
+### MainMenuForm.BuildMenu
+Makes the menu. Screens you may not open are left out.
+### MainMenuForm.OnBookClick
+The book icon was clicked. Opens the book for the person who is logged in.
+### MainMenuForm.BookIcon
+Draws the small open book for the top bar.
+### MainMenuForm.InitialsBadge
+Draws the white circle with your initials.
+### MainMenuForm.MarkCurrentMenu
+Puts a white line under the menu of the open screen.
+### MainMenuForm.StyleMenu
+Makes the menus look nice.
+### MainMenuForm.UpdateStatus
+Updates the line at the bottom.
+### MainMenuForm.ClearContent
+Closes the open screen. It takes the keyboard back first, else the shortcut keys would stop.
+### MainMenuForm.ShowHome
+Shows the home screen.
+### MainMenuForm.BlockedByDatabaseTask
+Says "please wait" when a backup or restore is busy.
+### MainMenuForm.OpenModule
+Opens a screen. It checks your access again here, so a shortcut key cannot go around it.
+### MainMenuForm.EnterPosMode
+Makes the POS full screen, without a menu.
+### MainMenuForm.ExitPosMode
+Makes the window normal again.
+### MainMenuForm.OnPosExit
+Exit in the POS: back to home.
+### MainMenuForm.CreateModuleForm
+Makes the right form for each screen. A new screen must be added here.
+### MainMenuForm.OnHomeClick
+"Home" was clicked.
+### MainMenuForm.OnRestoreFinished
+A restore is done: everybody here must log in again.
+### MainMenuForm.OnMenuItemClick
+A screen in the menu was clicked.
+### MainMenuForm.OnLogoutClick
+Asks and logs out.
+### MainMenuForm.OnExitClick
+Closes the system.
+### MainMenuForm.OnClockTick
+Updates the clock each second, and the red line every half hour.
+### MainMenuForm.SetServerLabel
+Shows which database is used, or that it is offline.
+### MainMenuForm.OnLiveDataChanged
+Something changed on any laptop. The open screen loads again if it shows that data.
+### MainMenuForm.ApplyPermissionChanges
+Your access changed: the menu is made again, and a screen you may not see anymore is closed.
+### MainMenuForm.OnLiveConnectionChanged
+The database went away or came back.
+### MainMenuForm.OnLiveSecurityChanged
+Something happened to your account: removed, disabled, locked, another role, or logged in on another computer. It says why and logs you out if needed.
+### MainMenuForm.CloseOwnedForms
+Closes small windows that are still open.
+### MainMenuForm.OnLoad
+Starts the clock, the live updates, the text messages and the daily backup.
+### MainMenuForm.OnShown
+Writes in the log how fast the window opened.
+### MainMenuForm.OnShortcutsChanged
+Shows a new shortcut key in the menu.
+### MainMenuForm.ProcessCmdKey
+Catches shortcut keys.
+### MainMenuForm.PreFilterMessage
+Sees every key first, so the shortcuts work on all screens.
+### MainMenuForm.HandleShortcut
+Opens the screen that belongs to the key. In the POS it does nothing, so a sale is not lost.
+### MainMenuForm.CloseMenus
+Closes an open menu.
+### MainMenuForm.WndProc
+Listens to Windows. Here it notices a USB drive for the backup, and stops the Alt key from jumping to the menu after a shortcut.
+### MainMenuForm.KeepKeyboardHere
+Makes sure the keyboard works after changing screens.
+### MainMenuForm.OnKeyDown
+Only for building the system: Ctrl + Shift + R shows the system as another role. It works only for the real Superadmin.
+### MainMenuForm.OnFormClosed
+Cleans up.
+### MainMenuForm.OnFormClosing
+Asks "Do you want to exit the system?" first. It does not close during a backup.
+### MainMenuForm.Dispose
+Stops the timers.
+
+## Forms/System/PlaceholderForm.vb
+An empty page for a screen that is not built yet. All screens exist now, so you never see it.
+
+### PlaceholderForm.New
+Shows the title and "is coming in a later step".
+
+## Controls/HomeView.vb
+The home screen with the switch Menu / Dashboard.
+
+### HomeView.New
+Makes one tile for each screen you may open.
+### HomeView.DashboardShown
+Is the dashboard open?
+### HomeView.OnSwitch
+Changes between the two and remembers it on this laptop.
+### HomeView.ShowView
+Shows the tiles or the dashboard.
+### HomeView.OnOpenRequested
+"Open" was clicked on the dashboard.
+### HomeView.WatchedTables
+The tables that make the dashboard load again.
+### HomeView.RefreshData
+Loads the dashboard again.
+### HomeView.UpdateFlowWidths
+Makes the tiles fit the window, at most 4 next to each other.
+### HomeView.OnTileClick
+Opens the screen of the tile.
+### HomeView.Dispose
+Stops the timer.
+
+## Controls/MarqueePanel.vb
+The red line that moves across the window.
+
+### MarqueePanel.New
+Makes the line and a timer that moves it.
+### MarqueePanel.SetMessages
+Sets the text. Without messages the line is hidden.
+### MarqueePanel.OnTick
+Moves the text a little to the left.
+### MarqueePanel.OnPaint
+Draws the text and the red box "LOW STOCK".
+### MarqueePanel.Dispose
+Stops the timer.
+
+## Controls/MaroonMenuRenderer.vb
+The maroon look of the menu. `MaroonColorTable` only says which color each part has.
+
+### MaroonColorTable.MenuStripGradientBegin
+Color of the menu bar.
+### MaroonColorTable.MenuStripGradientEnd
+Color of the menu bar.
+### MaroonColorTable.MenuItemSelected
+Color under the mouse.
+### MaroonColorTable.MenuItemSelectedGradientBegin
+Color under the mouse.
+### MaroonColorTable.MenuItemSelectedGradientEnd
+Color under the mouse.
+### MaroonColorTable.MenuItemPressedGradientBegin
+Color of an open menu.
+### MaroonColorTable.MenuItemPressedGradientMiddle
+Color of an open menu.
+### MaroonColorTable.MenuItemPressedGradientEnd
+Color of an open menu.
+### MaroonColorTable.MenuItemBorder
+Color of the edge of an item.
+### MaroonColorTable.MenuBorder
+Color of the edge of a menu.
+### MaroonColorTable.ToolStripDropDownBackground
+Menus are white inside.
+### MaroonColorTable.ImageMarginGradientBegin
+White too.
+### MaroonColorTable.ImageMarginGradientMiddle
+White too.
+### MaroonColorTable.ImageMarginGradientEnd
+White too.
+### MaroonColorTable.SeparatorDark
+Color of the line between items.
+### MaroonColorTable.SeparatorLight
+The light side of that line.
+### MaroonColorTable.StatusStripGradientBegin
+Color of the line at the bottom.
+### MaroonColorTable.StatusStripGradientEnd
+Color of the line at the bottom.
+### MaroonMenuRenderer.New
+Uses the colors above.
+### MaroonMenuRenderer.OnRenderMenuItemBackground
+Draws the back of an item, and the white line under the open one.
+### MaroonMenuRenderer.OnRenderToolStripBorder
+Draws the round edge of a menu.
+### MaroonMenuRenderer.OnRenderItemText
+Chooses the color of the letters.
+### MaroonMenuRenderer.OnRenderArrow
+Chooses the color of the arrow.
+### MainMenuBar.WndProc
+Makes the menu open at the first click.
+### NativeKeys.RootOf
+The main window that a part belongs to.
+### NativeKeys.ActiveWindow
+Which window is active.
+### NativeKeys.FocusWindow
+Where the keyboard is now.
+### NativeKeys.FocusOn
+Gives the keyboard to a window.
+
+## Controls/TileButton.vb
+One tile on the home screen.
+
+### TileButton.New
+Makes the tile.
+### TileButton.OnMouseEnter
+The mouse is on it: light color.
+### TileButton.OnMouseLeave
+The mouse left: normal color.
+### TileButton.OnPaint
+Draws the title and the text under it.
+### TileButton.NaturalHeight
+How high a tile must be for its text.
+
+## Modules/LiveSync.vb
+This keeps all laptops the same. Each second it asks the database: did something change? The database writes every change in the table `change_log`. A screen that wants this uses `ILiveForm`. `ChangeSignal.Send` writes a change by hand, for tables where the database does not do it.
+
+### ILiveForm.RefreshData
+Every live screen must have this: load the data again.
+### .LiveSecurityEvent
+The things that can happen to your account.
+### LiveSync.Start
+Starts asking, after the log-in.
+### LiveSync.StopPolling
+Stops asking.
+### LiveSync.Dispose
+Stops it when the window closes.
+### LiveSync.Affects
+Does this screen show one of the changed tables?
+### LiveSync.OnTick
+Each second. If the last question is not done yet, it waits for the next second.
+### LiveSync.Poll
+Asks for changes.
+1. Reads the newest number of `change_log`.
+2. Every 5 seconds it says "I am still here".
+3. Finds which tables changed since last time.
+4. Checks your account, at least every 15 seconds.
+5. Tells the screen.
+### LiveSync.ValidateSession
+Is your account still good, with the same role, and not logged in somewhere else?
+### LiveSync.Fail
+Stops and tells the main window what is wrong.
+### LiveSync.SetConnected
+Remembers if the database can be reached.
+### LiveSync.Prune
+Every half hour: deletes old changes and closes log-ins of computers that went off.
+### LiveSync.OnUi
+Passes a message to the screen. Only the screen's own thread may change a screen.
+
+## Controls/DashboardView.vb
+The dashboard. `DashPaint` draws cards and icons, `DashCard` is one number, `DashBox` is a box with a chart or list, and `DashboardView` puts all together.
+
+### DashPaint.Card
+Draws a white card with a small shadow.
+### DashPaint.TagBack
+The light color behind a small text.
+### DashPaint.Tag
+Draws a small round text, like "Up 12% vs yesterday".
+### DashPaint.Icon
+Draws an icon from points, so no picture files are needed.
+### DashPaint.Initials
+First letters of a name.
+### DashCard.New
+Makes one card.
+### DashCard.SetValues
+Sets the number and the text under it.
+### DashCard.Explanation
+Finds the explanation for the "?".
+### DashCard.OnMouseMove
+Shows a hand when the mouse is on the "?".
+### DashCard.OnMouseLeave
+Back to the normal arrow.
+### DashCard.OnMouseClick
+Opens the explanation.
+### DashCard.OnPaint
+Draws the card.
+### DashBox.New
+Makes a box.
+### DashBox.AddOpenButton
+Adds the small button "Open".
+### DashBox.PlaceOpen
+Puts it in the corner.
+### DashBox.OnResize
+Puts it there again after a resize.
+### DashBox.OnPaint
+Draws the box and its title.
+### OpenPill.New
+Makes the button "Open".
+### OpenPill.OnMouseEnter
+Light color under the mouse.
+### OpenPill.OnMouseLeave
+Normal color again.
+### OpenPill.OnPaint
+Draws the button.
+### EmptyNote.New
+Makes the text for an empty list.
+### EmptyNote.OnPaint
+Draws it, with a green check when empty is good.
+### OnlineList.New
+Makes the list of people who are online.
+### OnlineList.SetRows
+Sets the people.
+### OnlineList.OnPaint
+Draws each person with a green dot and the screen they are on.
+### DashboardView.New
+Makes the dashboard. First it says "Loading the dashboard...".
+### DashboardView.MakeTitledBox
+Makes a box. "Open" is there only if you may open that screen.
+### DashboardView.ListHeight
+The height of a list with 6 lines.
+### DashboardView.MakeList
+Makes a list, or a text when it is empty.
+### DashboardView.RefreshData
+Reads the numbers in the background.
+### DashboardView.OnLoaded
+Shows the numbers. If it failed, the old ones stay and it says so.
+### DashboardView.Change
+Compares two numbers: "Up 12% vs yesterday".
+### DashboardView.ChangeColor
+Green for more, red for less.
+### DashboardView.AddCard
+Adds one card.
+### DashboardView.Build
+Builds everything again: cards, charts and lists. Only what you may see.
+### DashboardView.JoinWords
+Makes "stock, deliveries and customers".
+### DashboardView.WeekTotals
+The total under the week chart.
+### DashboardView.AttachCalculations
+Writes the calculation with real numbers for the "?".
+### DashboardView.EmptyTop
+An empty chart when nothing was sold.
+### DashboardView.OnResize
+Places everything again.
+### DashboardView.LayoutParts
+Decides where each card, chart and list goes.
+
+## Modules/DashboardData.vb
+Reads all numbers of the dashboard from the database.
+
+### DashboardData.Can
+May this role open one of these screens?
+### DashboardData.Load
+Decides what you may see and reads only that. A cashier never gets costs or profit.
+### DashboardData.ShortReceipt
+OR-2026-000012 becomes #000012.
+### DashboardData.MonthStart
+The first day of this month.
+### DashboardData.LoadGiven
+Discounts and special prices of this month.
+### DashboardData.LoadCustomers
+How many loyalty customers, and how many points they have.
+### DashboardData.LoadSales
+Sales of today, yesterday and this month, the last 7 days, the best 5 products and the last 6 sales. Voided sales do not count.
+### DashboardData.LoadStock
+Low stock, no stock, and what the stock cost.
+### DashboardData.LoadPeople
+Who is online. An Admin does not see the Superadmin.
+### DashboardData.LoadDeliveries
+The last deliveries, and how many this month.
+
+## Controls/BarChart.vb
+Draws all bar charts, on the dashboard and in the reports.
+
+### BarChart.New
+Makes an empty chart and the small window for the mouse.
+### BarChart.SetChart
+Sets the numbers.
+### BarChart.Dispose
+Cleans up.
+### BarChart.LabelWidth
+Room for the names.
+### BarChart.SubtitleSpace
+Room for the gray line.
+### BarChart.PlotRect
+The place where the bars go.
+### BarChart.SoftBar
+The shape of a round bar.
+### BarChart.RankColor
+Number 1 is dark, the last one is light.
+### BarChart.MaxValue
+The biggest number.
+### BarChart.OnPaint
+Draws the whole chart.
+### BarChart.LegendWidth
+Room for the names of the colors.
+### BarChart.DrawLegend
+Draws what each color means.
+### BarChart.DrawVertical
+Draws standing bars, for days. A loss goes under the line.
+### BarChart.DrawHorizontal
+Draws lying bars, for a top 10.
+### BarChart.HoverFont
+Letters of the small window.
+### BarChart.GapBefore
+Space between its lines.
+### BarChart.HoverSize
+How big it must be.
+### BarChart.PaintHover
+Draws it.
+### BarChart.ShowHover
+Shows it next to the mouse, never outside the screen.
+### BarChart.HideHover
+Hides it.
+### BarChart.OnMouseMove
+Finds the bar under the mouse.
+### BarChart.OnMouseLeave
+The mouse left the chart.
+
+## Modules/BookReader.vb
+Makes this book for the person who is logged in. The book is packed inside the program. Only the Superadmin gets the code.
+
+### BookReader.ReadingFolder
+The temporary folder of Windows where the page is put for reading.
+### BookReader.OpenPacked
+Gives the packed book that is inside the program.
+### BookReader.BuildPage
+Puts the page together. Superadmin: everything. Others: only the chapters of screens they may open. Those chapters never had the code in them.
+### BookReader.ReadText
+Reads one part out of the packed book.
+### BookReader.OpenForCurrentUser
+Makes the page, saves it in the temporary folder of Windows and opens it in the web browser.
+### BookReader.Clear
+Deletes the pages that were made earlier, so the next person does not find them.

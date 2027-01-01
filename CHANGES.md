@@ -1,5 +1,31 @@
 # Changes added to DTSIMS2
 
+## The book opens from the top bar
+
+- A book icon beside the user's name opens the Darwin Trading Book in the web browser. It works without internet.
+- Admins and cashiers see only the chapters of the screens they may open (Permission Maintenance decides), without any code.
+  The Superadmin sees the whole book with the code.
+- The book is packed inside DTSIMS2.exe, so there is nothing extra to copy. The page that is made for reading is taken away at log out.
+- After a change in the system, run `Book/make_book.py` first and then build, so the system gets the new book.
+
+## Small fixes found while writing the book
+
+- Special price: only the chosen button ("New total" or "Amount off") is dark red now. Both were.
+- POS helper tip "Take the payment": it says to click PROCEED. Enter does not open the payment.
+- Delivery: the message about a locked cost names the link as it is written on the screen.
+- Phone: someone with Delivery but without Products can choose items for a delivery now (update the mobile server).
+
+## Deliveries start with today's selling price (PC and phone)
+
+- A new delivery line now starts with the item's selling price today. It used the price on that supplier's last delivery
+  before, so sending the delivery could undo a price change made since. The supplier's cost lock is the same as before.
+
+## Mobile App also gives Suppliers
+
+- Permission Maintenance: turning Mobile App on now also allows Suppliers, next to Products and Delivery Management.
+  Turning it off removes them too. People who already have the Mobile App keep what they have now: switch Suppliers on
+  for them once. No database change, and the phone app and its server stay the same.
+
 ## Correct stock: a warning for items without a supplier
 
 - When the count is more than the deliveries can explain, the window says how many items have no delivery, so their supplier
