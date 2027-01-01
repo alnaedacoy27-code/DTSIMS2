@@ -52,6 +52,17 @@ Public Class StockCorrectionRulesTests
     End Sub
 
     <TestMethod>
+    Public Sub ExtraItems_WarnOnlyWhenNoDeliveryHasRoomForThem()
+        Assert.AreEqual(0D, StockCorrectionRules.WithoutDelivery(-5D, 0D))
+        Assert.AreEqual(0D, StockCorrectionRules.WithoutDelivery(34D, 34D))
+        Assert.AreEqual(50D, StockCorrectionRules.WithoutDelivery(84D, 34D))
+        Assert.AreEqual(3D, StockCorrectionRules.WithoutDelivery(3D, -2D))
+        Assert.AreEqual("", StockCorrectionRules.NoSupplierNotice(0D, Units.Piece))
+        StringAssert.StartsWith(StockCorrectionRules.NoSupplierNotice(50D, Units.Piece), "50 pcs have no delivery")
+        StringAssert.StartsWith(StockCorrectionRules.NoSupplierNotice(1D, Units.Piece), "1 pc has no delivery")
+    End Sub
+
+    <TestMethod>
     Public Sub MissingItems_ComeOffTheOldestDeliveryFirst()
         CollectionAssert.AreEqual(New Decimal() {2D, 1D, 0D}, StockCorrectionRules.TakeOldestFirst(3D, New Decimal() {2D, 10D, 5D}))
     End Sub

@@ -57,6 +57,18 @@ Public Module StockCorrectionRules
         Return Units.Format(Math.Abs(change), unit) & If(change < 0D, " less", " more")
     End Function
 
+    ''' <summary>How many of the extra items fit in no delivery, so their supplier is not known. room: what can still go back to the deliveries.</summary>
+    Public Function WithoutDelivery(change As Decimal, room As Decimal) As Decimal
+        Return Math.Max(0D, change - Math.Max(0D, room))
+    End Function
+
+    ''' <summary>The warning for those items, or "" when every item has a delivery.</summary>
+    Public Function NoSupplierNotice(extra As Decimal, unit As Object) As String
+        If extra <= 0D Then Return ""
+        Return Units.Format(extra, unit) & If(extra = 1D, " has", " have") & " no delivery, so the supplier is not known. " &
+               "If this is new stock, record a delivery instead."
+    End Function
+
     ''' <summary>
     ''' How much comes off each delivery, oldest first, the same way a sale does it.
     ''' left: what is still left of each delivery, oldest first.

@@ -22,6 +22,15 @@ End Class
 ''' </summary>
 Public Module StockCorrection
 
+    Private Const RoomSql As String = "di.qty - di.qty_over - di.qty_damaged - di.qty_wrong - di.qty_remaining"
+
+    ''' <summary>How much can still go back to this product's deliveries. More than this has no delivery and no supplier.</summary>
+    Public Function RoomInDeliveries(productId As Integer) As Decimal
+        Return Convert.ToDecimal(Db.Scalar("SELECT COALESCE(SUM(GREATEST(" & RoomSql & ", 0)), 0) FROM delivery_items di " &
+                                           "INNER JOIN deliveries d ON d.id = di.delivery_id AND d.status = 'sent' WHERE di.product_id = @p",
+                                           Db.Params("@p", productId)))
+    End Function
+
     ''' <param name="expected">the stock the user saw while counting</param>
     Public Function Save(productId As Integer, expected As Decimal, counted As Decimal, reason As String,
                          userId As Integer, approverId As Integer) As CorrectionOutcome
@@ -54,10 +63,11 @@ Public Module StockCorrection
 
                     Dim change As Decimal = counted - stock
                     Dim unitCost As Decimal = Convert.ToDecimal(p("cost_price"))
+                    Dim extra As Decimal = 0D
                     If change < 0D Then
                         unitCost = TakeFromDeliveries(conn, tx, productId, -change, unitCost)
                     Else
-                        GiveToDeliveries(conn, tx, productId, change)
+                        extra = GiveToDeliveries(conn, tx, productId, change)
                     End If
 
                     Run(conn, tx, "UPDATE products SET qty_on_hand = @q WHERE id = @p", "@q", counted, "@p", productId)
@@ -72,7 +82,8 @@ Public Module StockCorrection
                     If change < 0D Then done.Cost = Units.LineTotal(-change, unitCost)
                     Audit(conn, tx, userId, "Corrected the stock of " & (p("name").ToString() & " " & p("measurement").ToString()).Trim() & " from " &
                           Units.Format(stock, unit) & " to " & Units.Format(counted, unit) & " (" & StockCorrectionRules.DifferenceText(change, unit) & ")" &
-                          If(done.Cost > 0D, ", cost " & Currency.Format(done.Cost), "") & ". Reason: " & reason & ". Approved by " & approver)
+                          If(done.Cost > 0D, ", cost " & Currency.Format(done.Cost), "") &
+                          If(extra > 0D, ", " & Units.Format(extra, unit) & " without a delivery or supplier", "") & ". Reason: " & reason & ". Approved by " & approver)
                     tx.Commit()
                     Return done
                 Catch ex As MySqlException
@@ -104,16 +115,20 @@ Public Module StockCorrection
         Return FifoCost.UnitCost(costs, qty - taken, currentCost)
     End Function
 
-    ''' <summary>Extra items go back to the newest deliveries that were sold from, like a voided sale. What fits nowhere is only in the stock.</summary>
-    Private Sub GiveToDeliveries(conn As MySqlConnection, tx As MySqlTransaction, productId As Integer, qty As Decimal)
-        Dim b As DataTable = Rows(conn, tx, "SELECT di.id, di.qty - di.qty_over - di.qty_damaged - di.qty_wrong - di.qty_remaining AS q FROM delivery_items di " &
+    ''' <summary>Extra items go back to the newest deliveries that were sold from, like a voided sale. What fits nowhere is only in the stock: returns how much.</summary>
+    Private Function GiveToDeliveries(conn As MySqlConnection, tx As MySqlTransaction, productId As Integer, qty As Decimal) As Decimal
+        Dim b As DataTable = Rows(conn, tx, "SELECT di.id, " & RoomSql & " AS q FROM delivery_items di " &
                                   "INNER JOIN deliveries d ON d.id = di.delivery_id AND d.status = 'sent' " &
                                   "WHERE di.product_id = @p ORDER BY d.sent_at DESC, di.id DESC FOR UPDATE", "@p", productId)
         Dim back As List(Of Decimal) = VoidRules.GiveBack(qty, Quantities(b))
+        Dim left As Decimal = qty
         For i As Integer = 0 To back.Count - 1
-            If back(i) > 0D Then Run(conn, tx, "UPDATE delivery_items SET qty_remaining = qty_remaining + @q WHERE id = @i", "@q", back(i), "@i", Convert.ToInt32(b.Rows(i)("id")))
+            If back(i) <= 0D Then Continue For
+            Run(conn, tx, "UPDATE delivery_items SET qty_remaining = qty_remaining + @q WHERE id = @i", "@q", back(i), "@i", Convert.ToInt32(b.Rows(i)("id")))
+            left -= back(i)
         Next
-    End Sub
+        Return left
+    End Function
 
     Private Function Quantities(t As DataTable) As List(Of Decimal)
         Dim l As New List(Of Decimal)()

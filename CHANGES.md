@@ -1,5 +1,10 @@
 # Changes added to DTSIMS2
 
+## Correct stock: a warning for items without a supplier
+
+- When the count is more than the deliveries can explain, the window says how many items have no delivery, so their supplier
+  is not known, and to record a delivery if it is new stock. It only warns; the Audit Trail notes it too. No database change.
+
 ## Receipt: simple shop details, in Devices
 
 - Settings > VAT has only the VAT rate now. The shop's name, address and contact number moved to

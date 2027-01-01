@@ -19,10 +19,14 @@ Public Class CorrectStockDialog
     Private ReadOnly _cost As Decimal
     Private _stock As Decimal
     Private _more As Boolean
+    Private _noticeOn As Boolean
+    ''' <summary>How many extra items still fit in the deliveries of this product.</summary>
+    Private _room As Decimal
 
     Private ReadOnly _lblNow As New Label()
     Private ReadOnly _count As InputField
     Private ReadOnly _lblDiff As New Label()
+    Private ReadOnly _notice As New Label()
     Private ReadOnly _reason As New ChoiceField("Reason", 230)
     Private ReadOnly _other As New InputField("Type the reason", InputKind.Text, 480, True)
     Private ReadOnly _ok As New MaroonButton()
@@ -58,6 +62,10 @@ Public Class CorrectStockDialog
 
         _lblDiff.Font = Theme.Body14Semi
         _lblDiff.SetBounds(x, _count.Bottom, w, Theme.LineHeight(Theme.Body14Semi) + Theme.S(2))
+        _notice.Font = Theme.FontBase
+        _notice.ForeColor = Theme.WaitAmber
+        _notice.SetBounds(x, _lblDiff.Bottom + Theme.S(4), w, Theme.LineHeight(Theme.FontBase) * 2 + Theme.S(4))
+        _notice.Visible = False
         _other.MaxLength = StockCorrectionRules.MaxReason
         _other.Location = New Point(x, _lblDiff.Bottom + Theme.S(10))
         Message.SetBounds(x, _other.Bottom + Theme.S(2), w, Theme.LineHeight(Message.Font) * 2 + Theme.S(4))
@@ -72,12 +80,27 @@ Public Class CorrectStockDialog
         AddHandler _ok.Click, AddressOf OnOk
         AddHandler _cancel.Click, Sub(s, e) DialogResult = DialogResult.Cancel
 
-        Controls.AddRange(New Control() {item, _lblNow, _count, _reason, _lblDiff, _other, _cancel, _ok})
+        Controls.AddRange(New Control() {item, _lblNow, _count, _reason, _lblDiff, _notice, _other, _cancel, _ok})
         ClientSize = New Size(Theme.S(560), _cancel.Bottom + Theme.S(28))
         AcceptButton = _ok
         CancelButton = _cancel
         _other.Visible = False
+        _room = StockCorrection.RoomInDeliveries(_productId)
         UpdateDifference()
+    End Sub
+
+    ''' <summary>Warns about extra items without a supplier. The window grows to make room for the warning.</summary>
+    Private Sub ShowNotice(text As String)
+        If text.Length > 0 Then _notice.Text = text
+        Dim show As Boolean = text.Length > 0
+        If show = _noticeOn Then Return
+        _noticeOn = show
+        Dim move As Integer = If(show, 1, -1) * (_notice.Height + Theme.S(4))
+        For Each c As Control In New Control() {_other, Message, _cancel, _ok}
+            c.Top += move
+        Next
+        Height += move
+        _notice.Visible = show
     End Sub
 
     Protected Overrides Sub OnShown(e As EventArgs)
@@ -90,9 +113,11 @@ Public Class CorrectStockDialog
         Dim counted As Decimal
         If StockCorrectionRules.ParseCount(_count.Value, _unit, counted).Length > 0 Then
             _lblDiff.Text = ""
+            ShowNotice("")
             Return
         End If
         Dim change As Decimal = counted - _stock
+        ShowNotice(StockCorrectionRules.NoSupplierNotice(StockCorrectionRules.WithoutDelivery(change, _room), _unit))
         If change = 0D Then
             _lblDiff.ForeColor = Theme.TextMuted
             _lblDiff.Text = "Same as the system. Nothing to correct."
@@ -147,6 +172,7 @@ Public Class CorrectStockDialog
             End If
             If done.StockChanged Then
                 _stock = done.StockNow
+                _room = StockCorrection.RoomInDeliveries(_productId)
                 UpdateDifference()
             End If
             ShowMessage(done.Message, True)
