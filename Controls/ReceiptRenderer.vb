@@ -174,8 +174,6 @@ Public Module ReceiptRenderer
             p.Center(m.Shop.Name, p.Big)
             If m.Shop.Address.Length > 0 Then p.Center(m.Shop.Address, p.Small)
             If m.Shop.Contact.Length > 0 Then p.Center(m.Shop.Contact, p.Small)
-            Dim tin As String = ReceiptRules.TinLine(m.Shop)
-            If tin.Length > 0 Then p.Center(tin, p.Small)
             p.Rule()
             p.Center("SALES RECEIPT", p.Bold)
             If m.VoidedAt.HasValue Then

@@ -16,7 +16,6 @@ Public Module ReceiptDetailsRepository
         d.Name = Pick(found, "shop_name", ReceiptRules.DefaultName)
         d.Address = Pick(found, "shop_address", ReceiptRules.DefaultAddress)
         d.Contact = Pick(found, "shop_contact", "")
-        d.Tin = Pick(found, "shop_tin", "")
         Return d
     End Function
 
@@ -28,9 +27,9 @@ Public Module ReceiptDetailsRepository
     ''' <summary>All in one statement: either every detail is saved or none.</summary>
     Public Sub Save(d As ShopDetails)
         Db.NonQuery(
-            "INSERT INTO settings (setting_key, setting_value) VALUES ('shop_name', @n), ('shop_address', @a), ('shop_contact', @c), ('shop_tin', @t) " &
+            "INSERT INTO settings (setting_key, setting_value) VALUES ('shop_name', @n), ('shop_address', @a), ('shop_contact', @c) " &
             "ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)",
-            Db.Params("@n", d.Name, "@a", d.Address, "@c", d.Contact, "@t", d.Tin))
+            Db.Params("@n", d.Name, "@a", d.Address, "@c", d.Contact))
     End Sub
 
 End Module

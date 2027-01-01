@@ -1000,7 +1000,6 @@ Public Class DevicesForm
             Dim d As ShopDetails = ReceiptDetailsRepository.Load()
             Dim lines As New List(Of String) From {d.Name, d.Address}
             If d.Contact.Length > 0 Then lines.Add(d.Contact)
-            If d.Tin.Length > 0 Then lines.Add(ReceiptRules.TinLine(d))
             t = String.Join(Environment.NewLine, lines)
         Catch ex As Exception
             t = "Could not load the shop details: " & ex.Message

@@ -2,9 +2,9 @@
 
 ## Receipt: simple shop details, in Devices
 
-- Settings > VAT has only the VAT rate now. The shop's name, address, contact number and TIN moved to
+- Settings > VAT has only the VAT rate now. The shop's name, address and contact number moved to
   Utilities > Devices > Receipt printer > "Edit shop details" (Superadmin). They are the same on every computer.
-- The BIR machine numbers (MIN, serial number, Permit to Use, supplier) and the "SALES INVOICE" paper were taken out. The
+- The BIR numbers (TIN, MIN, serial number, Permit to Use, supplier) and the "SALES INVOICE" paper were taken out. The
   system prints a SALES RECEIPT, and the line at the bottom says it is not for claiming input tax.
 - No database change. Numbers typed before stay in the settings table but are not used.
 

@@ -5,7 +5,7 @@ Imports System.Collections.Generic
 Imports System.Drawing
 Imports System.Windows.Forms
 
-''' <summary>Utilities > Devices > Receipt printer: the shop's name, address, contact number and TIN on top of every receipt.</summary>
+''' <summary>Utilities > Devices > Receipt printer: the shop's name, address and contact number on top of every receipt.</summary>
 <System.ComponentModel.DesignerCategory("Code")>
 Public Class ReceiptDetailsDialog
     Inherits ModalDialog
@@ -13,20 +13,18 @@ Public Class ReceiptDetailsDialog
     Private ReadOnly _name As New InputField("Shop name", InputKind.Title, 480, True)
     Private ReadOnly _address As New InputField("Address", InputKind.Address, 480, True)
     Private ReadOnly _contact As New InputField("Contact number (optional)", InputKind.Text, 480)
-    Private ReadOnly _tin As New InputField("TIN (optional, 000-000-000-00000)", InputKind.Text, 480)
     Private ReadOnly _save As New MaroonButton()
     Private ReadOnly _cancel As New MaroonButton()
     Private _old As ShopDetails
 
     Public Sub New()
-        MyBase.New("Shop details on the receipt", "Printed on top of every receipt, on all computers. Empty boxes are not printed.", 560, 520)
+        MyBase.New("Shop details on the receipt", "Printed on top of every receipt, on all computers. An empty contact number is not printed.", 560, 450)
 
         _contact.MaxLength = 40
-        _tin.MaxLength = 20
 
         Dim x As Integer = Theme.S(40)
         Dim y As Integer = 108
-        For Each f As InputField In New InputField() {_name, _address, _contact, _tin}
+        For Each f As InputField In New InputField() {_name, _address, _contact}
             f.Location = New Point(x, Theme.S(y))
             Controls.Add(f)
             y += 74
@@ -60,7 +58,6 @@ Public Class ReceiptDetailsDialog
             _name.Value = _old.Name
             _address.Value = _old.Address
             _contact.Value = _old.Contact
-            _tin.Value = _old.Tin
         Catch ex As Exception
             _save.Enabled = False
             ShowMessage("Could not load the details: " & ex.Message, True)
@@ -69,8 +66,7 @@ Public Class ReceiptDetailsDialog
 
     Private Sub OnSave(sender As Object, e As EventArgs)
         ShowMessage("", False)
-        Dim problem As String = InputField.CheckAll(_name, _address, _contact, _tin)
-        If problem.Length = 0 Then problem = ReceiptRules.TinProblem(_tin.Value)
+        Dim problem As String = InputField.CheckAll(_name, _address, _contact)
         If problem.Length > 0 Then
             ShowMessage(problem, True)
             Return
@@ -80,7 +76,6 @@ Public Class ReceiptDetailsDialog
         d.Name = _name.Value.Trim()
         d.Address = _address.Value.Trim()
         d.Contact = _contact.Value.Trim()
-        d.Tin = ReceiptRules.TidyTin(_tin.Value)
         Try
             ReceiptDetailsRepository.Save(d)
             AuditLog.Write("EDIT", "Receipt details", Changes(_old, d))
@@ -95,7 +90,6 @@ Public Class ReceiptDetailsDialog
         Note(c, "name", a.Name, b.Name)
         Note(c, "address", a.Address, b.Address)
         Note(c, "contact", a.Contact, b.Contact)
-        Note(c, "TIN", a.Tin, b.Tin)
         Return If(c.Count = 0, "Receipt details saved, nothing changed", "Receipt details changed: " & String.Join("; ", c))
     End Function
 
