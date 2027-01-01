@@ -56,7 +56,7 @@ Public Module ModuleCatalog
         l.Add(New ModuleInfo("pos", "Transactions", "POS", "Point of sale: ring up customers", Keys.F2))
         l.Add(New ModuleInfo("delivery", "Transactions", "Delivery Management", "Receive supplier deliveries into inventory", Keys.Alt Or Keys.D))
 
-        l.Add(New ModuleInfo("vat", "Settings", "VAT", "VAT rate, and the shop and BIR details on receipts"))
+        l.Add(New ModuleInfo("vat", "Settings", "VAT", "The VAT rate of the system"))
         l.Add(New ModuleInfo("stock_threshold", "Settings", "Stock Threshold", "Minimum stock warning levels"))
         l.Add(New ModuleInfo("database_settings", "Settings", "Database Settings", "Backup, restore, backup folder and system reset"))
         l.Add(New ModuleInfo("permissions", "Settings", "Permission Maintenance", "Which roles and users can open each module"))
@@ -64,7 +64,7 @@ Public Module ModuleCatalog
         l.Add(New ModuleInfo("shortcut_keys", "Settings", "Shortcut Keys", "Your own keys for opening each screen (Alt+P, F2 ...)"))
         l.Add(New ModuleInfo("helper_tips", "Settings", "Helper Tips", "Turn the bubbles that show where to click on or off"))
 
-        l.Add(New ModuleInfo("devices", "Utilities", "Devices", "SMS modem, receipt printer and barcode scanner: check and test", Keys.Alt Or Keys.E))
+        l.Add(New ModuleInfo("devices", "Utilities", "Devices", "SMS modem, receipt printer and barcode scanner: check, test, and the shop details on the receipt", Keys.Alt Or Keys.E))
         l.Add(New ModuleInfo("audit_trail", "Utilities", "Audit Trail", "Who did what, when and on which computer", Keys.Alt Or Keys.T))
 
         Return l

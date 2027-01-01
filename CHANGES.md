@@ -1,5 +1,13 @@
 # Changes added to DTSIMS2
 
+## Receipt: simple shop details, in Devices
+
+- Settings > VAT has only the VAT rate now. The shop's name, address, contact number and TIN moved to
+  Utilities > Devices > Receipt printer > "Edit shop details" (Superadmin). They are the same on every computer.
+- The BIR machine numbers (MIN, serial number, Permit to Use, supplier) and the "SALES INVOICE" paper were taken out. The
+  system prints a SALES RECEIPT, and the line at the bottom says it is not for claiming input tax.
+- No database change. Numbers typed before stay in the settings table but are not used.
+
 ## A full reset keeps the users, suppliers and customers
 
 - Database Settings > Reset system: a full reset clears the shop's records but keeps every admin and cashier (with their
@@ -100,7 +108,7 @@
 - Payment methods: the account number takes only digits, spaces and dashes. An e-wallet number starting with 09 must have 11 digits.
 - Products: random typing in the name or size (a word over 20 characters, a letter repeated 4 times) is refused. Items already saved can still be edited.
 
-## Receipt: the shop's address, BIR details and the right title
+## Receipt: the shop's address, BIR details and the right title (replaced, see the top of this file)
 
 - The shop's address is on every receipt. Settings > VAT > "Edit receipt details" (Superadmin) sets the registered name,
   address, contact, TIN and VAT or non-VAT registration, and this computer's MIN, serial number and Permit to Use.

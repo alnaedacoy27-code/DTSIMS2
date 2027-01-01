@@ -39,13 +39,6 @@ Public Class VatForm
     Private ReadOnly _example As New Label()
     Private ReadOnly _note As New Label()
 
-    Private ReadOnly _receipt As New CardPanel()
-    Private ReadOnly _receiptInner As New Panel()
-    Private ReadOnly _receiptTitle As New Label()
-    Private ReadOnly _receiptText As New Label()
-    Private ReadOnly _btnReceipt As New MaroonButton()
-
-    Private ReadOnly _ownerHere As Boolean = (Permissions.NormalizeRole(AppSession.Role) = "superadmin")
     Private _max As Decimal = VatRules.StandardMax
     Private _vatId As Integer
     Private _current As Decimal
@@ -119,23 +112,6 @@ Public Class VatForm
 
         _body.Controls.Add(_card)
         _body.Controls.Add(_info)
-
-        ' the shop's details on the receipt (Superadmin)
-        _receipt.Size = New Size(Theme.S(CardW), Theme.S(176))
-        _receipt.SetInner(Theme.S(6), Theme.S(6))
-        _receiptInner.Dock = DockStyle.Fill
-        _receiptInner.BackColor = Color.White
-        _receipt.Controls.Add(_receiptInner)
-        Middle(_receiptTitle, _receiptInner, 14, 22, Theme.Small12Semi, Theme.HeaderText)
-        _receiptTitle.Text = "RECEIPT DETAILS"
-        Middle(_receiptText, _receiptInner, 40, 52, Theme.Body14, Theme.TextMuted)
-        _btnReceipt.Text = "Edit receipt details"
-        _btnReceipt.Size = New Size(Theme.S(220), Theme.S(42))
-        _btnReceipt.Location = New Point(Theme.S(24) + (Theme.S(CardW - 70) - _btnReceipt.Width) \ 2, Theme.S(104))
-        AddHandler _btnReceipt.Click, AddressOf OnReceiptDetails
-        _receiptInner.Controls.Add(_btnReceipt)
-        _receipt.Visible = _ownerHere
-        _body.Controls.Add(_receipt)
         AddHandler _body.Resize, Sub(s, e) PlaceCards()
         PlaceParts()
 
@@ -167,7 +143,7 @@ Public Class VatForm
         _input.Location = New Point(x, Theme.S(184))
         _btnUpdate.Location = New Point(x + _input.Width + gap, Theme.S(184) + Theme.S(22))
 
-        Dim textW As Integer = TextRenderer.MeasureText(_lblLimit.Text, _lblLimit.Font).Width + Theme.S(4)
+        Dim textW As Integer = TextRenderer.MeasureText(_lblLimit.Text, _lblLimit.Font).Width + Theme.S(12)
         Dim buttonW As Integer = If(Permissions.NormalizeRole(AppSession.Role) = "superadmin", gap + _btnLimit.Width, 0)
         x = mid - (textW + buttonW) \ 2
         _lblLimit.Size = New Size(textW, _btnLimit.Height)
@@ -182,21 +158,6 @@ Public Class VatForm
         Dim scroll As Integer = _body.AutoScrollPosition.Y
         _card.Location = New Point(x, Theme.S(8) + scroll)
         _info.Location = New Point(x, _card.Bottom + Theme.S(14))
-        _receipt.Location = New Point(x, _info.Bottom + Theme.S(14))
-    End Sub
-
-    Private Sub OnReceiptDetails(sender As Object, e As EventArgs)
-        Using dlg As New ReceiptDetailsDialog()
-            If dlg.ShowDialog(OwnerOf(Me)) = DialogResult.OK Then LoadVat()
-        End Using
-    End Sub
-
-    ''' <summary>Says what this computer prints now, and what is still missing for an invoice.</summary>
-    Private Sub ShowReceiptState()
-        If Not _ownerHere Then Return
-        Dim missing As System.Collections.Generic.List(Of String) = ReceiptRules.Missing(ReceiptDetailsRepository.Load())
-        _receiptText.Text = If(missing.Count = 0, "This computer prints SALES INVOICE.",
-                               "This computer prints SALES RECEIPT. Missing for an invoice: " & String.Join(", ", missing))
     End Sub
 
     Private Sub ShowLimit()
@@ -204,7 +165,7 @@ Public Class VatForm
         _input.Caption = "New VAT percentage (0 to " & _max.ToString("0.##", CultureInfo.InvariantCulture) & ")"
         Dim raised As Boolean = _max > VatRules.StandardMax
         _lblLimit.Text = If(raised, "Highest rate allowed: " & Percent.Format(_max) & " (unlocked)",
-                            "Highest rate allowed: " & Percent.Format(_max) & ", the VAT rate in the Philippines")
+                            "Highest rate allowed: " & Percent.Format(_max))
         _btnLimit.Text = If(raised, "Change the limit", "Unlock a higher limit")
         PlaceParts()
     End Sub
@@ -267,7 +228,6 @@ Public Class VatForm
             End If
             ShowLimit()
             ShowExample()
-            ShowReceiptState()
         Catch ex As Exception
             _msg.ForeColor = Theme.AlertRed
             _msg.Text = "Could not load the VAT rate: " & ex.Message

@@ -298,10 +298,13 @@ Public Class DevicesForm
     Private ReadOnly _btnFindBt As New MaroonButton()
     Private ReadOnly _btnPrintTest As New MaroonButton()
     Private ReadOnly _btnUsePrinter As New MaroonButton()
+    Private ReadOnly _shopInfo As New Label()
+    Private ReadOnly _btnShop As New MaroonButton()
     Private ReadOnly _printers As New List(Of PrinterInfo)()
     ' while the printer page is open its state is asked again every few seconds (paper taken out, cover closed...)
     Private ReadOnly _printerWatch As New Timer()
     Private _printerAsking As Boolean
+    Private ReadOnly _shopOwner As Boolean = (Permissions.NormalizeRole(AppSession.Role) = "superadmin")
 
     ' ---- barcode scanner
     Private ReadOnly _scn As New DeviceCard("Barcode scanner", "reads product barcodes and loyalty cards at the till, so nobody has to type them.")
@@ -352,6 +355,7 @@ Public Class DevicesForm
     Private ReadOnly _stepPrn1 As New DeviceStep(1, "Pick the printer")
     Private ReadOnly _stepPrn2 As New DeviceStep(2, "Test it")
     Private ReadOnly _stepPrn3 As New DeviceStep(3, "Use it on this laptop")
+    Private ReadOnly _stepPrn4 As New DeviceStep(4, "Shop details on the receipt")
     Private ReadOnly _stepScn1 As New DeviceStep(1, "Scan a code in the box")
     Private ReadOnly _stepScn2 As New DeviceStep(2, "Check the result")
     Private ReadOnly _stepDrw1 As New DeviceStep(1, "How it is connected")
@@ -391,6 +395,7 @@ Public Class DevicesForm
         _prn.Controls.Add(_stepPrn1)
         _prn.Controls.Add(_stepPrn2)
         _prn.Controls.Add(_stepPrn3)
+        _prn.Controls.Add(_stepPrn4)
         _scn.Controls.Add(_stepScn1)
         _scn.Controls.Add(_stepScn2)
         _drw.Controls.Add(_stepDrw1)
@@ -493,7 +498,7 @@ Public Class DevicesForm
             _btnMail.Location = New Point(indent, _mailInfo.Bottom + gap)
             _mail.Height = _btnMail.Bottom + Theme.S(20) + Theme.S(3)
 
-            ' receipt printer: 1 pick it, 2 test it, 3 use it
+            ' receipt printer: 1 pick it, 2 test it, 3 use it, 4 what stands on top of the receipt
             _stepPrn1.Location = New Point(p, _prn.ContentTop)
             _printer.Location = New Point(indent, _stepPrn1.Bottom + Theme.S(4))
             _btnRefresh.Location = New Point(_printer.Right + Theme.S(10), _printer.Bottom - _btnRefresh.Height - Theme.S(2))
@@ -503,7 +508,10 @@ Public Class DevicesForm
             _btnPrintTest.Location = New Point(indent, _stepPrn2.Bottom + Theme.S(8))
             _stepPrn3.Location = New Point(p, _btnPrintTest.Bottom + stepGap)
             _btnUsePrinter.Location = New Point(indent, _stepPrn3.Bottom + Theme.S(8))
-            _prn.Height = _btnUsePrinter.Bottom + Theme.S(20) + Theme.S(3)
+            _stepPrn4.Location = New Point(p, _btnUsePrinter.Bottom + stepGap)
+            _shopInfo.SetBounds(indent, _stepPrn4.Bottom + Theme.S(6), stepInner, TextHeight(_shopInfo, stepInner))
+            _btnShop.Location = New Point(indent, _shopInfo.Bottom + gap)
+            _prn.Height = If(_shopOwner, _btnShop.Bottom, _shopInfo.Bottom) + Theme.S(20) + Theme.S(3)
 
             ' barcode scanner: 1 scan into the box, 2 see what was read
             _stepScn1.Location = New Point(p, _scn.ContentTop)
@@ -960,9 +968,45 @@ Public Class DevicesForm
         _prn.Controls.Add(_btnPrintTest)
         _prn.Controls.Add(_btnUsePrinter)
 
+        _shopInfo.AutoSize = False
+        _shopInfo.Font = Theme.Body14
+        _shopInfo.ForeColor = Theme.TextDark
+        _shopInfo.BackColor = Color.White
+        _shopInfo.UseMnemonic = False
+        Grows(_shopInfo)
+        _btnShop.Text = "Edit shop details"
+        _btnShop.MakeSecondary()
+        RecordHeader.StyleSmall(_btnShop)
+        _btnShop.Visible = _shopOwner
+        AddHandler _btnShop.Click, AddressOf OnShopDetails
+        _prn.Controls.Add(_shopInfo)
+        _prn.Controls.Add(_btnShop)
+
         _printerWatch.Interval = 5000
         AddHandler _printerWatch.Tick, AddressOf OnPrinterWatch
         _printerWatch.Start()
+    End Sub
+
+    Private Sub OnShopDetails(sender As Object, e As EventArgs)
+        Using dlg As New ReceiptDetailsDialog()
+            If dlg.ShowDialog(OwnerOf(Me)) = DialogResult.OK Then ShowShopDetails()
+        End Using
+    End Sub
+
+    ''' <summary>What is printed on top of every receipt now.</summary>
+    Private Sub ShowShopDetails()
+        Dim t As String
+        Try
+            Dim d As ShopDetails = ReceiptDetailsRepository.Load()
+            Dim lines As New List(Of String) From {d.Name, d.Address}
+            If d.Contact.Length > 0 Then lines.Add(d.Contact)
+            If d.Tin.Length > 0 Then lines.Add(ReceiptRules.TinLine(d))
+            t = String.Join(Environment.NewLine, lines)
+        Catch ex As Exception
+            t = "Could not load the shop details: " & ex.Message
+        End Try
+        If Not _shopOwner Then t &= Environment.NewLine & "Only the Superadmin can change these."
+        _shopInfo.Text = t
     End Sub
 
     Private Sub OnPrinterWatch(sender As Object, e As EventArgs)
@@ -1247,6 +1291,7 @@ Public Class DevicesForm
         MyBase.OnLoad(e)
         OnBodySize(Me, EventArgs.Empty)
         LoadConfig()
+        ShowShopDetails()
         RenderSmsInfo()
         AddHandler SmsService.ModemChanged, AddressOf OnModemChanged
         LoadHistory()
